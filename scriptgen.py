@@ -73,23 +73,40 @@ GENRE_NOTES = {
 }
 
 def discover_models():
-    r = requests.get(f"{BASE}/models", params={"key": GEMINI_API_KEY, "pageSize": 200}, timeout=30)
-    r.raise_for_status()
+    try:
+        r = requests.get(f"{BASE}/models", params={"key": GEMINI_API_KEY, "pageSize": 200}, timeout=30)
+        r.raise_for_status()
+    except requests.exceptions.RequestException as e:
+        print("[gemini] model list failed, using defaults:", type(e).__name__)
+        return ["gemini-2.5-flash", "gemini-flash-latest"]
     names = [m["name"].split("/")[-1] for m in r.json().get("models", [])
              if "generateContent" in m.get("supportedGenerationMethods", []) and "flash" in m["name"]]
     def rank(n):
         v = re.search(r"gemini-(\d+(?:\.\d+)?)", n)
         return (not any(b in n for b in _AVOID), float(v.group(1)) if v else 0.0, -len(n))
-    return sorted(names, key=rank, reverse=True)
+    ranked = sorted(names, key=rank, reverse=True)
+    # always keep one long-established model as a safety net at the end
+    for safe in ("gemini-2.5-flash", "gemini-flash-latest"):
+        if safe not in ranked[:5]:
+            ranked = ranked[:4] + [safe]
+            break
+    return ranked
 
 def _call(model, body):
+    """One model, short timeouts. Never raises: returns a response or None."""
     url = f"{BASE}/models/{model}:generateContent"
     r = None
     for attempt in range(3):
-        r = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=120)
+        try:
+            r = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(15, 80))
+        except requests.exceptions.RequestException as e:
+            print(f"[gemini] {model} attempt {attempt + 1}: {type(e).__name__}")
+            if attempt == 0:
+                continue
+            return None
         if r.status_code in (429, 500, 503):
             time.sleep(8 * (attempt + 1)); continue
-        break
+        return r
     return r
 
 def _valid(d):
@@ -107,13 +124,15 @@ def generate(mode, genre, cands, recent_titles):
     prompt = tmpl.format(lang=L["name"], genre=genre, genre_note=GENRE_NOTES.get(genre, ""),
                          recent="; ".join(recent_titles[-20:]) or "none", cands=cand_text)
     body = {"contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.95}}
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.95,
+                                 "maxOutputTokens": 8192}}
     models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:5]
     print("[gemini] models to try:", models)
     for model in models:
         r = _call(model, body)
-        if not r.ok:
-            print(f"[gemini] {model} -> HTTP {r.status_code}"); continue
+        if r is None or not r.ok:
+            print(f"[gemini] {model} -> {'no response' if r is None else 'HTTP ' + str(r.status_code)}, trying next")
+            continue
         try:
             raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
             data = json.loads(re.sub(r"^```(?:json)?|```$", "", raw.strip()).strip())
