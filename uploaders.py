@@ -1,0 +1,76 @@
+import os, shutil, subprocess, tempfile, time
+import requests
+from config import *
+
+def caption(script):
+    tags = " ".join(script.get("hashtags", [])[:12])
+    return f"{script['title']}\n\n{script.get('description', '')}\n\n{tags} #AIgenerated"[:2000]
+
+# ---------------- YouTube ----------------
+def upload_youtube(path, script):
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+    from googleapiclient.http import MediaFileUpload
+    from googleapiclient.errors import HttpError
+    creds = Credentials(None, refresh_token=YT_REFRESH_TOKEN, client_id=YT_CLIENT_ID,
+                        client_secret=YT_CLIENT_SECRET, token_uri="https://oauth2.googleapis.com/token",
+                        scopes=["https://www.googleapis.com/auth/youtube.upload"])
+    yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
+    body = {"snippet": {"title": script["title"][:90] + " #Shorts",
+                        "description": caption(script) + "\n\n#Shorts",
+                        "tags": [h.lstrip("#") for h in script.get("hashtags", [])][:15],
+                        "categoryId": "28"},
+            "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
+                       "containsSyntheticMedia": True}}   # AI disclosure
+    def go(b):
+        req = yt.videos().insert(part="snippet,status", body=b,
+                                 media_body=MediaFileUpload(path, chunksize=-1, resumable=True))
+        resp = None
+        while resp is None:
+            _, resp = req.next_chunk()
+        return resp
+    try:
+        resp = go(body)
+    except HttpError as e:
+        if e.resp.status == 400:  # older API schema without the AI-disclosure flag
+            body["status"].pop("containsSyntheticMedia", None); resp = go(body)
+        else:
+            raise
+    print("[youtube] uploaded: https://youtube.com/shorts/" + resp["id"])
+
+# ---------------- Instagram ----------------
+def host_video(path):
+    """Instagram needs a public URL. Push the file to a throwaway 'media' branch (repo must be public)."""
+    repo, tok = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"]
+    name = f"reel_{int(time.time())}.mp4"
+    d = tempfile.mkdtemp(); shutil.copy(path, f"{d}/{name}")
+    def g(*a): subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    try:
+        g("init", "-q"); g("checkout", "-q", "-b", "media")
+        g("config", "user.email", "bot@users.noreply.github.com"); g("config", "user.name", "reels-bot")
+        g("add", name); g("commit", "-q", "-m", "media")
+        g("push", "-f", f"https://x-access-token:{tok}@github.com/{repo}.git", "media:media")
+    except subprocess.CalledProcessError:
+        raise RuntimeError("could not push video to media branch (check workflow permissions)")
+    time.sleep(10)
+    return f"https://raw.githubusercontent.com/{repo}/media/{name}"
+
+def upload_instagram(path, script):
+    api = "https://graph.facebook.com/v24.0"
+    url = host_video(path)
+    r = requests.post(f"{api}/{IG_USER_ID}/media", data={
+        "media_type": "REELS", "video_url": url, "caption": caption(script),
+        "share_to_feed": "true", "access_token": IG_ACCESS_TOKEN}, timeout=60)
+    r.raise_for_status(); cid = r.json()["id"]
+    for _ in range(40):                      # wait up to ~7 min for processing
+        s = requests.get(f"{api}/{cid}", params={"fields": "status_code,status",
+                         "access_token": IG_ACCESS_TOKEN}, timeout=30).json()
+        if s.get("status_code") == "FINISHED": break
+        if s.get("status_code") in ("ERROR", "EXPIRED"): raise RuntimeError(f"IG processing failed: {s}")
+        time.sleep(10)
+    else:
+        raise RuntimeError("IG processing timed out")
+    r = requests.post(f"{api}/{IG_USER_ID}/media_publish",
+                      data={"creation_id": cid, "access_token": IG_ACCESS_TOKEN}, timeout=60)
+    r.raise_for_status()
+    print("[instagram] published reel id", r.json().get("id"))

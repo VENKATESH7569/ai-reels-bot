@@ -1,0 +1,71 @@
+# Auto AI Reels & Shorts Bot (100% free, fully automatic)
+
+Every run (twice a day by default) on GitHub Actions:
+1. **Finds trends**: Hacker News (AI), Google Trends (US + India), optional YouTube popular AI videos (titles only, used as *inspiration*, never downloaded)
+2. **Writes an original script** with Gemini (free tier)
+3. **Builds a 1080x1920 video**: edge-tts voice, AI images (Pollinations, Pexels fallback), animated captions, ffmpeg
+4. **Uploads** to YouTube Shorts and Instagram Reels
+5. Remembers posted topics (`posted.json`) so nothing repeats
+
+## Quick start (Windows)
+1. Extract the zip. 2. Follow **GUIDE.md** to get your keys. 3. Double-click **setup.bat**.
+It installs what is missing, asks for each key, uploads everything to GitHub and starts a test run.
+The manual steps below are only for reference.
+
+## One-time setup (manual, ~30 min)
+
+### 1. GitHub
+Create a **public** repo, upload all these files. (Public = free unlimited Actions minutes, and Instagram needs a public video URL.)
+Repo -> Settings -> Actions -> General -> Workflow permissions -> **Read and write**.
+
+### 2. Gemini key (free)
+https://aistudio.google.com/apikey -> create key -> secret `GEMINI_API_KEY`.
+
+### 3. YouTube
+1. https://console.cloud.google.com -> new project -> enable **YouTube Data API v3**.
+2. OAuth consent screen: External, add yourself as test user, then click **Publish app** (otherwise the token expires in 7 days).
+3. Credentials -> Create OAuth client ID -> **Desktop app** -> copy ID and secret.
+4. On your PC: `pip install google-auth-oauthlib` then `python get_youtube_token.py CLIENT_ID CLIENT_SECRET`, log in, copy the refresh token.
+5. Secrets: `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`.
+6. **Important:** new API projects upload as *private* until Google audits them. Submit the free form: https://support.google.com/youtube/contact/yt_api_form
+
+### 4. Instagram
+1. Instagram account -> switch to **Professional (Creator/Business)**, link it to a Facebook Page.
+2. https://developers.facebook.com -> create app (Business type) -> add **Instagram Graph API**; permissions `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`.
+3. Graph API Explorer -> generate a user token with those permissions -> exchange for a long-lived token (Access Token Debugger -> "Extend").
+4. `python get_instagram_ids.py LONG_LIVED_TOKEN` prints `IG_USER_ID` and a non-expiring `IG_ACCESS_TOKEN`. Save both as secrets.
+
+### 5. Optional secrets
+`YOUTUBE_API_KEY` (YouTube trend inspiration), `PEXELS_API_KEY` (free image fallback), 
+
+### Where to keep the keys
+Never put keys in the code or commit them. Store them as **GitHub Secrets**:
+repo -> **Settings -> Secrets and variables -> Actions -> New repository secret**. Add one per name below (the name must match exactly; paste only the value):
+
+| Secret name | From |
+|---|---|
+| `GEMINI_API_KEY` | Google AI Studio |
+| `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN` | Google Cloud + `get_youtube_token.py` |
+| `IG_USER_ID`, `IG_ACCESS_TOKEN` | `get_instagram_ids.py` |
+| `YOUTUBE_API_KEY`, `PEXELS_API_KEY` | optional |
+
+Secrets are encrypted and hidden in logs. `GITHUB_TOKEN` is created automatically, so you don't add it.
+For local testing, set them as environment variables in your terminal instead of writing them into files.
+
+### Languages
+Default schedule: 09:30 IST English, 18:30 IST Hindi. For Telugu, uncomment the third cron line in `reels.yml`.
+You can also run any language manually: Actions -> Run workflow -> type `en`, `hi` or `te`.
+
+### 6. Run
+Actions tab -> **Auto AI Reels** -> Run workflow. After that it runs by itself on the cron schedule in `.github/workflows/reels.yml`.
+Test without posting: set `DRY_RUN=1` locally (`python main.py`).
+
+## Copyright safety
+- Nothing from other creators is downloaded or re-uploaded; trending videos only inspire a topic.
+- Script, voice and images are generated fresh. Music is off by default; only add tracks to `assets/music/` if they are CC0 / royalty-free.
+- Uploads are flagged as AI-generated (YouTube synthetic-media setting + #AIgenerated).
+
+## Honest caveats
+- Both platforms can limit mass-produced, low-effort content. Keep to 1-2 posts/day and check output occasionally.
+- LLM scripts can contain mistakes; the prompt restricts facts to the trend context, but review now and then.
+- Free-service names (Gemini model, Pollinations) change over time; adjust `GEMINI_MODEL` or image source if one breaks.
