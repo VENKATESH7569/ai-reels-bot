@@ -1,14 +1,16 @@
 name: Auto AI Reels
 on:
   schedule:
-    - cron: "0 4 * * *"      # 09:30 IST -> English
-    - cron: "0 13 * * *"     # 18:30 IST -> Hindi
-    # - cron: "0 9 * * *"    # 14:30 IST -> Telugu (uncomment and add it to the LANGUAGE line below)
+    - cron: "30 2 * * *"     # 08:00 IST  -> MORNING: remix of a trending short (new visuals, characters, voice)
+    - cron: "0 14 * * *"     # 19:30 IST  -> EVENING: original Telugu story (horror ~55%, others mixed)
   workflow_dispatch:
     inputs:
+      mode:
+        description: "story, remix or news"
+        default: "story"
       language:
-        description: "en, hi or te"
-        default: "en"
+        description: "te, hi or en"
+        default: "te"
       dry_run:
         description: "true = build the video but do not upload"
         default: "false"
@@ -25,7 +27,7 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0
           pip install -r requirements.txt
       - name: Generate and upload
         env:
@@ -37,7 +39,10 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          LANGUAGE: ${{ github.event.inputs.language || (github.event.schedule == '0 13 * * *' && 'hi') || (github.event.schedule == '0 9 * * *' && 'te') || 'en' }}
+          LANGUAGE: ${{ github.event.inputs.language || 'te' }}
+          MODE: ${{ github.event.inputs.mode || (github.event.schedule == '0 14 * * *' && 'story') || 'remix' }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
         run: python main.py

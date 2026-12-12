@@ -19,7 +19,7 @@ def upload_youtube(path, script):
     body = {"snippet": {"title": script["title"][:90] + " #Shorts",
                         "description": caption(script) + "\n\n#Shorts",
                         "tags": [h.lstrip("#") for h in script.get("hashtags", [])][:15],
-                        "categoryId": "28"},
+                        "categoryId": "24", "defaultAudioLanguage": L["code"]},
             "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
                        "containsSyntheticMedia": True}}   # AI disclosure
     def go(b):

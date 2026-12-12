@@ -12,11 +12,18 @@ def main():
     if not GEMINI_API_KEY:
         sys.exit("GEMINI_API_KEY missing")
     posted = load()
-    cands = trends.collect({p["topic"].lower() for p in posted})
-    if not cands:
-        sys.exit("no fresh trending topics found")
-    script = scriptgen.generate(cands)
-    print("[script]", script["title"])
+    recent = [p.get("title", "") for p in posted[-25:]]
+    genre = "news"
+    if MODE == "story":
+        genre = scriptgen.pick_genre()
+        cands = trends.story_inspiration(genre)
+    elif MODE == "remix":
+        cands = trends.remix_inspiration()
+    else:
+        cands = trends.collect({p["topic"].lower() for p in posted})
+    print(f"[main] mode={MODE} language={LANGUAGE} genre={genre} inspiration={len(cands)}")
+    script = scriptgen.generate("story" if MODE == "story" else "remix", genre, cands, recent)
+    print("[script]", script["title"], "| mood:", script["mood"], "| scenes:", len(script["scenes"]))
     path = video.build_video(script)
     if DRY_RUN:
         print("DRY_RUN=1: skipping upload"); return
@@ -29,8 +36,8 @@ def main():
         except Exception as e: print("[instagram] FAILED:", e)
     if done:
         posted.append({"topic": script.get("topic_title", script["title"]), "title": script["title"],
-                       "platforms": done, "time": int(time.time())})
-        json.dump(posted[-300:], open(POSTED, "w"), indent=1)
+                       "mode": MODE, "genre": script.get("genre"), "platforms": done, "time": int(time.time())})
+        json.dump(posted[-300:], open(POSTED, "w"), indent=1, ensure_ascii=False)
     else:
         sys.exit("nothing was uploaded")
 

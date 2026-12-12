@@ -50,3 +50,5 @@ You don't need App Review: your own account works while the app is in Developmen
 ## 4. Optional keys
 - **Pexels (image fallback):** https://www.pexels.com/api/ -> sign up -> request API key -> copy it. Instant and free.
 - **YouTube Data API key (trend inspiration):** Cloud Console, same project -> **APIs & Services -> Credentials -> Create credentials -> API key**. Copy it.
+
+- **Cloudflare Workers AI (optional, sharper images):** sign up free at https://dash.cloudflare.com, copy your **Account ID** from the Workers & Pages overview page, then My Profile -> API Tokens -> Create Token -> template **Workers AI** -> copy the token. Enter both in `setup.bat`, or add them as GitHub Secrets `CF_ACCOUNT_ID` and `CF_API_TOKEN`. Without them the bot uses the free Pollinations generator.

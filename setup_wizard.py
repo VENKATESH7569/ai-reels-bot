@@ -96,8 +96,12 @@ def step_optional(secrets):
     say("Both are optional. Press Enter to skip each.")
     v = ask("Pexels API key (image fallback)", optional=True)
     if v: secrets["PEXELS_API_KEY"] = v
-    v = ask("YouTube Data API key (trend inspiration)", optional=True)
+    v = ask("YouTube Data API key (RECOMMENDED: finds trending Shorts)", optional=True)
     if v: secrets["YOUTUBE_API_KEY"] = v
+    v = ask("Cloudflare Account ID (optional, better images)", optional=True)
+    if v:
+        t = ask("Cloudflare API token (Workers AI)")
+        secrets["CF_ACCOUNT_ID"] = v; secrets["CF_API_TOKEN"] = t
 
 # ---------------------------------------------------------------- GitHub
 def step_github(secrets):
@@ -151,13 +155,13 @@ def step_github(secrets):
         time.sleep(5)
         for _ in range(3):
             r = run("gh", "workflow", "run", "reels.yml", "--repo", repo,
-                    "-f", "language=en", "-f", f"dry_run={'true' if c == '1' else 'false'}", check=False)
+                    "-f", "language=te", "-f", "mode=story", "-f", f"dry_run={'true' if c == '1' else 'false'}", check=False)
             if r.returncode == 0: break
             time.sleep(8)
         say("  Started." if r.returncode == 0 else "  Could not start it; use Actions > Run workflow.")
     say(f"\nDONE.  Watch runs here: https://github.com/{repo}/actions")
     say("Dry run video: open the finished run and download the 'reel' artifact to review it.")
-    say("From now on it posts automatically (09:30 IST English, 18:30 IST Hindi).")
+    say("From now on it posts automatically (08:00 IST trending remix, 19:30 IST story, both in Telugu).")
 
 def main():
     say("Keys are kept in memory only and sent directly to GitHub Secrets.\n")

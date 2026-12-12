@@ -1,31 +1,44 @@
-import os
+import glob, os
 
 def env(name, default=""):
     return os.environ.get(name, default).strip()
 
-LANGUAGE = env("LANGUAGE", "en")          # en | hi | te
-NICHE = env("NICHE", "AI news, AI tools and viral AI-generated content. "
-                     "Only use a general trending topic if it is clearly huge.")
-GEOS = env("TRENDS_GEOS", "US,IN").split(",")
+MODE = env("MODE", "story")               # story | remix | news
+LANGUAGE = env("LANGUAGE", "te")          # te | hi | en
+GEOS = env("TRENDS_GEOS", "IN").split(",")
 FPS = 30
 
+def _font(*patterns):
+    for p in patterns:
+        hits = sorted(glob.glob(p))
+        if hits:
+            return hits[0]
+    return "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
 LANGS = {
-    "en": dict(name="English", voice="en-US-AndrewNeural",
-               font="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
-    "hi": dict(name="Hindi", voice="hi-IN-MadhurNeural",
-               font="/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"),
-    "te": dict(name="Telugu", voice="te-IN-MohanNeural",
-               font="/usr/share/fonts/truetype/noto/NotoSansTelugu-Bold.ttf"),
+    "te": dict(name="Telugu", code="te", region="IN",
+               voices={"male": "te-IN-MohanNeural", "female": "te-IN-ShrutiNeural"},
+               font=_font("/usr/share/fonts/truetype/noto/NotoSansTelugu-Bold.ttf",
+                          "/usr/share/fonts/**/NotoSansTelugu*Bold*.ttf")),
+    "hi": dict(name="Hindi", code="hi", region="IN",
+               voices={"male": "hi-IN-MadhurNeural", "female": "hi-IN-SwaraNeural"},
+               font=_font("/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
+                          "/usr/share/fonts/**/NotoSansDevanagari*Bold*.ttf")),
+    "en": dict(name="English", code="en", region="US",
+               voices={"male": "en-US-AndrewNeural", "female": "en-US-AvaNeural"},
+               font=_font("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")),
 }
-L = LANGS.get(LANGUAGE, LANGS["en"])
-VOICE = env("VOICE", L["voice"])
-VOICE_RATE = env("VOICE_RATE", "+8%")
-FONT = L["font"] if os.path.exists(L["font"]) else LANGS["en"]["font"]
+L = LANGS.get(LANGUAGE, LANGS["te"])
+FONT = L["font"]
+VOICE_OVERRIDE = env("VOICE")             # optional: force one voice name
+VOICE_RATE = env("VOICE_RATE", "+0%")
 
 GEMINI_API_KEY = env("GEMINI_API_KEY")
-GEMINI_MODEL = env("GEMINI_MODEL", "gemini-2.5-flash")
-YOUTUBE_API_KEY = env("YOUTUBE_API_KEY")      # optional (trend inspiration)
-PEXELS_API_KEY = env("PEXELS_API_KEY")        # optional (image fallback)
+GEMINI_MODEL = env("GEMINI_MODEL")        # empty = auto-detect
+YOUTUBE_API_KEY = env("YOUTUBE_API_KEY")  # recommended: finds trending Shorts for inspiration
+PEXELS_API_KEY = env("PEXELS_API_KEY")
+CF_ACCOUNT_ID = env("CF_ACCOUNT_ID")      # optional: Cloudflare Workers AI (better images, free tier)
+CF_API_TOKEN = env("CF_API_TOKEN")
 
 YT_CLIENT_ID = env("YT_CLIENT_ID")
 YT_CLIENT_SECRET = env("YT_CLIENT_SECRET")

@@ -41,6 +41,60 @@ def youtube_ai_videos():
              "context": "Popular AI-generated video on YouTube this week (inspiration for a topic only): "
                         + i["snippet"]["title"]} for i in r.json().get("items", [])]
 
+# ---------------------------------------------------------------- stories
+STORY_SEEDS = {
+    "horror": ["haunted village well", "last bus at night", "abandoned hostel room 13", "a voice calling from the "
+               "old house", "the mirror that shows tomorrow", "night shift watchman", "a doll that moves",
+               "the empty classroom", "phone call from a dead number", "the banyan tree at midnight"],
+    "mystery_twist": ["a letter that arrived 30 years late", "a stranger who knows everything", "the locked room",
+                      "missing key", "the wrong train"],
+    "emotional_moral": ["a poor boy and a lost wallet", "grandmother's last gift", "the teacher who never gave up",
+                        "a street dog's loyalty"],
+    "village_folk_tale": ["the clever farmer", "the king and the riddle", "the magic mango tree"],
+    "funny_surprise": ["a thief who picked the wrong house", "the exam paper mix-up"],
+    "thriller_suspense": ["someone is following me home", "the stranger in the elevator"],
+}
+
+def viral_shorts(query, days=7, n=10):
+    """Trending Shorts for a search query. Titles/descriptions are INSPIRATION ONLY."""
+    if not YOUTUBE_API_KEY:
+        return []
+    pub = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+    r = _get("https://www.googleapis.com/youtube/v3/search", params={
+        "part": "snippet", "q": query, "type": "video", "order": "viewCount", "publishedAfter": pub,
+        "maxResults": n, "videoDuration": "short", "regionCode": L["region"],
+        "relevanceLanguage": L["code"], "key": YOUTUBE_API_KEY})
+    return [{"title": i["snippet"]["title"], "source": "youtube_viral",
+             "context": (i["snippet"].get("description") or "")[:200]} for i in r.json().get("items", [])]
+
+def story_inspiration(genre):
+    import random
+    out = []
+    names = {"te": "Telugu", "hi": "Hindi", "en": "English"}
+    try:
+        q = f"{names.get(LANGUAGE, 'Telugu')} {genre.replace('_', ' ')} story shorts"
+        out += viral_shorts(q)
+    except Exception as e:
+        print("[trends] story search failed:", e)
+    for seed in random.sample(STORY_SEEDS.get(genre, STORY_SEEDS["mystery_twist"]),
+                              k=min(3, len(STORY_SEEDS.get(genre, [])) or 1)):
+        out.append({"title": seed, "source": "seed", "context": "classic story seed, make it fresh"})
+    try:
+        out += google_trends(GEOS[0])[:5]
+    except Exception:
+        pass
+    return out
+
+def remix_inspiration():
+    out = []
+    names = {"te": "Telugu", "hi": "Hindi", "en": "English"}
+    for q in (f"{names.get(LANGUAGE, 'Telugu')} viral shorts story", f"{names.get(LANGUAGE, 'Telugu')} trending shorts"):
+        try:
+            out += viral_shorts(q, days=5, n=8)
+        except Exception as e:
+            print("[trends] remix search failed:", e)
+    return out
+
 def collect(posted_titles):
     cands = []
     for fn, args in [(hacker_news_ai, ()), (youtube_ai_videos, ())] + [(google_trends, (g,)) for g in GEOS]:
