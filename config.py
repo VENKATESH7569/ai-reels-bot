@@ -3,7 +3,7 @@ import glob, os
 def env(name, default=""):
     return os.environ.get(name, default).strip()
 
-MODE = env("MODE", "story")               # story | remix | news
+MODE = env("MODE", "auto")                # auto (series planner) | standalone
 LANGUAGE = env("LANGUAGE", "te")          # te | hi | en
 GEOS = env("TRENDS_GEOS", "IN").split(",")
 FPS = 30
@@ -46,3 +46,11 @@ YT_REFRESH_TOKEN = env("YT_REFRESH_TOKEN")
 IG_USER_ID = env("IG_USER_ID")
 IG_ACCESS_TOKEN = env("IG_ACCESS_TOKEN")
 DRY_RUN = env("DRY_RUN") == "1"
+
+# ---- series planner ----
+PARTS_MIN, PARTS_MAX = 6, 12
+COOLDOWN_VIDEOS = (4, 6)                  # standalone videos after a series ends (2-3 days at 2 posts/day)
+FIRST_CATEGORY = "mythology"              # the very first series is a god story
+CATEGORY_WEIGHTS = {"mythology": 40, "horror": 35, "thriller_mystery": 10, "moral_folk": 10, "funny_emotional": 5}
+GEMINI_TTS_MODEL = env("GEMINI_TTS_MODEL")  # empty = try the newest free Gemini voice models in order
+PART_WORD = {"te": "భాగం", "hi": "भाग", "en": "Part"}.get(LANGUAGE, "Part")

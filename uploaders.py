@@ -4,7 +4,8 @@ from config import *
 
 def caption(script):
     tags = " ".join(script.get("hashtags", [])[:12])
-    return f"{script['title']}\n\n{script.get('description', '')}\n\n{tags} #AIgenerated"[:2000]
+    head = script.get("series_line") or script["display_title"]
+    return f"{head}\n{script['title'] if script.get('series_line') else ''}\n\n{script.get('description', '')}\n\n{tags} #AIgenerated"[:2000]
 
 # ---------------- YouTube ----------------
 def upload_youtube(path, script):
@@ -16,7 +17,7 @@ def upload_youtube(path, script):
                         client_secret=YT_CLIENT_SECRET, token_uri="https://oauth2.googleapis.com/token",
                         scopes=["https://www.googleapis.com/auth/youtube.upload"])
     yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
-    body = {"snippet": {"title": script["title"][:90] + " #Shorts",
+    body = {"snippet": {"title": script["display_title"][:95],
                         "description": caption(script) + "\n\n#Shorts",
                         "tags": [h.lstrip("#") for h in script.get("hashtags", [])][:15],
                         "categoryId": "24", "defaultAudioLanguage": L["code"]},

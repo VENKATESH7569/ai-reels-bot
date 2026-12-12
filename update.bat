@@ -4,8 +4,9 @@ title AI Reels Bot - Update GitHub
 cd /d "%~dp0"
 echo Pushing the updated files to your GitHub repo...
 git checkout -- posted.json >nul 2>&1
+git checkout -- series.json >nul 2>&1
 git add -A
-git commit -m "Update: story mode, Telugu voices, music, better visuals"
+git commit -m "Update: series planner, human voice, better edit"
 git pull --rebase origin main
 git push origin main
 if errorlevel 1 (

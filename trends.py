@@ -109,3 +109,43 @@ def collect(posted_titles):
             seen.add(k); out.append(c)
     print(f"[trends] {len(out)} fresh candidates")
     return out[:40]
+
+
+# ---------------------------------------------------------------- research for the series planner
+TOPIC_BANK = {
+    "mythology": ["Samudra Manthanam (churning of the ocean)", "Narasimha avatar and Prahlada", "Vamana avatar and King Bali",
+                  "Hanuman crossing the ocean to Lanka", "Sita Swayamvaram and the breaking of Shiva's bow",
+                  "Abhimanyu and the Chakravyuham", "Karna and his kavacha kundalalu", "Ekalavya's devotion",
+                  "Gajendra Moksham", "Dhruva's penance", "Savitri and Satyavan", "Nala and Damayanti", "Markandeya and Shiva",
+                  "Krishna and Kuchela", "Rama and Shabari", "Bhishma's vow", "Kurukshetra: Arjuna and the Gita",
+                  "Matsya avatar and the great flood", "Varaha avatar rescues the Earth", "Parashurama avatar",
+                  "Ganesha and Kartikeya's race around the world", "Ravana's defeat", "Lakshmana Rekha and Sita's abduction"],
+    "horror": ["haunted village well", "the last bus at night", "abandoned hostel room", "the voice from the old house",
+               "the banyan tree at midnight", "a doll that moves", "the dead number calling", "the watchman's night shift"],
+    "thriller_mystery": ["the locked room", "a letter 30 years late", "the stranger who knew everything", "the wrong train"],
+    "moral_folk": ["the clever farmer", "the king and the riddle", "the magic mango tree", "the honest woodcutter"],
+    "funny_emotional": ["the thief who chose the wrong house", "grandmother's last gift", "a street dog's loyalty"],
+}
+QUERIES = {
+    "mythology": ["Telugu Ramayanam stories shorts", "Telugu Mahabharatam kathalu shorts", "Vishnu avatar katha Telugu shorts",
+                  "Krishna leelalu Telugu shorts", "Telugu puranam stories shorts"],
+    "horror": ["Telugu horror stories shorts", "Telugu bhootha kathalu part 1", "Telugu ghost story shorts"],
+    "thriller_mystery": ["Telugu mystery story shorts", "Telugu suspense story shorts"],
+    "moral_folk": ["Telugu moral stories shorts", "Telugu janapada kathalu shorts"],
+    "funny_emotional": ["Telugu emotional story shorts", "Telugu funny story shorts"],
+}
+
+def research(category):
+    """Trending Telugu Shorts titles (needs the YouTube API key) + a topic bank. Inspiration only."""
+    import random
+    out = []
+    for q in random.sample(QUERIES.get(category, []), k=min(2, len(QUERIES.get(category, [])))):
+        try:
+            out += viral_shorts(q, days=14, n=8)
+        except Exception as e:
+            print("[research] search failed:", e)
+    bank = TOPIC_BANK.get(category, [])
+    for b in random.sample(bank, k=min(6, len(bank))):
+        out.append({"title": b, "source": "topic_bank", "context": "classic topic, retell freshly"})
+    print(f"[research] {category}: {len(out)} ideas ({sum(1 for o in out if o['source'] == 'youtube_viral')} trending)")
+    return out

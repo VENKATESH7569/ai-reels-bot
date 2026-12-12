@@ -1,0 +1,145 @@
+"""Narration. Primary: Google Gemini TTS (human-like, takes acting directions, free tier).
+Backup: Microsoft Edge neural voices. One Gemini call per video keeps the performance consistent;
+the audio is then cut into scenes at the natural pauses."""
+import asyncio, base64, re, subprocess, time, wave
+import requests, edge_tts
+from config import *
+
+BASE = "https://generativelanguage.googleapis.com/v1beta"
+TTS_MODELS = [m for m in (GEMINI_TTS_MODEL, "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
+                          "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts") if m]
+VOICES = {("horror", "male"): "Algenib", ("horror", "female"): "Enceladus",
+          ("devotional", "male"): "Alnilam", ("devotional", "female"): "Sulafat",
+          ("warm", "male"): "Achird", ("warm", "female"): "Kore"}
+DIRECTION = {
+    "horror": ("A seasoned Telugu village storyteller narrating a terrifying ghost story late at night.",
+               "Low, slow, hushed and ominous. Natural breathing, long dramatic pauses, a trembling whisper at the scary moments, "
+               "sudden intensity at the twist. Never rushed, never robotic."),
+    "devotional": ("A wise, warm Telugu elder telling a sacred story from the epics, in the manner of a harikatha storyteller.",
+                   "Calm, resonant and reverent, with real emotion: awe at divine moments, sorrow at loss, strength in battle. "
+                   "Natural rhythm and pauses, never flat or robotic."),
+    "warm": ("A friendly, expressive Telugu storyteller talking to a close friend.",
+             "Natural conversational rhythm, warmth and curiosity, genuine emotion, small smiles in the voice. Never robotic."),
+}
+
+def run(cmd):
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError(f"{cmd[0]} failed:\n{p.stderr[-1200:]}")
+    return p.stderr
+
+def duration(path):
+    return float(subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]).strip())
+
+def narration_text(scenes):
+    parts = []
+    for s in scenes:
+        t = s["narration"].strip()
+        if t and t[-1] not in ".!?…।":
+            t += "."
+        parts.append(t)
+    return " ".join(parts)
+
+# ------------------------------------------------------------------ Gemini TTS
+def gemini_tts(text, mood, gender, out_wav):
+    if not GEMINI_API_KEY:
+        return False
+    voice = VOICES.get((mood, gender), "Charon")
+    profile, notes = DIRECTION.get(mood, DIRECTION["warm"])
+    prompt = (f"# AUDIO PROFILE\n{profile}\n\n## DIRECTOR'S NOTES\n{notes}\nLanguage: {L['name']}, "
+              f"native, authentic and natural pronunciation.\n\n## TRANSCRIPT\n{text}")
+    body = {"contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"],
+                                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
+    words = max(len(text.split()), 1)
+    for model in TTS_MODELS:
+        for attempt in range(3):
+            try:
+                r = requests.post(f"{BASE}/models/{model}:generateContent", params={"key": GEMINI_API_KEY},
+                                  json=body, timeout=(15, 200))
+            except requests.exceptions.RequestException as e:
+                print(f"[tts] {model}: {type(e).__name__}"); break
+            if r.status_code == 429:
+                print(f"[tts] {model}: rate limited, waiting"); time.sleep(40); continue
+            if not r.ok:
+                print(f"[tts] {model}: HTTP {r.status_code}"); break
+            try:
+                part = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
+                pcm = base64.b64decode(part["data"])
+                m = re.search(r"rate=(\d+)", part.get("mimeType", ""))
+                rate = int(m.group(1)) if m else 24000
+                with wave.open(out_wav, "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(pcm)
+                d = duration(out_wav)
+                if not 0.25 * words <= d <= 1.8 * words:      # model read the directions aloud or failed
+                    print(f"[tts] {model}: odd length {d:.1f}s for {words} words, rejecting"); break
+                print(f"[tts] using Gemini voice {voice} ({model}), {d:.1f}s")
+                return True
+            except Exception as e:
+                print(f"[tts] {model}: bad response: {e}"); break
+    return False
+
+# ------------------------------------------------------------------ cut into scenes at natural pauses
+def split_by_scenes(wav, scenes, outdir):
+    total = duration(wav)
+    err = subprocess.run(["ffmpeg", "-i", wav, "-af", "silencedetect=noise=-32dB:d=0.18", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", err)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", err)]
+    mids = [(a + b) / 2 for a, b in zip(starts, ends)]
+    weights = [max(len(s["narration"].replace(" ", "")), 1) for s in scenes]
+    acc, expected = 0, []
+    for w in weights[:-1]:
+        acc += w; expected.append(total * acc / sum(weights))
+    bounds = [0.0]
+    for e in expected:
+        cand = [m for m in mids if abs(m - e) <= 1.4 and m > bounds[-1] + 1.0]
+        bounds.append(min(cand, key=lambda m: abs(m - e)) if cand else max(e, bounds[-1] + 1.0))
+    bounds.append(total)
+    paths = []
+    for i in range(len(scenes)):
+        p = f"{outdir}/a_{i}.wav"
+        run(["ffmpeg", "-y", "-i", wav, "-ss", f"{bounds[i]:.3f}", "-to", f"{bounds[i + 1]:.3f}",
+             "-ar", "44100", "-ac", "2", p])
+        paths.append(p)
+    return paths
+
+def voice_fx(src, dst, mood):
+    fx = {"horror": "highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=5:release=90,aecho=0.85:0.5:50|110:0.14|0.08",
+          "devotional": "highpass=f=60,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=100,aecho=0.85:0.4:70:0.10",
+          "warm": "highpass=f=60,acompressor=threshold=-20dB:ratio=2:attack=8:release=100"}[mood if mood in ("horror", "devotional") else "warm"]
+    run(["ffmpeg", "-y", "-i", src, "-af", fx, "-ar", "44100", "-ac", "2", dst])
+
+# ------------------------------------------------------------------ Edge fallback (per scene)
+EDGE = {"male": {"horror": ("-10%", "-8Hz"), "devotional": ("-6%", "-4Hz"), "warm": ("-2%", "+0Hz")},
+        "female": {"horror": ("-8%", "-2Hz"), "devotional": ("-4%", "+0Hz"), "warm": ("+0%", "+0Hz")}}
+
+def edge_tts_scene(text, path, mood, gender):
+    voice = VOICE_OVERRIDE or L["voices"][gender]
+    rate, pitch = EDGE[gender].get(mood, EDGE[gender]["warm"])
+    async def go(p):
+        await edge_tts.Communicate(text, voice, rate=rate, pitch=p).save(path)
+    try:
+        asyncio.run(go(pitch))
+    except Exception as e:
+        print("[tts] edge retry without pitch:", e)
+        asyncio.run(go("+0Hz"))
+
+def make_voice(script, outdir):
+    """Returns one audio file per scene."""
+    scenes, mood = script["scenes"], script.get("mood", "warm")
+    gender = script.get("voice_gender") if script.get("voice_gender") in ("male", "female") else "male"
+    whole = f"{outdir}/voice_full.wav"
+    if gemini_tts(narration_text(scenes), mood, gender, whole):
+        fx = f"{outdir}/voice_fx.wav"
+        voice_fx(whole, fx, mood)
+        return split_by_scenes(fx, scenes, outdir)
+    print("[tts] falling back to Edge voices")
+    paths = []
+    for i, s in enumerate(scenes):
+        raw, out = f"{outdir}/raw_{i}.mp3", f"{outdir}/a_{i}.wav"
+        edge_tts_scene(s["narration"], raw, mood, gender)
+        voice_fx(raw, out, mood)
+        paths.append(out)
+    return paths
