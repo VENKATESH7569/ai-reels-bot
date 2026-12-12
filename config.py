@@ -54,3 +54,5 @@ FIRST_CATEGORY = "mythology"              # the very first series is a god story
 CATEGORY_WEIGHTS = {"mythology": 40, "horror": 35, "thriller_mystery": 10, "moral_folk": 10, "funny_emotional": 5}
 GEMINI_TTS_MODEL = env("GEMINI_TTS_MODEL")  # empty = try the newest free Gemini voice models in order
 PART_WORD = {"te": "భాగం", "hi": "भाग", "en": "Part"}.get(LANGUAGE, "Part")
+
+SERIES_ENABLED = env("SERIES_ENABLED") == "1"   # default off: every video is one complete story

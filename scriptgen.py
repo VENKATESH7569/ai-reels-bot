@@ -111,10 +111,10 @@ CATEGORY_NOTES = {
 JSON_SCENE = ('"scenes": [{{"narration": "...", "image_prompt": "...", "characters": ["Name"], '
               '"camera": "zoom_in"}}]')
 
-def _scenes_ok(d, lo=8, hi=15):
+def _scenes_ok(d, lo=8, hi=15, wlo=55, whi=135):
     sc = [s for s in d.get("scenes", []) if s.get("narration") and s.get("image_prompt")]
     words = sum(len(s["narration"].split()) for s in sc)
-    if not (lo <= len(sc) <= hi and 55 <= words <= 135):
+    if not (lo <= len(sc) <= hi and wlo <= words <= whi):
         return False
     d["scenes"] = sc
     return True
@@ -215,16 +215,19 @@ def write_part(active, n, recent):
     return _finish(d, active)
 
 # ---------------------------------------------------------------- standalone story
-STANDALONE_PROMPT = """You are a viral {lang} storyteller writing ONE complete standalone 60-second Short/Reel.
+STANDALONE_PROMPT = """You are a viral {lang} storyteller writing ONE COMPLETE story for a single 90 to 120 second vertical Short/Reel.
+The story must reach a clear, satisfying END inside this one video (no "to be continued", no parts): hook, setup, rising
+conflict, climax, resolution, and a memorable closing line (a twist, a moral, or a chill). Pick a story small enough to be
+told properly in about 150 words; compress faithfully, never rush the ending.
 Category: {category}
-Pick the strongest idea below (trending ideas are inspiration only, never copy a video) and tell the whole story:
-hook, build, twist or emotional peak, memorable last line.
+Pick the strongest idea below (trending ideas are inspiration only, never copy a video).
 Do not repeat these recent stories: {recent}
 
 Ideas:
 {ideas}
 
-Length: 10 to 13 scenes, 7 to 10 words each, total 80 to 100 words.
+Length: 14 to 18 scenes, 8 to 11 words each, total 130 to 170 words (about 100 seconds when narrated slowly). Every scene
+is a NEW picture, so each narration line must describe something visual that happens.
 """ + RULES + """
 Return ONLY JSON:
 {{"topic_title": "<short English label>", "title": "<catchy {lang} title under 60 chars>",
@@ -235,6 +238,6 @@ Return ONLY JSON:
 def write_standalone(category, cands, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=_ideas(cands),
                                       category_note=CATEGORY_NOTES.get(category, ""))
-    d = gemini_json(prompt, lambda x: _scenes_ok(x) and bool(x.get("style")))
+    d = gemini_json(prompt, lambda x: _scenes_ok(x, 12, 20, 110, 210) and bool(x.get("style")))
     d["category"] = category
     return _finish(d, {"mood": "devotional" if category == "mythology" else ("horror" if category == "horror" else "warm")})

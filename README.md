@@ -1,18 +1,15 @@
 # Auto AI Reels & Shorts Bot (100% free, fully automatic)
 
-## v3: Telugu story series
-- **Two posts a day** (08:00 and 19:30 IST) on YouTube and Instagram.
-- **Series planner:** the first story is a god story (Ramayanam, Mahabharatam, Vishnu avatars, Krishna, Shiva...). The bot plans a whole
-  series of **6 to 12 parts** (the story decides how many), posts one part per run, each ending on a cliffhanger. When a series ends it posts
-  **2 to 3 days of standalone stories**, then randomly starts the next series (god stories, horror, mystery, folk tales, emotional).
-- **Research:** with the YouTube Data API key it looks at trending Telugu story Shorts for ideas (never copies them). Without it, it uses a built-in topic bank.
-- **Voice:** Google Gemini voices (same Gemini key) with acting directions: low ominous whisper for horror, warm resonant elder for god stories.
-  If that fails it falls back to the Microsoft voices.
-- **Edit:** fixed art style and character descriptions per series, camera moves, colour grade, Telugu captions, part badge, end card,
-  generated music and sound effects (heartbeat/boom for horror, temple bells and drone for god stories). Files stay small (under about 45 MB).
-- Series state lives in `series.json` (committed by the bot). Do not edit it by hand unless you want to restart a series.
-- Manual run: Actions -> Run workflow -> `dry_run=true` builds a video without posting or changing state.
+## v4: one complete story per video (no parts)
+- **Two posts a day** (08:00 and 19:30 IST) on YouTube and Instagram. Each video is ONE complete story, about 90 to 120 seconds, with a real ending.
+- **Content:** the very first video is a god story (epics and Puranas, told faithfully). After that the category is random (god stories, horror, mystery, folk tales, emotional, funny) and never the same twice in a row.
+- **Visuals, never blank:** three free image sources in order. 1) Cloudflare FLUX (best, free account, see GUIDE.md), 2) Pollinations, 3) a Stable Diffusion model that runs
+  on the GitHub runner itself (no account). If one source misses scenes, the others fill the gaps, and as a last resort a neighbouring picture is reused. A scene is never left blank.
+- **Voice:** Google Gemini voices with acting directions (backup: Microsoft voices). **Edit:** camera moves, colour grade, shaped Telugu captions, generated music and sound effects.
+- Series mode still exists but is OFF. To turn it on, add the repo variable/env `SERIES_ENABLED=1`.
+- Manual run: Actions -> Run workflow -> `dry_run=true` builds a video without posting.
 - Your own royalty-free music: `assets/music/horror/`, `assets/music/devotional/`, `assets/music/warm/` (check each licence).
+- Update an existing install: extract this zip over your old folder, double-click `update.bat`.
 
 ## Quick start (Windows)
 1. Extract the zip. 2. Follow **GUIDE.md** to get your keys. 3. Double-click **setup.bat**.

@@ -2,11 +2,12 @@
 import base64, glob, os, random, shutil, subprocess, time, urllib.parse
 import requests
 from config import *
-import voice
+import voice, images
+from textutil import clean_text
 
 W, H = 1080, 1920
 WORK = "work"
-ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-maxrate", "6M", "-bufsize", "12M"]
+ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-maxrate", "5M", "-bufsize", "10M"]
 
 def run(cmd):
     p = subprocess.run(cmd, capture_output=True, text=True)
@@ -15,64 +16,6 @@ def run(cmd):
 
 def duration(path):
     return voice.duration(path)
-
-# ------------------------------------------------------------------ images
-def build_prompt(script, scene):
-    chars = script.get("characters") or {}
-    names = scene.get("characters") or list(chars)[:1]
-    cdesc = "; ".join(f"{n}: {chars[n]}" for n in names if n in chars)
-    p = (f"{script.get('style', 'cinematic illustration, highly detailed')}. {scene['image_prompt']}. "
-         f"Characters: {cdesc}. Masterpiece, sharp focus, rich detail, professional composition, "
-         f"vertical 9:16, no text, no letters, no watermark, no logo")
-    return p[:1500]
-
-def _save(data, path):
-    open(path, "wb").write(data)
-    return True
-
-def img_cloudflare(prompt, path):
-    if not (CF_ACCOUNT_ID and CF_API_TOKEN):
-        return False
-    url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
-    hdr = {"Authorization": f"Bearer {CF_API_TOKEN}"}
-    for body in ({"prompt": prompt, "steps": 6, "width": 768, "height": 1344}, {"prompt": prompt, "steps": 6}):
-        try:
-            r = requests.post(url, headers=hdr, json=body, timeout=120)
-            if r.ok and r.json().get("result", {}).get("image"):
-                return _save(base64.b64decode(r.json()["result"]["image"]), path)
-        except Exception as e:
-            print("[img] cloudflare error:", e)
-    return False
-
-def img_pollinations(prompt, path, seed):
-    url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt)
-    for attempt, model in enumerate(("flux", "flux", "turbo")):
-        try:
-            r = requests.get(url, params={"width": 864, "height": 1536, "nologo": "true", "seed": seed,
-                                          "model": model, "enhance": "false"}, timeout=150)
-            if r.ok and r.headers.get("content-type", "").startswith("image") and len(r.content) > 5000:
-                return _save(r.content, path)
-        except requests.RequestException as e:
-            print("[img] pollinations error:", e)
-        time.sleep(6 * (attempt + 1))
-    return False
-
-def img_pexels(scene, path):
-    if not PEXELS_API_KEY:
-        return False
-    try:
-        r = requests.get("https://api.pexels.com/v1/search", headers={"Authorization": PEXELS_API_KEY},
-                         params={"query": scene.get("keywords", "temple" ), "orientation": "portrait", "per_page": 5}, timeout=30)
-        photos = r.json().get("photos", [])
-        if photos:
-            return _save(requests.get(random.choice(photos)["src"]["portrait"], timeout=60).content, path)
-    except Exception as e:
-        print("[img] pexels error:", e)
-    return False
-
-def fetch_image(script, scene, path, seed):
-    prompt = build_prompt(script, scene)
-    return img_cloudflare(prompt, path) or img_pollinations(prompt, path, seed) or img_pexels(scene, path)
 
 # ------------------------------------------------------------------ look
 def camera(move, n, mood):
@@ -132,6 +75,7 @@ def text_png(text, path, size=78, maxw=860, fill=(255, 255, 255, 255), bg=(0, 0,
     img.save(path)
 
 def caption_plan(i, text, dur, mood):
+    text = clean_text(text)
     words = text.split()
     chunks = [" ".join(words[j:j + 5]) for j in range(0, len(words), 5)] or [text]
     total, t, plan = sum(len(c) for c in chunks), 0.0, []
@@ -270,12 +214,14 @@ def build_video(script, out_path="output/reel.mp4"):
     n = len(scenes)
     print(f"[video] mood={mood} scenes={n} seed={seed}")
     audios = voice.make_voice(script, WORK)
+    imgs = images.generate_all(script, seed, WORK)
     clips, starts, t = [], [], 0.0
+    moves = ["zoom_in", "zoom_out", "pan_left", "pan_right"]
     for i, sc in enumerate(scenes):
-        p = f"{WORK}/i_{i}.jpg"
-        ok = fetch_image(script, sc, p, seed)
-        print(f"[video] scene {i + 1}/{n} image={'ok' if ok else 'FALLBACK'}")
-        clips.append(make_clip(i, n, script, sc, p if ok else None, audios[i]))
+        if i and imgs[i] and imgs[i] == imgs[i - 1]:       # same picture twice in a row: change the camera move
+            sc = dict(sc, camera=random.choice([m for m in moves if m != scenes[i - 1].get("camera")]))
+        print(f"[video] scene {i + 1}/{n} image={'ok' if imgs[i] else 'NONE'}")
+        clips.append(make_clip(i, n, script, sc, imgs[i], audios[i]))
         starts.append(t); t += duration(clips[-1])
     lst = f"{WORK}/list.txt"
     open(lst, "w").write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))

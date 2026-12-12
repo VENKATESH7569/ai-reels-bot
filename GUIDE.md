@@ -51,4 +51,9 @@ You don't need App Review: your own account works while the app is in Developmen
 - **Pexels (image fallback):** https://www.pexels.com/api/ -> sign up -> request API key -> copy it. Instant and free.
 - **YouTube Data API key (trend inspiration):** Cloud Console, same project -> **APIs & Services -> Credentials -> Create credentials -> API key**. Copy it.
 
-- **Cloudflare Workers AI (optional, sharper images):** sign up free at https://dash.cloudflare.com, copy your **Account ID** from the Workers & Pages overview page, then My Profile -> API Tokens -> Create Token -> template **Workers AI** -> copy the token. Enter both in `setup.bat`, or add them as GitHub Secrets `CF_ACCOUNT_ID` and `CF_API_TOKEN`. Without them the bot uses the free Pollinations generator.
+- **Cloudflare Workers AI (RECOMMENDED, free, best visuals):** FLUX-1-schnell images, far better than the backup models.
+  1. Sign up free at https://dash.cloudflare.com (no card needed).
+  2. Account ID: open **Workers & Pages** (or the account home) and copy the **Account ID** shown on the right side.
+  3. API token: top-right profile icon -> **My Profile -> API Tokens -> Create Token** -> use the template **Workers AI** -> Continue -> Create Token -> copy it (shown once).
+  4. Run `setup.bat` and paste them when it asks, or add GitHub Secrets named `CF_ACCOUNT_ID` and `CF_API_TOKEN`.
+  The free daily allowance should cover about 100 images a day; the bot uses roughly 16 per video.

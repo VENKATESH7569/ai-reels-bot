@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "auto = series planner (normal), standalone = force one single story"
+        description: "auto (normal, one complete story per video)"
         default: "auto"
       language:
         description: "te, hi or en"
@@ -20,7 +20,7 @@ concurrency: reels
 jobs:
   make-and-post:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,6 +29,16 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0
           pip install -r requirements.txt
+      - name: Cache local image model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-sd-turbo-v1
+      - name: Install local image model (free backup, CPU)
+        continue-on-error: true
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install diffusers transformers accelerate safetensors
       - name: Plan, generate and upload
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

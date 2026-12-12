@@ -4,6 +4,7 @@ the audio is then cut into scenes at the natural pauses."""
 import asyncio, base64, re, subprocess, time, wave
 import requests, edge_tts
 from config import *
+from textutil import clean_text
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 TTS_MODELS = [m for m in (GEMINI_TTS_MODEL, "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
@@ -35,7 +36,7 @@ def duration(path):
 def narration_text(scenes):
     parts = []
     for s in scenes:
-        t = s["narration"].strip()
+        t = clean_text(s["narration"].strip())
         if t and t[-1] not in ".!?…।":
             t += "."
         parts.append(t)

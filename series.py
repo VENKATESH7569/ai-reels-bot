@@ -25,6 +25,10 @@ def _last_series_category(state):
     return h[-1]["category"] if h else None
 
 def decide(state):
+    if not SERIES_ENABLED:                              # every video is one complete story
+        recent = state.get("recent_categories") or []
+        cat = FIRST_CATEGORY if not recent else pick_category(state, avoid=recent[-1])
+        return {"kind": "standalone", "category": cat}
     act = state.get("active")
     if act and act["next_part"] <= act["total_parts"]:
         return {"kind": "series_part"}
