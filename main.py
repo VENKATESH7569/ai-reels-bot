@@ -61,6 +61,10 @@ def main():
     posted.append({"topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
                    "kind": plan["kind"], "category": script.get("category"), "platforms": done, "time": int(time.time())})
     json.dump(posted[-300:], open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        missing = {"youtube", "instagram"} - set(done)
+        if missing:
+            sys.exit("Scheduled upload incomplete. Missing: " + ", ".join(sorted(missing)))
 
 if __name__ == "__main__":
     main()
