@@ -51,7 +51,7 @@ def main():
     if YT_REFRESH_TOKEN:
         try: uploaders.upload_youtube(path, script); done.append("youtube")
         except Exception as e: print("[youtube] FAILED:", e)
-    if IG_ACCESS_TOKEN and IG_USER_ID:
+    if IG_DIRECT_TOKEN or (IG_ACCESS_TOKEN and IG_USER_ID):
         try: uploaders.upload_instagram(path, script); done.append("instagram")
         except Exception as e: print("[instagram] FAILED:", e)
     if not done:

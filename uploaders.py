@@ -58,20 +58,34 @@ def host_video(path):
 
 def upload_instagram(path, script):
     api = "https://graph.facebook.com/v24.0"
+    token, user_id = IG_ACCESS_TOKEN, IG_USER_ID
+    if IG_DIRECT_TOKEN:
+        api = "https://graph.instagram.com/v24.0"
+        token = IG_DIRECT_TOKEN
+        profile = requests.get(f"{api}/me", params={"fields": "user_id,username"},
+                               headers={"Authorization": f"Bearer {token}"}, timeout=30)
+        profile.raise_for_status()
+        account = profile.json()
+        if not IG_EXPECTED_USERNAME or account["username"].casefold() != IG_EXPECTED_USERNAME.casefold():
+            raise RuntimeError("Instagram token belongs to a different account or IG_EXPECTED_USERNAME is missing")
+        user_id = account["user_id"]
+    headers = {"Authorization": f"Bearer {token}"}
     url = host_video(path)
-    r = requests.post(f"{api}/{IG_USER_ID}/media", data={
+    r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
         "media_type": "REELS", "video_url": url, "caption": caption(script),
-        "share_to_feed": "true", "access_token": IG_ACCESS_TOKEN}, timeout=60)
+        "share_to_feed": "true"}, timeout=60)
     r.raise_for_status(); cid = r.json()["id"]
     for _ in range(40):                      # wait up to ~7 min for processing
-        s = requests.get(f"{api}/{cid}", params={"fields": "status_code,status",
-                         "access_token": IG_ACCESS_TOKEN}, timeout=30).json()
+        status = requests.get(f"{api}/{cid}", params={"fields": "status_code,status"},
+                              headers=headers, timeout=30)
+        status.raise_for_status()
+        s = status.json()
         if s.get("status_code") == "FINISHED": break
         if s.get("status_code") in ("ERROR", "EXPIRED"): raise RuntimeError(f"IG processing failed: {s}")
         time.sleep(10)
     else:
         raise RuntimeError("IG processing timed out")
-    r = requests.post(f"{api}/{IG_USER_ID}/media_publish",
-                      data={"creation_id": cid, "access_token": IG_ACCESS_TOKEN}, timeout=60)
+    r = requests.post(f"{api}/{user_id}/media_publish", headers=headers,
+                      data={"creation_id": cid}, timeout=60)
     r.raise_for_status()
     print("[instagram] published reel id", r.json().get("id"))
