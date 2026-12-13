@@ -82,7 +82,7 @@ jobs:
         continue-on-error: true
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install diffusers transformers accelerate safetensors opencv-python-headless
+          pip install diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
       - name: Plan, generate and upload
         if: steps.slot.outputs.skip != 'true'
         env:
