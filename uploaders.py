@@ -74,7 +74,10 @@ def upload_instagram(path, script):
     r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
         "media_type": "REELS", "video_url": url, "caption": caption(script),
         "share_to_feed": "true"}, timeout=60)
-    r.raise_for_status(); cid = r.json()["id"]
+    if not r.ok:
+        error = r.json().get("error", {})
+        raise RuntimeError(f"Instagram container rejected: {error.get('code')}/{error.get('error_subcode')} {error.get('message')}")
+    cid = r.json()["id"]
     for _ in range(40):                      # wait up to ~7 min for processing
         status = requests.get(f"{api}/{cid}", params={"fields": "status_code,status"},
                               headers=headers, timeout=30)
@@ -89,3 +92,10 @@ def upload_instagram(path, script):
                       data={"creation_id": cid}, timeout=60)
     r.raise_for_status()
     print("[instagram] published reel id", r.json().get("id"))
+    try:
+        media = requests.get(f"{api}/{r.json()['id']}", params={"fields": "permalink"},
+                             headers=headers, timeout=30)
+        if media.ok:
+            print("[instagram] permalink", media.json().get("permalink"))
+    except requests.RequestException:
+        print("[instagram] Published; permalink lookup unavailable.")

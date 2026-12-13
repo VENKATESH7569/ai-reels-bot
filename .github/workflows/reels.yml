@@ -5,6 +5,9 @@ on:
     - cron: "0 14 * * *"     # 19:30 IST  (evening post)
   workflow_dispatch:
     inputs:
+      slot:
+        description: "Fill a scheduled slot (morning or evening), or leave empty for an independent run"
+        default: ""
       mode:
         description: "auto (normal, one complete story per video)"
         default: "auto"
@@ -16,6 +19,7 @@ on:
         default: "false"
 permissions:
   contents: write
+  actions: read
 concurrency: reels
 jobs:
   make-and-post:
@@ -23,24 +27,54 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+      - name: Reserve scheduled publishing slot
+        id: slot
+        if: github.event_name == 'schedule' || (inputs.slot != '' && inputs.dry_run != 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOT: ${{ inputs.slot }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          case "$CRON" in
+            "30 2 * * *") SLOT=morning ;;
+            "0 14 * * *") SLOT=evening ;;
+          esac
+          case "$SLOT" in morning|evening) ;; *) exit 1 ;; esac
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          day=$(TZ=Asia/Kolkata date -d "$created" +%F)
+          tag="reels-slots/$day-$SLOT"
+          if gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent; then
+            echo "Reserved $day $SLOT"
+          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent; then
+            echo "Slot $day $SLOT already reserved. Skipping duplicate."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            exit 1
+          fi
       - uses: actions/setup-python@v5
+        if: steps.slot.outputs.skip != 'true'
         with: { python-version: "3.11", cache: pip }
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0
           pip install -r requirements.txt
+        if: steps.slot.outputs.skip != 'true'
       - name: Cache local image model
+        if: steps.slot.outputs.skip != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: hf-sd-turbo-v1
       - name: Install local image model (free backup, CPU)
+        if: steps.slot.outputs.skip != 'true'
         continue-on-error: true
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install diffusers transformers accelerate safetensors
       - name: Plan, generate and upload
+        if: steps.slot.outputs.skip != 'true'
         env:
+          PUBLISH_SLOT: ${{ inputs.slot }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -67,4 +101,10 @@ jobs:
           git diff --cached --quiet || (git commit -m "update posted history and series state" && git pull --rebase -q && git push)
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: reel, path: output/reel.mp4, retention-days: 3, if-no-files-found: ignore }
+        with:
+          name: reel
+          path: |
+            output/reel.mp4
+            output/script.json
+          retention-days: 3
+          if-no-files-found: ignore

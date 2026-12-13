@@ -45,6 +45,8 @@ def main():
     print("[script]", script["display_title"], "| mood:", script["mood"], "| scenes:", len(script["scenes"]))
 
     path = video.build_video(script)
+    with open(os.path.join(os.path.dirname(path), "script.json"), "w", encoding="utf-8") as f:
+        json.dump(script, f, ensure_ascii=False)
     if DRY_RUN:
         print("DRY_RUN=1: skipping upload and state update"); return
     done = []
@@ -61,7 +63,7 @@ def main():
     posted.append({"topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
                    "kind": plan["kind"], "category": script.get("category"), "platforms": done, "time": int(time.time())})
     json.dump(posted[-300:], open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("PUBLISH_SLOT"):
         missing = {"youtube", "instagram"} - set(done)
         if missing:
             sys.exit("Scheduled upload incomplete. Missing: " + ", ".join(sorted(missing)))
