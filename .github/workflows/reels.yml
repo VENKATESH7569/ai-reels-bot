@@ -3,10 +3,12 @@ on:
   schedule:
     - cron: "30 2 * * *"     # 08:00 IST  (morning post)
     - cron: "0 14 * * *"     # 19:30 IST  (evening post)
+    - cron: "55 2 * * *"     # 08:25 IST fallback, same reservation
+    - cron: "25 14 * * *"    # 19:55 IST fallback, same reservation
   workflow_dispatch:
     inputs:
       slot:
-        description: "Fill a scheduled slot (morning or evening), or leave empty for an independent run"
+        description: "Morning or evening; leave empty to use the current IST publishing window"
         default: ""
       mode:
         description: "auto (normal, one complete story per video)"
@@ -29,19 +31,29 @@ jobs:
       - uses: actions/checkout@v4
       - name: Reserve scheduled publishing slot
         id: slot
-        if: github.event_name == 'schedule' || (inputs.slot != '' && inputs.dry_run != 'true')
+        if: inputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SLOT: ${{ inputs.slot }}
           CRON: ${{ github.event.schedule }}
         run: |
+          window=$(python3 publishing_slot.py)
+          if [[ -z "$window" ]]; then
+            echo "Outside both IST publishing windows. Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r day active_slot <<< "$window"
           case "$CRON" in
-            "30 2 * * *") SLOT=morning ;;
-            "0 14 * * *") SLOT=evening ;;
+            "30 2 * * *"|"55 2 * * *") SLOT=morning ;;
+            "0 14 * * *"|"25 14 * * *") SLOT=evening ;;
           esac
-          case "$SLOT" in morning|evening) ;; *) exit 1 ;; esac
-          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
-          day=$(TZ=Asia/Kolkata date -d "$created" +%F)
+          SLOT=${SLOT:-$active_slot}
+          if [[ "$SLOT" != "$active_slot" ]]; then
+            echo "Requested $SLOT during the $active_slot window. Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           tag="reels-slots/$day-$SLOT"
           if gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent; then
             echo "Reserved $day $SLOT"
@@ -64,17 +76,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-sd-turbo-v1
+          key: hf-lcm-dreamshaper-v1
       - name: Install local image model (free backup, CPU)
         if: steps.slot.outputs.skip != 'true'
         continue-on-error: true
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install diffusers transformers accelerate safetensors
+          pip install diffusers transformers accelerate safetensors opencv-python-headless
       - name: Plan, generate and upload
         if: steps.slot.outputs.skip != 'true'
         env:
-          PUBLISH_SLOT: ${{ inputs.slot }}
+          PUBLISH_SLOT: ${{ inputs.slot || 'auto' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}

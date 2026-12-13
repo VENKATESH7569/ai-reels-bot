@@ -19,23 +19,22 @@ def duration(path):
 
 # ------------------------------------------------------------------ look
 def camera(move, n, mood):
-    pre = ("crop=iw:ih*0.92:0:0,"            # trims the free generator's corner watermark
-           "scale=1620:2880:force_original_aspect_ratio=increase,crop=1620:2880,")
-    sway = "+14*sin(on/9)" if mood == "horror" else ""
+    pre = "scale=1440:2560,"
+    sway = ""
     cy = "'ih/2-(ih/zoom/2)'"
     if move == "zoom_out":
-        z, x, y = f"'1.2-0.2*on/{n}'", f"'iw/2-(iw/zoom/2){sway}'", cy
+        z, x, y = f"'1.06-0.06*on/{n}'", f"'iw/2-(iw/zoom/2){sway}'", cy
     elif move == "pan_left":
-        z, x, y = "'1.16'", f"'(iw-iw/zoom)*(1-on/{n}){sway}'", cy
+        z, x, y = "'1.06'", f"'(iw-iw/zoom)*(1-on/{n}){sway}'", cy
     elif move == "pan_right":
-        z, x, y = "'1.16'", f"'(iw-iw/zoom)*on/{n}{sway}'", cy
+        z, x, y = "'1.06'", f"'(iw-iw/zoom)*on/{n}{sway}'", cy
     else:
-        z, x, y = f"'1+0.19*on/{n}'", f"'iw/2-(iw/zoom/2){sway}'", cy
+        z, x, y = f"'1+0.06*on/{n}'", f"'iw/2-(iw/zoom/2){sway}'", cy
     return pre + f"zoompan=z={z}:x={x}:y={y}:d={n}:s={W}x{H}:fps={FPS}"
 
 def grade(mood):
     if mood == "horror":
-        return "eq=contrast=1.16:saturation=0.8:brightness=-0.03:gamma=0.97,vignette=PI/3.4"
+        return "eq=contrast=1.06:saturation=0.8:brightness=-0.01:gamma=1.02,vignette=PI/6"
     if mood == "devotional":   # warm golden glow
         return ("eq=contrast=1.10:saturation=1.22:gamma=1.02,"
                 "colorbalance=rs=.05:gs=.02:bs=-.05:rm=.05:gm=.02:bm=-.05,vignette=PI/5")
@@ -74,19 +73,81 @@ def text_png(text, path, size=78, maxw=860, fill=(255, 255, 255, 255), bg=(0, 0,
         d.text((w / 2, pad + i * lh), l, font=font, fill=fill, stroke_width=stroke, stroke_fill=(0, 0, 0, 255), anchor="ma")
     img.save(path)
 
+def caption_lines(words, font, width):
+    text = " ".join(words)
+    if font.getlength(text) <= width:
+        return [text]
+    best = None
+    for split in range(1, len(words)):
+        lines = [" ".join(words[:split]), " ".join(words[split:])]
+        widths = [font.getlength(line) for line in lines]
+        if max(widths) <= width:
+            score = abs(widths[0] - widths[1])
+            if best is None or score < best[0]:
+                best = (score, lines)
+    return best[1] if best else None
+
+
 def caption_plan(i, text, dur, mood):
-    text = clean_text(text)
-    words = text.split()
-    chunks = [" ".join(words[j:j + 5]) for j in range(0, len(words), 5)] or [text]
-    total, t, plan = sum(len(c) for c in chunks), 0.0, []
-    fill = (255, 236, 170, 255) if mood == "devotional" else (245, 245, 245, 255)
-    for k, c in enumerate(chunks):
-        d = dur * len(c) / total
-        p = f"{WORK}/cap_{i}_{k}.png"
-        text_png(c, p, fill=fill)
-        plan.append((p, t, t + d, "(W-w)/2", 1110))
-        t += d
+    from PIL import Image, ImageDraw
+    words = clean_text(text).split()
+    if not words:
+        return []
+    cues = []
+    while words:
+        size = 62
+        font = _get_font(size)
+        count = min(5, len(words))
+        lines = caption_lines(words[:count], font, 768)
+        while lines is None:
+            if count > 1:
+                count -= 1
+            else:
+                size -= 1
+                font = _get_font(size)
+            lines = caption_lines(words[:count], font, 768)
+        cues.append((lines, font))
+        words = words[count:]
+    weights = [sum(map(len, lines)) for lines, _ in cues]
+    total = sum(weights)
+    elapsed = 0
+    plan = []
+    for k, (lines, font) in enumerate(cues):
+        boxes = [font.getbbox(line, stroke_width=2) for line in lines]
+        width = max(r-l for l, _, r, _ in boxes) + 44
+        heights = [b-t for _, t, _, b in boxes]
+        height = sum(heights) + 12 * (len(lines)-1) + 30
+        img = Image.new("RGBA", (width, height))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle((0, 0, width-1, height-1), 18, fill=(12, 14, 19, 176))
+        y = 15
+        for line, (l, t, r, b) in zip(lines, boxes):
+            draw.text(((width-r-l)/2, y-t), line, font=font, fill="white",
+                      stroke_width=2, stroke_fill=(15, 17, 20))
+            y += b-t+12
+        path = f"{WORK}/cap_{i}_{k}.png"
+        img.save(path)
+        start = dur * elapsed / total
+        elapsed += weights[k]
+        plan.append((path, start, dur * elapsed / total, "(W-w)/2", "1470-h"))
     return plan
+
+
+def portrait_frame(source, target):
+    from PIL import Image, ImageFilter, ImageOps, ImageEnhance
+    with Image.open(source) as original:
+        rgb = ImageOps.exif_transpose(original).convert("RGB")
+        size = (W, H)
+        if abs(rgb.width / rgb.height - W / H) < 0.04:
+            frame = ImageOps.fit(rgb, size, method=Image.Resampling.LANCZOS)
+        else:
+            # Preserve the full illustration and extend its colours into the portrait margins.
+            frame = ImageOps.fit(rgb, (270, 480)).filter(ImageFilter.GaussianBlur(22))
+            frame = ImageEnhance.Brightness(frame).enhance(0.53).resize(size)
+            art = ImageOps.contain(rgb, size, method=Image.Resampling.LANCZOS)
+            frame.paste(art, ((W-art.width)//2, (H-art.height)//2))
+        frame.save(target, quality=95)
+
 
 END_TEXT = {"te": ("తరువాయి భాగం కోసం ఫాలో అవ్వండి", "ఇలాంటి కథల కోసం ఫాలో అవ్వండి"),
             "hi": ("अगले भाग के लिए फॉलो करें", "ऐसी कहानियों के लिए फॉलो करें"),
@@ -110,7 +171,9 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         text_png(te[0] if series_open else te[1], p, size=60, maxw=900, bg=(0, 0, 0, 170), stroke=4)
         plan.append((p, max(dur - 2.4, 0.0), dur, "(W-w)/2", 330))
     if img:
-        inp, n_pic = ["-i", img], 2
+        portrait = f"{WORK}/frame_{i}.jpg"
+        portrait_frame(img, portrait)
+        inp, n_pic = ["-i", portrait], 2
         base = camera(scene.get("camera") or random.choice(["zoom_in", "zoom_out", "pan_left", "pan_right"]),
                       frames, mood) + "," + grade(mood)
     else:
@@ -120,10 +183,8 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         inp += ["-i", p]
     chain = [f"[0:v]{base}[v0]"]
     for k, (_, t0, t1, xx, yy) in enumerate(plan):
-        chain.append(f"[v{k}][{k + 2}:v]overlay=x={xx}:y={yy}:enable='between(t,{t0:.2f},{t1:.2f})'[v{k + 1}]")
+        chain.append(f"[v{k}][{k + 2}:v]overlay=x={xx}:y={yy}:enable='gte(t,{t0:.4f})*lt(t,{t1:.4f})'[v{k + 1}]")
     tail = []
-    if i == 0:
-        tail.append("fade=t=in:st=0:d=0.4")
     if i == n_scenes - 1:
         tail.append(f"fade=t=out:st={max(dur - 0.7, 0):.2f}:d=0.7")
     tail.append("format=yuv420p")

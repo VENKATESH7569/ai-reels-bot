@@ -81,6 +81,8 @@ VISUAL RULES (this decides how good the video looks)
   hair, colours, accessories) so they look the same in every image. Never real people or celebrities.
 - each scene's "image_prompt" must show EXACTLY what that narration line says: who, what they do, where, camera angle,
   lighting, emotion. Vary shots (extreme close-up, wide establishing, over-the-shoulder, low angle, silhouette).
+  Compose one continuous shot, describe each visible person once, and keep faces and hands inside the frame.
+  Lead with the visible action and framing in under 40 English words. Keep the same wardrobe across shots.
   No text or letters in the image. Name the characters present in "characters".
 - "camera": one of zoom_in, zoom_out, pan_left, pan_right (vary them).
 - "mood": "horror" (scary), "devotional" (gods, epics, sacred stories) or "warm" (everything else).
