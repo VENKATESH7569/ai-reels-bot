@@ -1,122 +1,38 @@
-name: Auto AI Reels
-on:
-  schedule:
-    - cron: "30 2 * * *"     # 08:00 IST  (morning post)
-    - cron: "0 14 * * *"     # 19:30 IST  (evening post)
-    - cron: "55 2 * * *"     # 08:25 IST fallback, same reservation
-    - cron: "25 14 * * *"    # 19:55 IST fallback, same reservation
-  workflow_dispatch:
-    inputs:
-      slot:
-        description: "Morning or evening; leave empty to use the current IST publishing window"
-        default: ""
-      mode:
-        description: "auto (normal, one complete story per video)"
-        default: "auto"
-      language:
-        description: "te, hi or en"
-        default: "te"
-      dry_run:
-        description: "true = build the video but do not upload or change the series state"
-        default: "false"
+name: Publish corrected Govardhana reel
+on: workflow_dispatch
 permissions:
   contents: write
-  actions: read
 concurrency: reels
 jobs:
-  make-and-post:
+  publish:
+    if: github.ref == 'refs/heads/publish-govardhana-corrected'
     runs-on: ubuntu-latest
-    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
-      - name: Reserve scheduled publishing slot
-        id: slot
-        if: inputs.dry_run != 'true'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests google-auth google-api-python-client
+      - name: Reserve this publication once
         env:
           GH_TOKEN: ${{ github.token }}
-          SLOT: ${{ inputs.slot }}
-          CRON: ${{ github.event.schedule }}
-        run: |
-          window=$(python3 publishing_slot.py)
-          if [[ -z "$window" ]]; then
-            echo "Outside both IST publishing windows. Skipping."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          read -r day active_slot <<< "$window"
-          case "$CRON" in
-            "30 2 * * *"|"55 2 * * *") SLOT=morning ;;
-            "0 14 * * *"|"25 14 * * *") SLOT=evening ;;
-          esac
-          SLOT=${SLOT:-$active_slot}
-          if [[ "$SLOT" != "$active_slot" ]]; then
-            echo "Requested $SLOT during the $active_slot window. Skipping."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          tag="reels-slots/$day-$SLOT"
-          if gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent; then
-            echo "Reserved $day $SLOT"
-          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent; then
-            echo "Slot $day $SLOT already reserved. Skipping duplicate."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            exit 1
-          fi
-      - uses: actions/setup-python@v5
-        if: steps.slot.outputs.skip != 'true'
-        with: { python-version: "3.11", cache: pip }
-      - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0
-          pip install -r requirements.txt
-        if: steps.slot.outputs.skip != 'true'
-      - name: Cache local image model
-        if: steps.slot.outputs.skip != 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface
-          key: hf-lcm-dreamshaper-v1
-      - name: Install local image model (free backup, CPU)
-        if: steps.slot.outputs.skip != 'true'
-        continue-on-error: true
-        run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
-      - name: Plan, generate and upload
-        if: steps.slot.outputs.skip != 'true'
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/manual-govardhana-corrected -f sha="$GITHUB_SHA" --silent
+      - name: Publish approved video
         env:
-          PUBLISH_SLOT: ${{ inputs.slot || 'auto' }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
-          IG_EXPECTED_USERNAME: the_unseen_realm09
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          LANGUAGE: ${{ github.event.inputs.language || 'te' }}
-          MODE: ${{ github.event.inputs.mode || 'auto' }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
-        run: python main.py
-      - name: Save posted history and series state
-        if: always()
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_EXPECTED_USERNAME: the_unseen_realm09
         run: |
-          git config user.name "reels-bot"; git config user.email "bot@users.noreply.github.com"
-          git add posted.json
-          [ -f series.json ] && git add series.json || true
-          git diff --cached --quiet || (git commit -m "update posted history and series state" && git pull --rebase -q && git push)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reel
-          path: |
-            output/reel.mp4
-            output/script.json
-          retention-days: 3
-          if-no-files-found: ignore
+          python -u - <<'PY'
+          import hashlib, json, os, pathlib, uploaders
+          media = pathlib.Path("Govardhana-corrected.mp4")
+          assert hashlib.sha256(media.read_bytes()).hexdigest() == "f24ea5d94e841f94d6ac71d52ba65b7eab7e42c30283b00da248ad8ba2faed16"
+          script = json.loads(pathlib.Path("publication.json").read_text(encoding="utf8"))
+          uploaders.host_video = lambda path: f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/{os.environ['GITHUB_SHA']}/{media.name}"
+          uploaders.upload_youtube(str(media), script)
+          uploaders.upload_instagram(str(media), script)
+          PY
