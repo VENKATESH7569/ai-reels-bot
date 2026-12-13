@@ -3,6 +3,7 @@ import base64, os, random, time, urllib.parse
 import requests
 from config import *
 from devotional import STYLE
+from devotional_art import govardhana
 
 W, H = 864, 1536
 
@@ -135,6 +136,15 @@ def generate_all(script, seed, workdir):
         for i in range(n):
             if not out[i] and have[i]:
                 out[i] = have[i]
+    if script.get("topic_title") == "Krishna lifts Govardhana":
+        for i, scene in enumerate(script["scenes"]):
+            shot = scene["image_prompt"].lower()
+            lifting = any(word in shot for word in ("lift", "rais", "aloft", "holding", "balances", "balancing"))
+            hill = any(word in shot for word in ("hill", "mountain", "govardhana"))
+            if hill and lifting and "Krishna" in scene.get("characters", []):
+                path = f"{workdir}/govardhana_shelter.jpg"
+                govardhana(path)
+                out[i] = path
     missing = [str(i + 1) for i, path in enumerate(out) if not path]
     if missing:
         raise RuntimeError("Missing illustrations for scenes " + ", ".join(missing))
