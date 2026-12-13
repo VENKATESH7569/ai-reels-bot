@@ -1,3 +1,4 @@
+from devotional import STYLE
 """Story engine (Gemini free API, model auto-detected): series planning, part writing, standalone stories."""
 import json, os, random, re, time, requests
 from config import *
@@ -92,23 +93,15 @@ CATEGORY NOTES
 {category_note}
 """
 
-CATEGORY_NOTES = {
-    "mythology": ("Retell this faithfully from the traditional sources (Valmiki Ramayanam, Vyasa Mahabharatam, Bhagavata Purana and other "
-                  "Puranas). Do NOT invent events or change the meaning; if tellings differ, follow the most widely told version. "
-                  "Tone: reverent, emotional, awe-inspiring; never humorous about deities. Mention the source in 'source'. "
-                  "Depict deities in classical Indian devotional-art style with ACCURATE iconography and dignity (for example "
-                  "Vishnu: dark blue skin, four arms holding conch, discus, mace and lotus, yellow garments, crown, Kaustubha gem; "
-                  "Rama: dark green-blue skin, bow and arrows, crown, calm eyes; Krishna: dark blue skin, peacock feather, flute, yellow dhoti; "
-                  "Hanuman: golden-orange, mace, devoted folded-hands pose; Shiva: blue throat, crescent moon, matted hair, Ganga, trident). "
-                  "Rich colours, golden divine light, temple and forest settings. No nudity, no mockery. mood = devotional."),
-    "horror": ("Fiction only, NEVER claim it is a true story; no real people, places tied to real incidents, brands. Genuinely creepy: slow dread, "
-               "eerie setting (night, old house, village, hostel, road), a chilling twist. Scary through atmosphere and suspense only: no gore, "
-               "no violence against children. Visuals: moody but READABLE, always with a clear subject (a person, a creature, an object), "
-               "not just dark empty scenery; use silhouettes and back views to keep characters consistent. mood = horror."),
-    "thriller_mystery": "Fiction. A puzzling situation, rising tension, a clever twist ending. Clear, readable visuals. mood = warm.",
-    "moral_folk": "A Telugu folk tale or moral story with a clever or touching ending, village settings, warm colours. mood = warm.",
-    "funny_emotional": "A light funny story with a surprise punchline OR a touching emotional story. Warm colours. mood = warm.",
-}
+CATEGORY_NOTES = {"mythology": (
+    "Tell only the assigned sacred episode in the stated source's order. Explain why the deity acts, "
+    "what changes, and how the episode ends. Do not invent dialogue, miracles, motives or twists. "
+    "Draw each narrated action as one clear 2D Indian devotional illustration. Keep the deity's form, "
+    "clothing and colours consistent except for transformations in the brief. Use props only when the "
+    "action calls for them. Show the cause before the result. Use the exact English deity name from "
+    "the brief as a cast key and in scene character lists whenever visible. Name each visible cast member "
+    "in the English image prompt. Keep the key action in the middle of the portrait frame."
+)}
 
 JSON_SCENE = ('"scenes": [{{"narration": "...", "image_prompt": "...", "characters": ["Name"], '
               '"camera": "zoom_in"}}]')
@@ -124,7 +117,7 @@ def _scenes_ok(d, lo=8, hi=15, wlo=55, whi=135):
 def _finish(d, base):
     for k in ("style", "characters", "mood", "voice_gender"):
         d.setdefault(k, base.get(k))
-    d["mood"] = d["mood"] if d["mood"] in ("horror", "devotional", "warm") else base.get("mood", "warm")
+    d.update(style=STYLE, mood="devotional")
     if d.get("voice_gender") not in ("male", "female"):
         d["voice_gender"] = base.get("voice_gender") or "male"
     d.setdefault("characters", {})
@@ -134,13 +127,22 @@ def _finish(d, base):
 def _recent(recent):
     return "; ".join(recent[-25:]) or "none"
 
-def _ideas(cands):
-    return "\n".join(f"- {c['title']} :: {c.get('context', '')}" for c in cands[:25]) or "(none, choose freely)"
+def episode_brief(episode):
+    return (f"Assigned episode: {episode['title']}. Central deity: {episode['deity']}. "
+            f"Source: {episode['source']}. Story order: {episode['beats']}")
+
+
+def cast_matches(script, cast, episode):
+    scenes = script.get("scenes", [])
+    return (isinstance(cast, dict) and episode["deity"] in cast
+            and any(episode["deity"] in sc.get("characters", []) for sc in scenes)
+            and all(isinstance(sc.get("characters"), list)
+                    and all(name in cast for name in sc["characters"]) for sc in scenes))
 
 # ---------------------------------------------------------------- series planning
 PLAN_PROMPT = """You are a head writer for a viral {lang} Shorts/Reels story channel. Plan ONE multi-part story series.
 Category: {category}
-Pick the single strongest story from the ideas below (trending ideas are inspiration only, never copy a video) and plan it
+Use the assigned sacred episode below and plan it
 as a series of between {pmin} and {pmax} parts. Choose the number of parts by how big the story naturally is: a short episode
 = {pmin}, a big epic arc = {pmax}. Each part is a 60-second video that must hook, move the story, and END ON A CLIFFHANGER
 (the final part resolves everything).
@@ -152,13 +154,13 @@ Ideas:
 Return ONLY JSON:
 {{"series_title": "<catchy {lang} series title under 50 chars>", "series_title_en": "<short English label>",
  "logline": "<one English sentence>", "total_parts": <integer>, "category": "{category}",
- "mood": "...", "voice_gender": "...", "source": "<source text or 'original fiction'>",
+ "mood": "...", "voice_gender": "...", "source": "<assigned source text>",
  "style": "...", "characters": {{"Name": "fixed description"}}, "hashtags": ["#Shorts", "..."],
  "outline": [{{"part": 1, "title": "<{lang} part title>", "beats": "<2-3 English sentences of what happens>", "cliffhanger": "<English>"}}]}}"""
 
-def plan_series(category, cands, recent):
+def plan_series(category, episode, recent):
     prompt = PLAN_PROMPT.format(lang=L["name"], category=category, pmin=PARTS_MIN, pmax=PARTS_MAX,
-                                recent=_recent(recent), ideas=_ideas(cands),
+                                recent=_recent(recent), ideas=episode_brief(episode),
                                 category_note=CATEGORY_NOTES.get(category, ""))
     def ok(d):
         try:
@@ -168,10 +170,10 @@ def plan_series(category, cands, recent):
         if not PARTS_MIN <= n <= PARTS_MAX or len(d.get("outline", [])) != n:
             return False
         d["total_parts"] = n
-        return bool(d.get("style") and d.get("characters") and d.get("series_title"))
+        return bool(d.get("style") and d.get("characters") and d.get("series_title") and episode["deity"] in d["characters"])
     plan = gemini_json(prompt, ok)
-    plan["category"] = category
-    plan = _finish(plan, {"mood": "devotional" if category == "mythology" else ("horror" if category == "horror" else "warm")})
+    plan.update(category=category, episode=episode, source=episode["source"])
+    plan = _finish(plan, {"mood": "devotional"})
     plan["seed"] = random.randint(1, 10**6)
     plan["next_part"] = 1
     plan["parts_done"] = []
@@ -213,16 +215,19 @@ def write_part(active, n, recent):
                                 category=active["category"], logline=active.get("logline", ""),
                                 source=active.get("source", ""), outline=outline, done=done, position_rule=rule,
                                 category_note=CATEGORY_NOTES.get(active["category"], ""))
-    d = gemini_json(prompt, _scenes_ok)
+    episode = active["episode"]
+    prompt += "\n" + episode_brief(episode) + "\nFixed cast: " + json.dumps(active["characters"])
+    d = gemini_json(prompt, lambda x: _scenes_ok(x) and cast_matches(x, active["characters"], episode))
+    d.update(topic_title=episode["title"], source=episode["source"])
     return _finish(d, active)
 
 # ---------------------------------------------------------------- standalone story
 STANDALONE_PROMPT = """You are a viral {lang} storyteller writing ONE COMPLETE story for a single 90 to 120 second vertical Short/Reel.
 The story must reach a clear, satisfying END inside this one video (no "to be continued", no parts): hook, setup, rising
-conflict, climax, resolution, and a memorable closing line (a twist, a moral, or a chill). Pick a story small enough to be
+conflict, climax, resolution, and a memorable closing line (what the deity accomplished). Pick a story small enough to be
 told properly in about 150 words; compress faithfully, never rush the ending.
 Category: {category}
-Pick the strongest idea below (trending ideas are inspiration only, never copy a video).
+Retell the assigned episode below.
 Do not repeat these recent stories: {recent}
 
 Ideas:
@@ -237,9 +242,9 @@ Return ONLY JSON:
  "mood": "...", "voice_gender": "...", "source": "...", "style": "...", "characters": {{"Name": "fixed description"}},
  """ + JSON_SCENE + "}}"
 
-def write_standalone(category, cands, recent):
-    prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=_ideas(cands),
+def write_standalone(category, episode, recent):
+    prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
-    d = gemini_json(prompt, lambda x: _scenes_ok(x, 12, 20, 110, 210) and bool(x.get("style")))
-    d["category"] = category
-    return _finish(d, {"mood": "devotional" if category == "mythology" else ("horror" if category == "horror" else "warm")})
+    d = gemini_json(prompt, lambda x: _scenes_ok(x, 12, 20, 110, 210) and cast_matches(x, x.get("characters"), episode))
+    d.update(category=category, topic_title=episode["title"], source=episode["source"])
+    return _finish(d, {"mood": "devotional"})

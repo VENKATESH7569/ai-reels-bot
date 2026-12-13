@@ -52,8 +52,8 @@ DRY_RUN = env("DRY_RUN") == "1"
 # ---- series planner ----
 PARTS_MIN, PARTS_MAX = 6, 12
 COOLDOWN_VIDEOS = (4, 6)                  # standalone videos after a series ends (2-3 days at 2 posts/day)
-FIRST_CATEGORY = "mythology"              # the very first series is a god story
-CATEGORY_WEIGHTS = {"mythology": 40, "horror": 35, "thriller_mystery": 10, "moral_folk": 10, "funny_emotional": 5}
+FIRST_CATEGORY = "mythology"
+
 GEMINI_TTS_MODEL = env("GEMINI_TTS_MODEL")  # empty = try the newest free Gemini voice models in order
 PART_WORD = {"te": "భాగం", "hi": "भाग", "en": "Part"}.get(LANGUAGE, "Part")
 

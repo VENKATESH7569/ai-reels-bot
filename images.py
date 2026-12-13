@@ -1,20 +1,16 @@
-"""Image generation with several FREE sources and a guarantee of no blank screens.
-Tiers (a tier that finishes every scene wins immediately, otherwise the tier with the most images is used):
-  1. Cloudflare Workers AI FLUX-1-schnell (best quality, free daily allowance, needs a free account)
-  2. Pollinations FLUX (free, no account, but often busy)
-  3. LOCAL latent consistency model (DreamShaper) running on the GitHub runner itself (no account, always available)
-Any scene still missing reuses a neighbouring scene's picture (never a blank screen)."""
+"""Generate one illustration per narrated scene, with per-scene provider fallback."""
 import base64, os, random, time, urllib.parse
 import requests
 from config import *
+from devotional import STYLE
 
 W, H = 864, 1536
 
 def full_prompt(script, scene):
     chars = script.get("characters") or {}
-    names = scene.get("characters") or list(chars)[:1]
+    names = scene.get("characters", [])
     cdesc = "; ".join(f"{n}: {chars[n]}" for n in names if n in chars)
-    return (f"{script.get('style', 'cinematic illustration')}. {scene['image_prompt']}. Characters: {cdesc}. "
+    return (f"{STYLE}. {scene['image_prompt']}. Characters: {cdesc}. "
             "Masterpiece, sharp focus, rich detail, professional composition, vertical 9:16, no text, no letters, no watermark")[:1500]
 
 def short_prompt(script, scene):
@@ -23,9 +19,8 @@ def short_prompt(script, scene):
     shot = scene["image_prompt"]
     for name in scene.get("characters") or []:
         if name in chars and name in shot:
-            shot = shot.replace(name, chars[name].split(",")[0], 1)
-    style = script.get("style", "cinematic illustration").split(",")[0]
-    return f"{style}. Single scene, one viewpoint. {shot}"
+            shot = shot.replace(name, f"{name} ({chars[name].split(',')[0]})", 1)
+    return f"{STYLE}. {shot}"
 
 
 def _save(data, path):
@@ -140,22 +135,7 @@ def generate_all(script, seed, workdir):
         for i in range(n):
             if not out[i] and have[i]:
                 out[i] = have[i]
-    if best_count <= 0 and PEXELS_API_KEY:                 # nothing AI worked at all: stock photos
-        for i, sc in enumerate(script["scenes"]):
-            try:
-                r = requests.get("https://api.pexels.com/v1/search", headers={"Authorization": PEXELS_API_KEY},
-                                 params={"query": sc.get("keywords", "temple"), "orientation": "portrait", "per_page": 5}, timeout=30)
-                ph = r.json().get("photos", [])
-                if ph:
-                    p = f"{workdir}/pexels_{i}.jpg"
-                    _save(requests.get(random.choice(ph)["src"]["portrait"], timeout=60).content, p); out[i] = p
-            except Exception:
-                pass
-    present = [i for i, p in enumerate(out) if p]
-    if not present:
-        raise RuntimeError("No usable scene images; stopping before upload")
-    for i, p in enumerate(out):                            # never a blank screen: borrow the nearest picture
-        if not p and present:
-            out[i] = out[min(present, key=lambda j: abs(j - i))]
-            print(f"[img] scene {i + 1} reuses the picture of scene {min(present, key=lambda j: abs(j - i)) + 1}")
+    missing = [str(i + 1) for i, path in enumerate(out) if not path]
+    if missing:
+        raise RuntimeError("Missing illustrations for scenes " + ", ".join(missing))
     return out

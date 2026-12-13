@@ -2,9 +2,8 @@
 
 ## v4: one complete story per video (no parts)
 - **Two posts a day** (08:00 and 19:30 IST) on YouTube and Instagram. Each video is ONE complete story, about 90 to 120 seconds, with a real ending.
-- **Content:** the very first video is a god story (epics and Puranas, told faithfully). After that the category is random (god stories, horror, mystery, folk tales, emotional, funny) and never the same twice in a row.
-- **Visuals, never blank:** three free image sources in order. 1) Cloudflare FLUX (best, free account, see GUIDE.md), 2) Pollinations, 3) a Stable Diffusion model that runs
-  on the GitHub runner itself (no account). If one source misses scenes, the others fill the gaps, and as a last resort a neighbouring picture is reused. A scene is never left blank.
+- **Content:** Every reel retells a Hindu deity story from an assigned episode in the Bhagavata Purana or Valmiki Ramayana. The bot rotates through the episode list using posted history.
+- **Visuals:** Each narration line gets its own 2D devotional illustration. Cloudflare, Pollinations and the local model can fill missing scenes. If all three miss a scene, the reel stops before upload.
 - **Voice:** Google Gemini voices with acting directions (backup: Microsoft voices). **Edit:** camera moves, colour grade, shaped Telugu captions, generated music and sound effects.
 - Series mode still exists but is OFF. To turn it on, add the repo variable/env `SERIES_ENABLED=1`.
 - Manual run: Actions -> Run workflow -> `dry_run=true` builds a video without posting.

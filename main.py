@@ -1,6 +1,7 @@
 import json, sys, time
 from config import *
-import trends, scriptgen, series, video, uploaders
+from devotional import select_episode
+import scriptgen, series, video, uploaders
 
 POSTED = "posted.json"
 
@@ -16,7 +17,7 @@ def main():
     state = series.load()
     plan = series.decide(state)
     if MODE == "standalone" and plan["kind"] != "standalone":      # manual override from the Run workflow form
-        plan = {"kind": "standalone", "category": series.pick_category(state)}
+        plan = {"kind": "standalone", "category": FIRST_CATEGORY}
     print(f"[main] plan={plan} language={LANGUAGE} standalone_left={state.get('standalone_left', 0)}")
 
     n = 1
@@ -24,12 +25,12 @@ def main():
         act = state["active"]; n = act["next_part"]
         script = scriptgen.write_part(act, n, recent)
     elif plan["kind"] == "new_series":
-        act = scriptgen.plan_series(plan["category"], trends.research(plan["category"]), recent)
+        act = scriptgen.plan_series(plan["category"], select_episode(posted), recent)
         state["active"] = act
         print(f"[main] NEW SERIES: {act['series_title']} ({act['total_parts']} parts, {act['category']})")
         script = scriptgen.write_part(act, 1, recent)
     else:
-        script = scriptgen.write_standalone(plan["category"], trends.research(plan["category"]), recent)
+        script = scriptgen.write_standalone(plan["category"], select_episode(posted), recent)
 
     if plan["kind"] != "standalone":
         act = state["active"]

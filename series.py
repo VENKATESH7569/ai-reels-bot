@@ -14,33 +14,18 @@ def load():
 def save(state):
     json.dump(state, open(STATE, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 
-def pick_category(state, avoid=None):
-    cats, w = list(CATEGORY_WEIGHTS), list(CATEGORY_WEIGHTS.values())
-    if avoid in cats and len(cats) > 1:
-        i = cats.index(avoid); cats.pop(i); w.pop(i)
-    return random.choices(cats, weights=w)[0]
-
-def _last_series_category(state):
-    h = state.get("history") or []
-    return h[-1]["category"] if h else None
-
 def decide(state):
-    if not SERIES_ENABLED:                              # every video is one complete story
-        recent = state.get("recent_categories") or []
-        cat = FIRST_CATEGORY if not recent else pick_category(state, avoid=recent[-1])
-        return {"kind": "standalone", "category": cat}
+    if not SERIES_ENABLED:
+        return {"kind": "standalone", "category": FIRST_CATEGORY}
     act = state.get("active")
-    if act and act["next_part"] <= act["total_parts"]:
+    if act and act.get("episode") and act.get("category") == FIRST_CATEGORY and act["next_part"] <= act["total_parts"]:
         return {"kind": "series_part"}
     if state.get("standalone_left", 0) > 0:
-        return {"kind": "standalone", "category": pick_category(state)}
-    never_posted = not state.get("history") and not act
-    if never_posted:                                   # first ever story: a god story series
-        return {"kind": "new_series", "category": FIRST_CATEGORY}
-    if random.random() < 0.15:                         # sometimes a short breather before the next series
+        return {"kind": "standalone", "category": FIRST_CATEGORY}
+    if (state.get("history") or act) and random.random() < 0.15:
         state["standalone_left"] = 2
-        return {"kind": "standalone", "category": pick_category(state)}
-    return {"kind": "new_series", "category": pick_category(state, avoid=_last_series_category(state))}
+        return {"kind": "standalone", "category": FIRST_CATEGORY}
+    return {"kind": "new_series", "category": FIRST_CATEGORY}
 
 def after_post(state, plan, script):
     """Call only after a successful upload."""
