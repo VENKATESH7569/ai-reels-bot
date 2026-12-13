@@ -170,25 +170,19 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         te = END_TEXT.get(LANGUAGE, END_TEXT["en"])
         text_png(te[0] if series_open else te[1], p, size=60, maxw=900, bg=(0, 0, 0, 170), stroke=4)
         plan.append((p, max(dur - 2.4, 0.0), dur, "(W-w)/2", 330))
-    if img:
-        portrait = f"{WORK}/frame_{i}.jpg"
-        portrait_frame(img, portrait)
-        inp, n_pic = ["-i", portrait], 2
-        base = camera(scene.get("camera") or random.choice(["zoom_in", "zoom_out", "pan_left", "pan_right"]),
-                      frames, mood) + "," + grade(mood)
-    else:
-        inp, n_pic = ["-f", "lavfi", "-i", f"color=c=0x0b1020:s={W}x{H}:r={FPS}"], 4
-        base = grade(mood)
+    if not img:
+        raise ValueError(f"Missing artwork in scene {i+1}")
+    portrait = f"{WORK}/frame_{i}.jpg"
+    portrait_frame(img, portrait)
+    inp, n_pic = ["-i", portrait], 2
+    base = camera(scene.get("camera") or random.choice(["zoom_in", "zoom_out", "pan_left", "pan_right"]),
+                  frames, mood) + "," + grade(mood)
     for p, *_ in plan:
         inp += ["-i", p]
     chain = [f"[0:v]{base}[v0]"]
     for k, (_, t0, t1, xx, yy) in enumerate(plan):
         chain.append(f"[v{k}][{k + 2}:v]overlay=x={xx}:y={yy}:enable='gte(t,{t0:.4f})*lt(t,{t1:.4f})'[v{k + 1}]")
-    tail = []
-    if i == n_scenes - 1:
-        tail.append(f"fade=t=out:st={max(dur - 0.7, 0):.2f}:d=0.7")
-    tail.append("format=yuv420p")
-    chain.append(f"[v{len(plan)}]{','.join(tail)}[vout]")
+    chain.append(f"[v{len(plan)}]format=yuv420p[vout]")
     out = f"{WORK}/clip_{i}.mp4"
     run(["ffmpeg", "-y", *inp[:n_pic], "-i", audio, *inp[n_pic:], "-t", f"{dur:.2f}",
          "-filter_complex", ";".join(chain), "-map", "[vout]", "-map", "1:a", *ENC, "-r", str(FPS),
@@ -266,6 +260,15 @@ def pick_bed(mood, secs):
     return p
 
 # ------------------------------------------------------------------ build
+def check_picture(path, ffmpeg="ffmpeg"):
+    # Measure the illustration above the captions, which can hide a blank frame.
+    proc = subprocess.run([ffmpeg, "-hide_banner", "-nostats", "-i", str(path), "-an", "-vf",
+                           "crop=iw:ih/2:0:ih/8,scale=120:120,blackdetect=d=0.35:pix_th=0.13:pic_th=0.96",
+                           "-f", "null", "-"], capture_output=True, text=True, check=True)
+    if "black_start:" in proc.stderr:
+        raise RuntimeError("Rendered reel contains a dark interval: " + proc.stderr.split("black_start:")[1].splitlines()[0])
+
+
 def build_video(script, out_path="output/reel.mp4"):
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK); os.makedirs(os.path.dirname(out_path), exist_ok=True)
@@ -298,6 +301,7 @@ def build_video(script, out_path="output/reel.mp4"):
           "[v][duck][2:a]amix=inputs=3:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[a]")
     run(["ffmpeg", "-y", "-i", joined, "-stream_loop", "-1", "-i", bed, "-i", sfx, "-filter_complex", fc,
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out_path])
+    check_picture(out_path)
     mb = os.path.getsize(out_path) / 1e6
     print(f"[video] done: {out_path} ({duration(out_path):.1f}s, {mb:.1f} MB)")
     return out_path

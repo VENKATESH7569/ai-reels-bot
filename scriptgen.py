@@ -45,8 +45,8 @@ def _call(model, body):
         return r
     return r
 
-def gemini_json(prompt, validator, temperature=0.9):
-    body = {"contents": [{"parts": [{"text": prompt}]}],
+def gemini_json(prompt, validator, temperature=0.9, image_parts=()):
+    body = {"contents": [{"parts": [{"text": prompt}, *image_parts]}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": temperature,
                                  "maxOutputTokens": 8192}}
     models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:5]
@@ -242,9 +242,26 @@ Return ONLY JSON:
  "mood": "...", "voice_gender": "...", "source": "...", "style": "...", "characters": {{"Name": "fixed description"}},
  """ + JSON_SCENE + "}}"
 
+GOVARDHANA_SHOTS = (
+    "Storm clouds above Vraj", "Lightning and downpour", "Calves in floodwater",
+    "Herder comforts a calf", "Herder asks Krishna for help", "Krishna smiles reassuringly",
+    "Krishna walks to the hill", "Krishna lifts Govardhana with one hand",
+    "Wide view of the lifted hill", "Krishna invites everyone underneath", "Herder brings cattle inside",
+    "People and cattle rest beneath the hill", "Krishna holds the hill through the night",
+    "Sunshine returns", "Krishna sets the hill down", "Villagers thank Krishna"
+)
+
+
 def write_standalone(category, episode, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
-    d = gemini_json(prompt, lambda x: _scenes_ok(x, 12, 20, 110, 210) and cast_matches(x, x.get("characters"), episode))
+    fixed_art = episode["title"] == "Krishna lifts Govardhana"
+    if fixed_art:
+        prompt += "\nUse exactly one scene for EACH of these 16 illustrated story beats, IN THIS ORDER:\n" + "\n".join(GOVARDHANA_SHOTS)
+    d = gemini_json(prompt, lambda x: _scenes_ok(x, 12, 20, 110, 210) and cast_matches(x, x.get("characters"), episode)
+                    and (not fixed_art or len(x["scenes"]) == len(GOVARDHANA_SHOTS)))
+    if fixed_art:
+        for i, scene in enumerate(d["scenes"], 1):
+            scene["art_id"] = i
     d.update(category=category, topic_title=episode["title"], source=episode["source"])
     return _finish(d, {"mood": "devotional"})

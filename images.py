@@ -1,9 +1,11 @@
 """Generate one illustration per narrated scene, with per-scene provider fallback."""
-import base64, os, random, time, urllib.parse
+import base64, io, os, time, urllib.parse
 import requests
 from config import *
 from devotional import STYLE
-from devotional_art import govardhana
+from pathlib import Path
+from PIL import Image, ImageOps
+from scriptgen import gemini_json
 
 W, H = 864, 1536
 
@@ -116,36 +118,64 @@ def local_sd(script, paths, seed):
             print(f"[img] local scene {i + 1} failed: {type(e).__name__}: {str(e)[:120]}")
 
 # ---------------------------------------------------------------- orchestration
+def usable(path):
+    try:
+        with Image.open(path) as image:
+            image.load()
+            if min(image.size) < 192:
+                return False
+            levels = ImageOps.grayscale(image).resize((96, 96)).histogram()
+            pixels = sum(levels)
+            return sum(levels[30:]) > pixels * 0.10 and max(levels) < pixels * 0.95
+    except (OSError, ValueError):
+        return False
+
+
+def reviewed(script, indexes, paths):
+    """Review actual images in small batches, retaining only clearly matching scenes."""
+    approved = set()
+    for start in range(0, len(indexes), 4):
+        group = indexes[start:start + 4]
+        parts = []
+        for i in group:
+            scene = script["scenes"][i]
+            parts.append({"text": f"Scene {i+1}: {scene['narration']} | {full_prompt(script, scene)}"})
+            buf = io.BytesIO()
+            with Image.open(paths[i]) as image:
+                image.thumbnail((512, 512))
+                image.convert("RGB").save(buf, "JPEG", quality=85)
+            parts.append({"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}})
+        prompt = ("Inspect the actual images against each scene's narration, action and cast. "
+                  "Accept only if visible action and setting match, and any depicted Hindu deity is "
+                  "recognizable in the correct form, with appropriate age, features and attributes. "
+                  "Reject dark blanks, placeholder cards, incorrect anatomy, generic people substituted "
+                  "for gods, or mismatched props. Return JSON with approved as a list of accepted scene numbers.")
+        res = gemini_json(prompt, lambda r: isinstance(r.get("approved"), list) and
+                          all(type(n) is int and n in [i+1 for i in group] for n in r["approved"]),
+                          temperature=0, image_parts=parts)
+        approved.update(n-1 for n in res["approved"])
+    return approved
+
+
 def generate_all(script, seed, workdir):
-    n = len(script["scenes"])
-    best, best_count = None, -1
-    tiers = []
-    for name, fn in (("cloudflare", cloudflare), ("pollinations", pollinations), ("local", local_sd)):
-        paths = [f"{workdir}/{name}_{i}.jpg" for i in range(n)]
-        fn(script, paths, seed)
-        have = [p if os.path.exists(p) and os.path.getsize(p) > 3000 else None for p in paths]
-        count = sum(1 for p in have if p)
-        print(f"[img] tier {name}: {count}/{n} images")
-        tiers.append((count, have))
-        if count > best_count:
-            best, best_count = have, count
-        if count == n:
+    scenes = script["scenes"]
+    if script.get("topic_title") == "Krishna lifts Govardhana" and all("art_id" in sc for sc in scenes):
+        paths = [str(Path(__file__).parent / "assets" / "govardhana" / f"{int(sc['art_id']):02}.jpg") for sc in scenes]
+        if all(usable(path) for path in paths):
+            return paths
+        raise RuntimeError("Govardhana storyboard contains a missing or unreadable illustration")
+    out = [None] * len(scenes)
+    for name, provider in (("cloudflare", cloudflare), ("pollinations", pollinations),
+                           ("local", local_sd), ("local_retry", local_sd)):
+        pending = [i for i, path in enumerate(out) if path is None]
+        if not pending:
             break
-    out = list(best) if best else [None] * n
-    for _, have in sorted(tiers, key=lambda x: -x[0]):    # gaps: take that scene's picture from another source first
-        for i in range(n):
-            if not out[i] and have[i]:
-                out[i] = have[i]
-    if script.get("topic_title") == "Krishna lifts Govardhana":
-        for i, scene in enumerate(script["scenes"]):
-            shot = scene["image_prompt"].lower()
-            lifting = any(word in shot for word in ("lift", "rais", "aloft", "holding", "balances", "balancing"))
-            hill = any(word in shot for word in ("hill", "mountain", "govardhana"))
-            if hill and lifting and "Krishna" in scene.get("characters", []):
-                path = f"{workdir}/govardhana_shelter.jpg"
-                govardhana(path)
-                out[i] = path
+        paths = {i: f"{workdir}/{name}_{i}.jpg" for i in pending}
+        provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), seed + (10007 if name == "local_retry" else 0))
+        candidates = [i for i in pending if usable(paths[i])]
+        for i in reviewed(script, candidates, paths):
+            out[i] = paths[i]
     missing = [str(i + 1) for i, path in enumerate(out) if not path]
     if missing:
-        raise RuntimeError("Missing illustrations for scenes " + ", ".join(missing))
+        raise RuntimeError("Could not verify illustrations for scenes " + ", ".join(missing))
     return out
