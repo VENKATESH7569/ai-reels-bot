@@ -14,7 +14,15 @@ def get(url, headers, **params):
 
 def youtube():
     api = "https://www.googleapis.com/youtube/v3/"
-    headers = {"X-Goog-Api-Key": os.environ["YOUTUBE_API_KEY"]}
+    if os.environ.get("YOUTUBE_API_KEY"):
+        headers = {"X-Goog-Api-Key": os.environ["YOUTUBE_API_KEY"]}
+    else:
+        response = requests.post("https://oauth2.googleapis.com/token", data={
+            "client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
+            "refresh_token": os.environ["YT_REFRESH_TOKEN"], "grant_type": "refresh_token"
+        }, timeout=20)
+        response.raise_for_status()
+        headers = {"Authorization": "Bearer " + response.json()["access_token"]}
     channel = os.environ["YOUTUBE_CHANNEL"]
     result = get(api + "channels", headers, part="contentDetails", id=channel)
     playlist = result["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
@@ -46,6 +54,7 @@ def instagram():
                 metrics = {entry["name"]: entry["values"][0]["value"] for entry in data["data"]}
             except RuntimeError as error:
                 print("Instagram insights unavailable:", error)
+                print("::warning::Instagram Insights unavailable. Check instagram_manage_insights access.")
                 insights = False
         yield (item["shortcode"], item["timestamp"], metrics.get("views"), item.get("like_count"),
                item.get("comments_count"), metrics.get("reach"), metrics.get("shares"))
@@ -62,6 +71,7 @@ if __name__ == "__main__":
                 values = " | ".join(str(n) if n is not None else "—" for n in counts)
                 lines.append(f"| {name} | {code} | {hours:.1f} | {values} |")
         except (RuntimeError, requests.RequestException, KeyError, IndexError) as error:
+            print(f"::warning::{name} statistics unavailable. Check read access.")
             print(name, str(error) if isinstance(error, RuntimeError) else type(error).__name__)
     report = "\n".join(lines)
     print(report)
