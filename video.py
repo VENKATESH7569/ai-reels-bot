@@ -2,7 +2,7 @@
 import base64, glob, os, random, shutil, subprocess, time, urllib.parse
 import requests
 from config import *
-import voice, images
+import voice, images, music
 from reel_cover import add_cover, cover_scene
 from textutil import clean_text
 
@@ -208,11 +208,6 @@ def make_bed(mood, secs, path):
         fc = ("[0]volume=0.5,tremolo=f=0.13:d=0.7[a];[1]volume=0.34,tremolo=f=0.1:d=0.8[b];[2]volume=0.16,vibrato=f=5:d=0.35[c];"
               "[3]volume=0.014,tremolo=f=0.21:d=0.95,vibrato=f=6:d=0.5[d];[4]lowpass=f=420,highpass=f=70,volume=0.3,tremolo=f=0.1:d=0.9[n];"
               "[5]volume=0.55[hb];[a][b][c][d][n][hb]amix=inputs=6:normalize=0,aecho=0.8:0.9:600|1100:0.35|0.25,lowpass=f=1800,volume=1.5[m]")
-    elif mood == "devotional":   # tanpura-like drone, soft and sacred
-        ins = [f"sine=f=130.8:d={T}", f"sine=f=196:d={T}", f"sine=f=261.6:d={T}", f"sine=f=392:d={T}", f"sine=f=65.4:d={T}"]
-        fc = ("[0]volume=0.40,tremolo=f=0.28:d=0.35[a];[1]volume=0.34,tremolo=f=0.2:d=0.4[b];[2]volume=0.22,tremolo=f=0.35:d=0.4[c];"
-              "[3]volume=0.10,vibrato=f=4.5:d=0.15[d];[4]volume=0.30,tremolo=f=0.15:d=0.3[e];"
-              "[a][b][c][d][e]amix=inputs=5:normalize=0,aecho=0.8:0.88:300|700:0.3|0.2,lowpass=f=2600,volume=1.3[m]")
     else:
         ins = [f"sine=f=130.8:d={T}", f"sine=f=164.8:d={T}", f"sine=f=196:d={T}", f"sine=f=261.6:d={T}"]
         fc = ("[0]volume=0.4,tremolo=f=0.2:d=0.4[a];[1]volume=0.3,tremolo=f=0.15:d=0.5[b];[2]volume=0.3,tremolo=f=0.25:d=0.4[c];"
@@ -227,13 +222,11 @@ def make_sfx_units():
     _gen(["-f", "lavfi", "-i", "aevalsrc='0.9*sin(2*PI*45*t)*exp(-2.6*t)+0.4*sin(2*PI*90*t)*exp(-4*t)':s=44100:d=2.6"], f"{d}/boom.wav")
     _gen(["-f", "lavfi", "-i", "anoisesrc=d=0.9:c=pink:a=0.6", "-af",
           "highpass=f=250,lowpass=f=3500,afade=t=in:d=0.45,afade=t=out:st=0.45:d=0.45"], f"{d}/whoosh.wav")
-    _gen(["-f", "lavfi", "-i", "aevalsrc='0.55*sin(2*PI*660*t)*exp(-1.6*t)+0.35*sin(2*PI*1820*t)*exp(-2.4*t)+"
-          "0.2*sin(2*PI*3560*t)*exp(-3.5*t)':s=44100:d=4"], f"{d}/bell.wav")
     _gen(["-f", "lavfi", "-i", "aevalsrc='0.5*sin(2*PI*(180*t+90*t*t))*min(t/1.4\\,1)*exp(-0.8*max(t-1.4\\,0)*6)':s=44100:d=2.2",
           "-af", "lowpass=f=2500,aecho=0.8:0.7:120:0.3"], f"{d}/sting.wav")
 
 def make_sfx_track(mood, starts, total, path):
-    """Place hits at scene starts: horror = boom/whoosh/sting, devotional = temple bell, warm = very soft whoosh."""
+    """Place hits at scene starts: horror = boom/whoosh/sting, devotional = soft midpoint transition, warm = very soft whoosh."""
     make_sfx_units()
     hits = []   # (file, time_s, volume)
     if mood == "horror":
@@ -242,8 +235,7 @@ def make_sfx_track(mood, starts, total, path):
         if len(starts) > 2:
             hits.append(("sting", max(starts[-1] - 0.3, 0), 0.6))
     elif mood == "devotional":
-        hits += [("bell", 0.0, 0.55), ("whoosh", starts[len(starts) // 2] - 0.2, 0.12)]
-        hits.append(("bell", max(total - 3.5, 1.0), 0.45))
+        hits.append(("whoosh", starts[len(starts) // 2] - 0.2, 0.12))
     else:
         hits += [("whoosh", t - 0.18, 0.10) for t in starts[1:-1:2]]
     if not hits:
@@ -256,13 +248,17 @@ def make_sfx_track(mood, starts, total, path):
     fc.append("".join(labels) + f"amix=inputs={len(hits)}:normalize=0:duration=longest,apad=whole_dur={total + 1:.2f}[sfx]")
     _gen([*cmd, "-filter_complex", ";".join(fc), "-map", "[sfx]", "-t", f"{total + 1:.2f}"], path)
 
-def pick_bed(mood, secs):
+def pick_bed(script, starts, secs):
+    mood = script.get("mood", "warm")
     folder = {"horror": "horror", "devotional": "devotional"}.get(mood, "warm")
     mine = glob.glob(f"assets/music/{folder}/*.mp3") or glob.glob("assets/music/*.mp3")
     if mine:                                     # your own royalty-free tracks win
         return random.choice(mine)
     p = f"{WORK}/bed.wav"
-    make_bed(mood, secs, p)
+    if mood == "devotional":
+        music.compose(script, starts, secs, p)
+    else:
+        make_bed(mood, secs, p)
     return p
 
 # ------------------------------------------------------------------ build
@@ -298,7 +294,7 @@ def build_video(script, out_path="output/reel.mp4"):
     joined = f"{WORK}/joined.mp4"
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
     total = duration(joined)
-    bed = pick_bed(mood, total)
+    bed = pick_bed(script, starts, total)
     sfx = f"{WORK}/sfx.wav"
     make_sfx_track(mood, starts, total, sfx)
     mv = {"horror": 0.5, "devotional": 0.42}.get(mood, 0.38)
