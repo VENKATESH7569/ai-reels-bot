@@ -289,6 +289,37 @@ def write_standalone(category, episode, recent):
         "Shiva drinks the poison from his palm", "His throat turns blue; explain the name Neelakantha",
         "Creation is safe and the devas give thanks"
     )}.get(episode["title"])
+    # Keep this illustrated Telugu episode available during script API outages.
+    if LANGUAGE == "te" and episode["title"] == "Hanuman crosses the ocean":
+        lines = (
+            "హనుమంతుడు సముద్రాన్ని ఎలా దాటాడు?",
+            "సీతమ్మ జాడ తెలుసుకోవాలన్నది ఆయన సంకల్పం.",
+            "మహేంద్ర పర్వతంపై నిలిచి తన బలమంతా కూడగట్టుకున్నాడు.",
+            "ఒక్క ఉదుటున ఆకాశంలోకి దూసుకెళ్లాడు!",
+            "కింద ఉప్పొంగే అలలు... ఎదురుగా అంతులేని సముద్రం.",
+            "ఆయన నీడ కూడా అలలపై వేగంగా కదిలింది.",
+            "ఇంతలో విశ్రాంతి ఇవ్వడానికి సముద్రం నుంచి మైనాక పర్వతం పైకి లేచింది.",
+            "హనుమంతుడు కృతజ్ఞతతో మైనాకుణ్ణి తాకాడు.",
+            "కానీ రామకార్యం ఆలస్యం కాకూడదని ప్రయాణం కొనసాగించాడు.",
+            "చివరికి దూరంగా లంకా నగరం కనిపించింది.",
+            "తీరానికి చేరి లంక చుట్టూ ఉన్న ప్రాకారాలను గమనించాడు.",
+            "సముద్రాన్ని దాటిన ఆ మహావీరుడు... ఎవరికీ కనిపించకుండా లంకలోకి వెళ్లేందుకు చిన్న రూపం ధరించాడు!",
+        )
+        scenes = [{"narration": line, "image_prompt": shot, "characters": ["Hanuman"],
+                   "art_id": i + 1, "camera": ("zoom_in", "zoom_out", "pan_right")[i % 3]}
+                  for i, (line, shot) in enumerate(zip(lines, fixed_art, strict=True))]
+        return _finish({
+            "title": "హనుమంతుడి సముద్ర లంఘనం | సుందరకాండ",
+            "topic_title": episode["title"], "source": episode["source"], "category": category,
+            "cover_title": "హనుమంతుడి సముద్ర లంఘనం",
+            "instagram_hook": "మైనాకుడు ఆహ్వానించినా హనుమంతుడు ఎందుకు ఆగలేదు?",
+            "description": "సీతమ్మను వెతుకుతూ లంకకు బయలుదేరిన హనుమంతుడికి సముద్రం మధ్యలో మైనాకుడు ఎదురయ్యాడు. ఆతిథ్యాన్ని గౌరవిస్తూనే హనుమంతుడు తన ప్రయాణం కొనసాగించాడు.",
+            "discussion_question": "ఈ ప్రయాణంలో మీకు ఎక్కువగా గుర్తుండిపోయింది హనుమంతుడి బలమా, బుద్ధికుశలతా?",
+            "hashtags": ["#Hanuman", "#SundaraKanda", "#TeluguRamayanam"],
+            "characters": {"Hanuman": "Hanuman in saffron with a crimson scarf"},
+            "voice_gender": "male", "scenes": scenes
+        }, {})
+
     if fixed_art:
         prompt += "\nUse exactly one scene for EACH of these illustrated story beats, IN THIS ORDER (this overrides the general scene count):\n" + "\n".join(fixed_art)
     def valid_story(candidate):

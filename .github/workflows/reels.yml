@@ -104,7 +104,7 @@ jobs:
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
-      - name: Plan, generate and upload
+      - name: ${{ inputs.dry_run == 'true' && 'Render preview only' || 'Publish scheduled reel' }}
         if: steps.slot.outputs.skip != 'true'
         env:
           PUBLISH_SLOT: ${{ inputs.slot || 'auto' }}
@@ -124,7 +124,7 @@ jobs:
           MODE: ${{ github.event.inputs.mode || 'auto' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
-        run: python main.py
+        run: python -u main.py
       - name: Save posted history and series state
         if: always()
         run: |
