@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import re
 import subprocess
+import time
 from urllib.parse import urlsplit
 
 import requests
@@ -107,7 +108,7 @@ def search_models(api_key):
                       if "generateContent" in m.get("supportedGenerationMethods", [])
                       and re.fullmatch(r"models/gemini-[0-9.]+-flash(?:-lite)?", m["name"])]
             if models:
-                return sorted(models, key=lambda name: ("lite" not in name,
+                return sorted(models, key=lambda name: ("lite" in name,
                               tuple(map(int, name.split("-")[1].split(".")))), reverse=True)[:3]
         except (requests.RequestException, ValueError, KeyError, TypeError):
             pass
@@ -130,7 +131,7 @@ def search(site, topic, api_key, models):
               "Cite each post separately. Return one plain line per post, no heading or markdown, format: "
               f"{deity}|track title|artist|YYYY-MM-DD|canonical https URL|integer views|integer likes. "
               "Return NONE if there is no complete result.")
-    for model in models:
+    for model in models[:2]:
         try:
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -139,6 +140,17 @@ def search(site, topic, api_key, models):
                 timeout=(5, 32))
             if not response.ok:
                 error = f"{model} HTTP {response.status_code}"
+                if response.status_code == 429:
+                    details = response.json().get("error", {}).get("details", [])
+                    for detail in details:
+                        for violation in detail.get("violations", []):
+                            metric = violation.get("quotaMetric", "").rsplit("/",1)[-1]
+                            if re.fullmatch("[a-zA-Z0-9_]+", metric):
+                                error += " " + metric
+                            if str(violation.get("quotaValue", "")) == "0":
+                                return [], error + " (zero quota)"
+                    if model != models[:2][-1]:
+                        time.sleep(8)
                 print("[soundtrack]", site, error)
                 continue
             candidate = response.json()["candidates"][0]
@@ -203,6 +215,9 @@ def discover(topic, api_key):
     choices = THEMES[topic][1].split()
     ranked = rank(rows, choices)
     print("[soundtrack]", statuses, "qualified:", ranked)
+    for site, status in statuses.items():
+        if "cited posts" not in status:
+            print(f"::warning::Music search unavailable for {site} ({status}). No trend assumed.")
     return {"results":rows, "status":statuses, "qualified":ranked,
                               "needs_license":shortlist(rows)}
 
