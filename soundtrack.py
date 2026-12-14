@@ -97,7 +97,24 @@ def extract(candidate, site, topic):
     return records
 
 
-def search(site, topic, api_key):
+def search_models(api_key):
+    if api_key:
+        try:
+            response = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
+                                    headers={"x-goog-api-key":api_key}, params={"pageSize":200}, timeout=8)
+            response.raise_for_status()
+            models = [m["name"].split("/")[-1] for m in response.json()["models"]
+                      if "generateContent" in m.get("supportedGenerationMethods", [])
+                      and re.fullmatch(r"models/gemini-[0-9.]+-flash(?:-lite)?", m["name"])]
+            if models:
+                return sorted(models, key=lambda name: ("lite" not in name,
+                              tuple(map(int, name.split("-")[1].split(".")))), reverse=True)[:3]
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            pass
+    return ["gemini-3.8-flash", "gemini-flash-latest"]
+
+
+def search(site, topic, api_key, models):
     if not api_key:
         return [], "no search key"
     deity, choices = THEMES[topic]
@@ -113,7 +130,7 @@ def search(site, topic, api_key):
               "Cite each post separately. Return one plain line per post, no heading or markdown, format: "
               f"{deity}|track title|artist|YYYY-MM-DD|canonical https URL|integer views|integer likes. "
               "Return NONE if there is no complete result.")
-    for model in ("gemini-flash-latest", "gemini-2.5-flash"):
+    for model in models:
         try:
             response = requests.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -121,14 +138,15 @@ def search(site, topic, api_key):
                 json={"contents":[{"parts":[{"text":prompt}]}], "tools":[{"google_search":{}}]},
                 timeout=(5, 32))
             if not response.ok:
-                error = f"HTTP {response.status_code}"
+                error = f"{model} HTTP {response.status_code}"
+                print("[soundtrack]", site, error)
                 continue
             candidate = response.json()["candidates"][0]
             if not candidate.get("groundingMetadata", {}).get("webSearchQueries"):
                 error = "no search evidence"
                 continue
             rows = extract(candidate, site, topic)
-            return rows, f"{len(rows)} cited posts"
+            return rows, f"{model}: {len(rows)} cited posts"
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
             error = type(exc).__name__
     return [], error
@@ -173,8 +191,9 @@ def source_file(key, work):
 
 def discover(topic, api_key):
     rows, statuses = [], {}
+    models = search_models(api_key)
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        jobs = {site:pool.submit(search, site, topic, api_key) for site in SITES}
+        jobs = {site:pool.submit(search, site, topic, api_key, models) for site in SITES}
         for site, job in jobs.items():
             try:
                 items, statuses[site] = job.result()

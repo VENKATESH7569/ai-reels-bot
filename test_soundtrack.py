@@ -52,7 +52,7 @@ class SoundtrackTests(unittest.TestCase):
     @patch("soundtrack.search", side_effect=TimeoutError)
     def test_search_outage_preserves_credit_and_schedule(self, search, run):
         script = {"topic_title":self.topic}
-        st.prepare(script,[0,2,4,6],10,"work","test")
+        st.prepare(script,[0,2,4,6],10,"work","")
         self.assertEqual(search.call_count,2)
         self.assertEqual(script["music_selection"]["mode"], "licensed fallback")
         self.assertIn("Scott Buckley",script["music_credit"])
