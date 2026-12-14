@@ -82,7 +82,7 @@ def host_video(path):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=d, text=True).strip()
     return f"https://raw.githubusercontent.com/{repo}/{revision}/{name}"
 
-def prepare_instagram(path, script):
+def prepare_instagram(path, script, media_url=None):
     api = "https://graph.facebook.com/v24.0"
     token, user_id = IG_ACCESS_TOKEN, IG_USER_ID
     if IG_DIRECT_TOKEN:
@@ -123,7 +123,7 @@ def prepare_instagram(path, script):
         if not r.ok or not r.json().get("success"):
             raise RuntimeError(f"Meta video transfer failed: HTTP {r.status_code} {r.text[:400]}")
     else:
-        url = host_video(path)
+        url = media_url or host_video(path)
         # Wait until the public CDN serves video bytes, including the fast-start header.
         for attempt in range(6):
             probe = requests.get(url, headers={"Range": "bytes=0-127"}, stream=True, timeout=30)

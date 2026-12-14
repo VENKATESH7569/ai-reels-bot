@@ -18,7 +18,7 @@ def main():
             with path.open("wb") as dest:
                 for chunk in response.iter_content(1024 * 1024):
                     dest.write(chunk)
-        prepare_instagram(str(path), {"display_title": "తెలుగు పురాణ కథ", "description": "గోవర్ధన గిరి కథ"})
+        prepare_instagram(str(path), {"display_title": "తెలుగు పురాణ కథ", "description": "గోవర్ధన గిరి కథ"}, media_url=url)
     print("The configured account processed the unpublished test reel.")
 
 
