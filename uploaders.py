@@ -44,7 +44,9 @@ def host_video(path):
     """Instagram needs a public URL. Push the file to a throwaway 'media' branch (repo must be public)."""
     repo, tok = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"]
     name = f"reel_{int(time.time())}.mp4"
-    d = tempfile.mkdtemp(); shutil.copy(path, f"{d}/{name}")
+    d = tempfile.mkdtemp()
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", path, "-map", "0:v:0", "-map", "0:a:0",
+                    "-c", "copy", "-movflags", "+faststart", f"{d}/{name}"], check=True)
     def g(*a): subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
     try:
         g("init", "-q"); g("checkout", "-q", "-b", "media")
@@ -71,10 +73,19 @@ def upload_instagram(path, script):
         user_id = account["user_id"]
     headers = {"Authorization": f"Bearer {token}"}
     url = host_video(path)
+    # Wait until the public CDN serves video bytes, including the fast-start header.
+    for attempt in range(6):
+        probe = requests.get(url, headers={"Range": "bytes=0-127"}, stream=True, timeout=30)
+        with probe:
+            if probe.ok and b"ftyp" in next(probe.iter_content(128), b""):
+                break
+        time.sleep(5)
+    else:
+        raise RuntimeError("Public video URL is not ready")
     for delay in (0, 15, 45):
         time.sleep(delay)
         r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
-            "media_type": "REELS", "video_url": url, "caption": caption(script),
+            "media_type": "REELS", "video_url": url, "caption": caption(dict(script, hashtags=script.get("hashtags", [])[:4])),
             "share_to_feed": "true"}, timeout=60)
         if r.ok or r.json().get("error", {}).get("code") not in (1, 2, 4):
             break
