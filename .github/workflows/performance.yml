@@ -15,3 +15,14 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           YOUTUBE_CHANNEL: UCAKCCDz66HygPVz3JFavx5w
         run: python performance.py
+      - name: Test soundtrack thresholds
+        run: python -m unittest test_soundtrack
+      - name: Search for next episode music without publishing
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python soundtrack.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: music-report
+          path: music-report.json
+          retention-days: 3
