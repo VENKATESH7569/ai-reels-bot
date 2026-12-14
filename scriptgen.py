@@ -242,12 +242,16 @@ Category: {category}
 Choose a fresh opening angle compared with these previous titles: {recent}
 
 Write 10 to 12 shots unless the supplied storyboard specifies a different count.
-Use 70 to 90 spoken words TOTAL. Keep the supplied shot count even for a longer storyboard.
+Use 60 to 75 spoken words TOTAL. Keep the supplied shot count even for a longer storyboard.
 Start with one 3 to 6 word question or action. Put the central problem in the first two shots.
+Make one promise in the opening, then show evidence through action. By shot two, make it
+clear what could be lost. Show the obstacle, a surprising choice, and the visible result.
+Every 2-3 shots change what the viewer knows. Do not reveal a false mystery or make up dialogue.
 Each following image must advance the action. Drop greetings, generic praise, repeated setup and recaps.
 Use one short, speakable sentence per shot. Make the turning point visible and explain its consequence.
 End with a concrete image that answers the opening. Keep the ending inside this video.
-For the description, give a vivid detail and a reason the choice mattered. Avoid claims about what
+For the description, give a vivid detail and a reason the choice mattered. No requests to
+like, share, follow or comment in any field. The separate discussion question is the only invitation. Avoid claims about what
 will happen to the viewer. Write a separate discussion_question about a choice or detail a viewer
 might interpret differently. Keep it brief, specific to this story, and distinct from the opening.
 Use a short searchable title with the deity or episode first. Keep the cover title to 2 to 4 words.
@@ -273,7 +277,7 @@ TELUGU_OPENINGS = {
     "Krishna lifts Govardhana": ("కృష్ణుడు కొండనే ఎందుకు ఎత్తాడు?", "Govardhana"),
     "Shiva drinks the poison": ("శివుడు విషాన్ని ఎందుకు తాగాడు?", "Neelakantha"),
     "Vishnu frees Gajendra": ("గజేంద్రుడి మొర విష్ణువుకు ఎలా చేరింది?", "GajendraMoksham"),
-    "Hanuman crosses the ocean": ("హనుమంతుడు ఒక్క దూకుతో సముద్రాన్ని దాటాడా?", "SundaraKanda"),
+    "Hanuman crosses the ocean": ("హనుమంతుడు ఎందుకు ఆగలేదు?", "SundaraKanda"),
     "Varaha raises the earth": ("వరాహస్వామి భూమిని ఎలా కాపాడాడు?", "VarahaAvatar"),
     "Krishna subdues Kaliya": ("కృష్ణుడు విషసర్పంపై నాట్యం ఎందుకు చేశాడు?", "KaliyaMardanam"),
     "Narasimha appears from the pillar": ("నరసింహుడు స్తంభం నుంచే ఎందుకు వచ్చాడు?", "Prahlada"),
@@ -323,17 +327,17 @@ def write_standalone(category, episode, recent):
     if LANGUAGE == "te" and episode["title"] == "Hanuman crosses the ocean" and not repeat:
         lines = (
             opening[0],
-            "అవతలి ఒడ్డున లంక. అక్కడ సీతమ్మ జాడ వెతకాలి.",
-            "మహేంద్ర పర్వతంపై హనుమంతుడు పాదాలు బిగించాడు.",
+            "లంకలో సీతమ్మ జాడ వెతకాలి. ఎదురుగా మహాసముద్రం!",
+            "మహేంద్ర పర్వతంపై పాదాలు బిగించాడు.",
             "ఒక్క ఊపుతో ఆకాశంలోకి దూసుకెళ్లాడు!",
-            "కింద ఉప్పొంగే అలలు... ఎదురుగా అంతులేని సముద్రం.",
-            "ఆయన నీడ కూడా అలలపై వేగంగా కదిలింది.",
-            "ఇంతలో విశ్రాంతి ఇవ్వడానికి సముద్రం నుంచి మైనాక పర్వతం పైకి లేచింది.",
+            "కింద అలలు ఎగసిపడుతున్నాయి.",
+            "అలలపై ఆయన నీడ పరుగులు తీసింది.",
+            "ఇంతలో, విశ్రాంతి తీసుకోమంటూ సముద్రం నుంచి మైనాకుడు పైకి లేచాడు.",
             "హనుమంతుడు కృతజ్ఞతతో మైనాకుణ్ణి తాకాడు.",
-            "కానీ రామకార్యం ఆలస్యం కాకూడదని ప్రయాణం కొనసాగించాడు.",
+            "రామకార్యం ఆలస్యం కాకూడదని క్షణం కూడా ఆగకుండా ముందుకు సాగాడు.",
             "చివరికి దూరంగా లంకా నగరం కనిపించింది.",
             "తీరానికి చేరి లంక చుట్టూ ఉన్న ప్రాకారాలను గమనించాడు.",
-            "సముద్రాన్ని దాటిన ఆ మహావీరుడు... ఎవరికీ కనిపించకుండా లంకలోకి వెళ్లేందుకు చిన్న రూపం ధరించాడు!",
+            "సముద్రాన్ని దాటిన మహాకాయుడు, లంకలోకి రహస్యంగా వెళ్లేందుకు చిన్నవాడయ్యాడు!",
         )
         scenes = [{"narration": line, "image_prompt": shot, "characters": ["Hanuman"],
                    "art_id": i + 1, "camera": ("zoom_in", "zoom_out", "pan_right")[i % 3]}
@@ -341,10 +345,10 @@ def write_standalone(category, episode, recent):
         return _finish({
             "title": "హనుమంతుడి సముద్ర లంఘనం | సుందరకాండ",
             "topic_title": episode["title"], "source": episode["source"], "category": category,
-            "cover_title": "హనుమంతుడి సముద్ర లంఘనం",
+            "cover_title": "హనుమంతుడు ఎందుకు ఆగలేదు?",
             "instagram_hook": "మైనాకుడు ఆహ్వానించినా హనుమంతుడు ఎందుకు ఆగలేదు?",
             "description": "సీతమ్మను వెతుకుతూ లంకకు బయలుదేరిన హనుమంతుడికి సముద్రం మధ్యలో మైనాకుడు ఎదురయ్యాడు. ఆతిథ్యాన్ని గౌరవిస్తూనే హనుమంతుడు తన ప్రయాణం కొనసాగించాడు.",
-            "discussion_question": "ఈ ప్రయాణంలో మీకు ఎక్కువగా గుర్తుండిపోయింది హనుమంతుడి బలమా, బుద్ధికుశలతా?",
+            "discussion_question": "హనుమంతుడిలో మిమ్మల్ని ఎక్కువగా ఆకట్టుకున్నది బలమా, కార్యదీక్షా?",
             "hashtags": ["#Hanuman", "#SundaraKanda", "#TeluguBhakti"],
             "characters": {"Hanuman": "Hanuman in saffron with a crimson scarf"},
             "voice_gender": "male", "scenes": scenes

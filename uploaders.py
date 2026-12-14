@@ -19,8 +19,8 @@ def caption(script, platform="instagram"):
     question = (script.get("discussion_question") or "").strip()
     if question == hook.strip() or question in description:
         question = ""
-    parts = [hook, script.get("series_line"), description or script["display_title"], question,
-             script.get("source"), CHANNEL_INVITATION[language][platform]]
+    parts = [hook, script.get("series_line"), description or script["display_title"],
+             question or CHANNEL_INVITATION[language][platform], script.get("source")]
     tags = []
     seen = {"shorts", "reels", "viral", "trending", "fyp", "aigenerated"}
     for raw in script.get("hashtags", []):
@@ -31,7 +31,10 @@ def caption(script, platform="instagram"):
         if len(tags) == 3:
             break
     parts.append(" ".join(tags + ["#AIgenerated"]))
-    return "\n\n".join(dict.fromkeys(p.strip() for p in parts if p and p.strip()))[:2000]
+    credit = script.get("music_credit") or ""
+    suffix = "\n\n" + credit if credit else ""
+    body = "\n\n".join(dict.fromkeys(p.strip() for p in parts if p and p.strip()))
+    return body[:2000-len(suffix)].rstrip() + suffix
 
 
 # ---------------- YouTube ----------------

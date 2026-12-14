@@ -10,7 +10,7 @@ from config import LANGUAGE
 from devotional import ART_DIRS, EPISODES
 
 COVER_MS = 600
-HOLD_SECONDS = 0.9
+HOLD_SECONDS = 0.75
 FEATURED_ART = {"govardhana": 8, "neelakantha": 11, "gajendra": 9, "hanuman": 4}
 
 
@@ -67,7 +67,8 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
                                         encoding="utf-8-sig")
         run("-i", "art.png", "-vf", "ass=title.ass", "-frames:v", 1, "-q:v", 2, "cover.jpg")
         run("-i", video, "-i", "cover.jpg", "-filter_complex",
-            f"[0:v][1:v]overlay=enable='lt(t,{HOLD_SECONDS})'[v]",
+            f"[1:v]scale=2160:3840,zoompan=z='1+on*0.002':x='iw/2-iw/zoom/2':"
+            f"y='ih/2-ih/zoom/2':d=24:s=1080x1920:fps=30[hook];[0:v][hook]overlay=enable='lt(t,{HOLD_SECONDS})'[v]",
             "-map", "[v]", "-map", "0:a:0", "-c:v", "libx264", "-preset", "veryfast",
             "-crf", 20, "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", "covered.mp4")
         os.replace(work / "covered.mp4", video)

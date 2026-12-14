@@ -2,7 +2,7 @@
 import base64, glob, os, random, shutil, subprocess, time, urllib.parse
 import requests
 from config import *
-import voice, images, music
+import voice, images, music, soundtrack
 from reel_cover import add_cover, cover_scene
 from textutil import clean_text
 
@@ -250,6 +250,10 @@ def make_sfx_track(mood, starts, total, path):
 
 def pick_bed(script, starts, secs):
     mood = script.get("mood", "warm")
+    if mood == "devotional":
+        licensed = soundtrack.prepare(script, starts, secs, WORK, GEMINI_API_KEY)
+        if licensed:
+            return licensed
     folder = {"horror": "horror", "devotional": "devotional"}.get(mood, "warm")
     mine = glob.glob(f"assets/music/{folder}/*.mp3") or glob.glob("assets/music/*.mp3")
     if mine and script.get("topic_title") not in music.REVEALS:                                     # your own royalty-free tracks win
@@ -302,6 +306,9 @@ def build_video(script, out_path="output/reel.mp4"):
     compression = "threshold=0.045:ratio=3:attack=12:release=280" if dramatic else "threshold=0.02:ratio=8:attack=20:release=600"
     if dramatic:
         mv = 0.32
+    if script.get("music_selection"):
+        mv = 0.36 if dramatic else 0.28
+        compression = "threshold=0.065:ratio=2.5:attack=12:release=320"
     fc = (f"[1:a]volume={mv},afade=t=out:st={max(total - 2, 0):.2f}:d=2[m];"
           f"[0:a]asplit=2[v][sc];[m][sc]sidechaincompress={compression}[duck];"
           "[v][duck][2:a]amix=inputs=3:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[a]")
