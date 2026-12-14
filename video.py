@@ -3,6 +3,7 @@ import base64, glob, os, random, shutil, subprocess, time, urllib.parse
 import requests
 from config import *
 import voice, images
+from reel_cover import add_cover, cover_scene
 from textutil import clean_text
 
 W, H = 1080, 1920
@@ -306,6 +307,7 @@ def build_video(script, out_path="output/reel.mp4"):
           "[v][duck][2:a]amix=inputs=3:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[a]")
     run(["ffmpeg", "-y", "-i", joined, "-stream_loop", "-1", "-i", bed, "-i", sfx, "-filter_complex", fc,
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out_path])
+    add_cover(out_path, script, artwork=None if script.get("topic_title") in images.ART_DIRS else imgs[cover_scene(script)])
     check_picture(out_path)
     mb = os.path.getsize(out_path) / 1e6
     print(f"[video] done: {out_path} ({duration(out_path):.1f}s, {mb:.1f} MB)")

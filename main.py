@@ -35,13 +35,16 @@ def main():
     print(f"[main] plan={plan} language={LANGUAGE} standalone_left={state.get('standalone_left', 0)}")
 
     prepared = os.environ.get("PREPARED_RUN")
-    if prepared and not DRY_RUN and plan["kind"] == "standalone":
+    if prepared and plan["kind"] == "standalone":
         subprocess.run(["gh", "run", "download", prepared, "-n", "reel", "-D", "output"], check=True)
         with open("output/script.json", encoding="utf-8") as saved:
             script = json.load(saved)
         if script.get("topic_title") != select_episode(posted)["title"]:
             raise RuntimeError("Prepared reel does not match the next episode in posted history")
         path = "output/reel.mp4"
+        video.add_cover(path, script)
+        with open("output/script.json", "w", encoding="utf-8") as dest:
+            json.dump(script, dest, ensure_ascii=False)
         video.check_picture(path)
     else:
         n = 1

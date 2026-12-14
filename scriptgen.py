@@ -209,7 +209,7 @@ Length: 10 to 13 scenes, 7 to 10 words each, total 80 to 95 words (about 60 seco
 Keep the same characters, style and tone. Do not repeat earlier parts.
 """ + RULES + """
 Return ONLY JSON:
-{{"title": "<{lang} title for this part, no part number>", "description": "<two episode-specific {lang} sentences>", "instagram_hook": "<one short {lang} line>",
+{{"title": "<{lang} title for this part, no part number>", "description": "<two episode-specific {lang} sentences>", "instagram_hook": "<one short {lang} line>", "cover_title": "<2 to 5 {lang} words naming the deity or episode for the cover>",
  "hashtags": ["#Shorts", "..."], "summary": "<2 English sentences of what happened in this part>",
  """ + JSON_SCENE + "}}"
 
@@ -252,7 +252,7 @@ is a NEW picture, so each narration line must describe something visual that hap
 """ + RULES + """
 Return ONLY JSON:
 {{"topic_title": "<short English label>", "title": "<catchy {lang} title under 60 chars>",
- "description": "<two episode-specific {lang} sentences>", "instagram_hook": "<one short {lang} line>", "hashtags": ["#Shorts", "..."], "summary": "<English>",
+ "description": "<two episode-specific {lang} sentences>", "instagram_hook": "<one short {lang} line>", "cover_title": "<2 to 5 {lang} words naming the deity or episode for the cover>", "hashtags": ["#Shorts", "..."], "summary": "<English>",
  "mood": "...", "voice_gender": "...", "source": "...", "style": "...", "characters": {{"Name": "fixed description"}},
  """ + JSON_SCENE + "}}"
 

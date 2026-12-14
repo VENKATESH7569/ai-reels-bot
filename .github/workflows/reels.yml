@@ -30,6 +30,16 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+      - name: Preview the prepared reel for the requested slot
+        if: inputs.dry_run == 'true' && inputs.slot != ''
+        env:
+          SLOT: ${{ inputs.slot }}
+          PREPARED_SLOT: ${{ vars.PREPARED_SLOT }}
+          ARTIFACT_RUN: ${{ vars.PREPARED_REEL_RUN }}
+        run: |
+          if [[ "$(TZ=Asia/Kolkata date +%F)-$SLOT" == "$PREPARED_SLOT" && "$ARTIFACT_RUN" =~ ^[0-9]+$ ]]; then
+            echo "PREPARED_RUN=$ARTIFACT_RUN" >> "$GITHUB_ENV"
+          fi
       - name: Check scheduled publishing slot
         id: slot
         if: inputs.dry_run != 'true'
@@ -128,6 +138,7 @@ jobs:
           name: reel
           path: |
             output/reel.mp4
+            output/cover.jpg
             output/script.json
           retention-days: 3
           if-no-files-found: ignore

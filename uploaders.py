@@ -104,6 +104,8 @@ def prepare_instagram(path, script, media_url=None):
     headers = {"Authorization": f"Bearer {token}"}
     data = {"media_type": "REELS", "caption": caption(script, "instagram"),
             "share_to_feed": "true"}
+    if "cover_frame_ms" in script:
+        data["thumb_offset"] = str(script["cover_frame_ms"])
     if not IG_DIRECT_TOKEN:
         # Facebook Login supports transferring local video bytes directly to Meta.
         r = requests.post(f"{api}/{user_id}/media", headers=headers,
@@ -135,9 +137,7 @@ def prepare_instagram(path, script, media_url=None):
             raise RuntimeError("Public video URL is not ready")
         for delay in (0, 15, 45):
             time.sleep(delay)
-            r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
-                "media_type": "REELS", "video_url": url, "caption": caption(script, "instagram"),
-                "share_to_feed": "true"}, timeout=60)
+            r = requests.post(f"{api}/{user_id}/media", headers=headers, data=dict(data, video_url=url), timeout=60)
             if r.ok or r.json().get("error", {}).get("code") not in (1, 2, 4):
                 break
         if not r.ok:
