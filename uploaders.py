@@ -53,8 +53,8 @@ def host_video(path):
         g("push", "-f", f"https://x-access-token:{tok}@github.com/{repo}.git", "media:media")
     except subprocess.CalledProcessError:
         raise RuntimeError("could not push video to media branch (check workflow permissions)")
-    time.sleep(10)
-    return f"https://raw.githubusercontent.com/{repo}/media/{name}"
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=d, text=True).strip()
+    return f"https://raw.githubusercontent.com/{repo}/{revision}/{name}"
 
 def upload_instagram(path, script):
     api = "https://graph.facebook.com/v24.0"
@@ -71,9 +71,13 @@ def upload_instagram(path, script):
         user_id = account["user_id"]
     headers = {"Authorization": f"Bearer {token}"}
     url = host_video(path)
-    r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
-        "media_type": "REELS", "video_url": url, "caption": caption(script),
-        "share_to_feed": "true"}, timeout=60)
+    for delay in (0, 15, 45):
+        time.sleep(delay)
+        r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
+            "media_type": "REELS", "video_url": url, "caption": caption(script),
+            "share_to_feed": "true"}, timeout=60)
+        if r.ok or r.json().get("error", {}).get("code") not in (1, 2, 4):
+            break
     if not r.ok:
         error = r.json().get("error", {})
         raise RuntimeError(f"Instagram container rejected: {error.get('code')}/{error.get('error_subcode')} {error.get('message')}")
@@ -88,6 +92,12 @@ def upload_instagram(path, script):
         time.sleep(10)
     else:
         raise RuntimeError("IG processing timed out")
+    tag = os.environ.get("PUBLISH_TAG")
+    if tag:
+        # Reserve the irreversible request separately so a lost response cannot cause a repost.
+        subprocess.run(["gh", "api", "-X", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/git/refs",
+                        "-f", f"ref=refs/tags/instagram-publish/{tag}", "-f",
+                        f"sha={os.environ['GITHUB_SHA']}", "--silent"], check=True)
     r = requests.post(f"{api}/{user_id}/media_publish", headers=headers,
                       data={"creation_id": cid}, timeout=60)
     r.raise_for_status()

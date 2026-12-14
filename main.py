@@ -13,6 +13,20 @@ def main():
     if not GEMINI_API_KEY:
         sys.exit("GEMINI_API_KEY missing")
     posted = load_posted()
+    resume = os.environ.get("RESUME_RUN")
+    if resume:
+        record = next(row for row in posted if row.get("slot_tag") == os.environ["PUBLISH_TAG"]
+                      and row.get("run_id") == resume and row["platforms"] == ["youtube"])
+        subprocess.run(["gh", "run", "download", resume, "-n", "reel", "-D", "recovery"], check=True)
+        with open("recovery/script.json", encoding="utf-8") as source:
+            script = json.load(source)
+        if script["display_title"] != record["title"]:
+            raise RuntimeError("Saved video does not match the partial upload")
+        uploaders.upload_instagram("recovery/reel.mp4", script)
+        record["platforms"].append("instagram")
+        with open(POSTED, "w", encoding="utf-8") as dest:
+            json.dump(posted, dest, indent=1, ensure_ascii=False)
+        return
     recent = [p.get("title", "") for p in posted[-25:]]
     state = series.load()
     plan = series.decide(state)
@@ -72,7 +86,8 @@ def main():
     series.after_post(state, plan, script)
     series.save(state)
     posted.append({"topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
-                   "kind": plan["kind"], "category": script.get("category"), "platforms": done, "time": int(time.time())})
+                   "kind": plan["kind"], "category": script.get("category"), "platforms": done, "slot_tag": tag,
+                   "run_id": os.environ.get("GITHUB_RUN_ID"), "time": int(time.time())})
     json.dump(posted[-300:], open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("PUBLISH_SLOT"):
         missing = {"youtube", "instagram"} - set(done)

@@ -58,11 +58,17 @@ jobs:
           tag="reels-slots/$day-$SLOT"
           matches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
           if grep -Fxq "refs/tags/$tag" <<< "$matches"; then
-            echo "Slot $day $SLOT already reserved. Skipping duplicate."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "PUBLISH_TAG=$tag" >> "$GITHUB_ENV"
+            resume=$(jq -r --arg tag "$tag" '.[] | select(.slot_tag == $tag and .platforms == ["youtube"]) | .run_id // empty' posted.json)
+            marker="refs/tags/instagram-publish/$tag"
+            sent=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/instagram-publish/$tag" --jq '.[].ref')
+            if [[ "$resume" =~ ^[0-9]+$ ]] && ! grep -Fxq "$marker" <<< "$sent"; then
+              echo "RESUME_RUN=$resume" >> "$GITHUB_ENV"
+            else
+              echo "Slot already reserved; skipping duplicate."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
+          echo "PUBLISH_TAG=$tag" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         if: steps.slot.outputs.skip != 'true'
         with: { python-version: "3.11", cache: pip }
