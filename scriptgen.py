@@ -269,7 +269,12 @@ GOVARDHANA_SHOTS = (
 def write_standalone(category, episode, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
-    fixed_art = {"Krishna lifts Govardhana": GOVARDHANA_SHOTS, "Shiva drinks the poison": (
+    fixed_art = {"Krishna lifts Govardhana": GOVARDHANA_SHOTS, "Vishnu frees Gajendra": (
+        "Gajendra leads the herd to the lotus lake", "The elephant bathes", "A crocodile catches his foot",
+        "Gajendra struggles towards shore", "The herd tries to help", "His strength wanes",
+        "He raises a lotus in prayer", "Vishnu rides Garuda to the lake", "Gajendra offers the lotus",
+        "Vishnu lifts Gajendra", "His discus frees the elephant", "Gajendra bows in gratitude"
+    ), "Shiva drinks the poison": (
         "Mount Mandara in the Ocean of Milk", "Devas and asuras churn using Vasuki", "Waves surge around Mandara",
         "Halahala poison rises", "Living beings fear the spreading poison", "The devas seek refuge on Kailasa",
         "Shiva sits with Parvati", "The devas appeal to Shiva", "Shiva resolves to protect creation",
