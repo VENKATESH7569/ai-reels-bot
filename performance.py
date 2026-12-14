@@ -14,15 +14,9 @@ def get(url, headers, **params):
 
 def youtube():
     api = "https://www.googleapis.com/youtube/v3/"
-    if os.environ.get("YOUTUBE_API_KEY"):
-        headers = {"X-Goog-Api-Key": os.environ["YOUTUBE_API_KEY"]}
-    else:
-        response = requests.post("https://oauth2.googleapis.com/token", data={
-            "client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
-            "refresh_token": os.environ["YT_REFRESH_TOKEN"], "grant_type": "refresh_token"
-        }, timeout=20)
-        response.raise_for_status()
-        headers = {"Authorization": "Bearer " + response.json()["access_token"]}
+    if not os.environ.get("YOUTUBE_API_KEY"):
+        raise RuntimeError("Set YOUTUBE_API_KEY for public YouTube statistics")
+    headers = {"X-Goog-Api-Key": os.environ["YOUTUBE_API_KEY"]}
     channel = os.environ["YOUTUBE_CHANNEL"]
     result = get(api + "channels", headers, part="contentDetails", id=channel)
     playlist = result["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]

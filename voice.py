@@ -18,7 +18,7 @@ DIRECTION = {
                "sudden intensity at the twist. Never rushed, never robotic."),
     "devotional": ("A wise, warm Telugu elder telling a sacred story from the epics, in the manner of a harikatha storyteller.",
                    "Calm, resonant and reverent, with real emotion: awe at divine moments, sorrow at loss, strength in battle. "
-                   "Natural rhythm and pauses, never flat or robotic."),
+                   "Begin immediately, with curiosity. Use a lively conversational pace and short pauses between scenes. Let the resolution breathe."),
     "warm": ("A friendly, expressive Telugu storyteller talking to a close friend.",
              "Natural conversational rhythm, warmth and curiosity, genuine emotion, small smiles in the voice. Never robotic."),
 }
@@ -113,8 +113,8 @@ def voice_fx(src, dst, mood):
     run(["ffmpeg", "-y", "-i", src, "-af", fx, "-ar", "44100", "-ac", "2", dst])
 
 # ------------------------------------------------------------------ Edge fallback (per scene)
-EDGE = {"male": {"horror": ("-10%", "-8Hz"), "devotional": ("-6%", "-4Hz"), "warm": ("-2%", "+0Hz")},
-        "female": {"horror": ("-8%", "-2Hz"), "devotional": ("-4%", "+0Hz"), "warm": ("+0%", "+0Hz")}}
+EDGE = {"male": {"horror": ("-10%", "-8Hz"), "devotional": ("+2%", "-4Hz"), "warm": ("-2%", "+0Hz")},
+        "female": {"horror": ("-8%", "-2Hz"), "devotional": ("+2%", "+0Hz"), "warm": ("+0%", "+0Hz")}}
 
 def edge_tts_scene(text, path, mood, gender):
     voice = VOICE_OVERRIDE or L["voices"][gender]

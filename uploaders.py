@@ -16,8 +16,11 @@ def caption(script, platform="instagram"):
     language = LANGUAGE if LANGUAGE in CHANNEL_INVITATION else "te"
     description = (script.get("description") or "").strip()
     hook = (script.get("instagram_hook") or script["display_title"]) if platform == "instagram" else ""
-    parts = [hook, script.get("series_line"), description or script["display_title"], script.get("source"),
-             CHANNEL_INVITATION[language][platform]]
+    question = (script.get("discussion_question") or "").strip()
+    if question == hook.strip() or question in description:
+        question = ""
+    parts = [hook, script.get("series_line"), description or script["display_title"], question,
+             script.get("source"), CHANNEL_INVITATION[language][platform]]
     tags = []
     seen = {"shorts", "reels", "viral", "trending", "fyp", "aigenerated"}
     for raw in script.get("hashtags", []):
@@ -36,7 +39,6 @@ def upload_youtube(path, script):
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
-    from googleapiclient.errors import HttpError
     creds = Credentials(None, refresh_token=YT_REFRESH_TOKEN, client_id=YT_CLIENT_ID,
                         client_secret=YT_CLIENT_SECRET, token_uri="https://oauth2.googleapis.com/token",
                         scopes=["https://www.googleapis.com/auth/youtube.upload"])
@@ -44,7 +46,7 @@ def upload_youtube(path, script):
     body = {"snippet": {"title": script["display_title"][:95],
                         "description": caption(script, "youtube"),
                         "tags": [h.lstrip("#") for h in script.get("hashtags", [])][:15],
-                        "categoryId": "24", "defaultAudioLanguage": L["code"]},
+                        "categoryId": "24", "defaultLanguage": L["code"], "defaultAudioLanguage": L["code"]},
             "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
                        "containsSyntheticMedia": True}}   # AI disclosure
     def go(b):
@@ -54,13 +56,7 @@ def upload_youtube(path, script):
         while resp is None:
             _, resp = req.next_chunk()
         return resp
-    try:
-        resp = go(body)
-    except HttpError as e:
-        if e.resp.status == 400:  # older API schema without the AI-disclosure flag
-            body["status"].pop("containsSyntheticMedia", None); resp = go(body)
-        else:
-            raise
+    resp = go(body)
     print("[youtube] uploaded: https://youtube.com/shorts/" + resp["id"])
 
 # ---------------- Instagram ----------------

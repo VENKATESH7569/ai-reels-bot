@@ -10,8 +10,8 @@ from config import LANGUAGE
 from devotional import ART_DIRS, EPISODES
 
 COVER_MS = 600
-HOLD_SECONDS = 1.5
-FEATURED_ART = {"govardhana": 8, "neelakantha": 11, "gajendra": 9}
+HOLD_SECONDS = 0.9
+FEATURED_ART = {"govardhana": 8, "neelakantha": 11, "gajendra": 9, "hanuman": 4}
 
 
 def cover_scene(script):

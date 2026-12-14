@@ -236,23 +236,25 @@ def write_part(active, n, recent):
     return _finish(d, active)
 
 # ---------------------------------------------------------------- standalone story
-STANDALONE_PROMPT = """You are a viral {lang} storyteller writing ONE COMPLETE story for a single 90 to 120 second vertical Short/Reel.
-The story must reach a clear, satisfying END inside this one video (no "to be continued", no parts): hook, setup, rising
-conflict, climax, resolution, and a memorable closing line (what the deity accomplished). Pick a story small enough to be
-told properly in about 150 words; compress faithfully, never rush the ending.
+STANDALONE_PROMPT = """Tell one complete {lang} devotional story about the assigned episode.
 Category: {category}
-Retell the assigned episode below.
-Do not repeat these recent stories: {recent}
-
-Ideas:
 {ideas}
+Choose a fresh opening angle compared with these previous titles: {recent}
 
-Length: 14 to 18 scenes, 8 to 11 words each, total 130 to 170 words (about 100 seconds when narrated slowly). Every scene
-is a NEW picture, so each narration line must describe something visual that happens.
+Write 10 to 12 shots unless the supplied storyboard specifies a different count.
+Use 70 to 90 spoken words TOTAL. Keep the supplied shot count even for a longer storyboard.
+Start with one 3 to 6 word question or action. Put the central problem in the first two shots.
+Each following image must advance the action. Drop greetings, generic praise, repeated setup and recaps.
+Use one short, speakable sentence per shot. Make the turning point visible and explain its consequence.
+End with a concrete image that answers the opening. Keep the ending inside this video.
+For the description, give a vivid detail and a reason the choice mattered. Avoid claims about what
+will happen to the viewer. Write a separate discussion_question about a choice or detail a viewer
+might interpret differently. Keep it brief, specific to this story, and distinct from the opening.
+Use a short searchable title with the deity or episode first. Keep the cover title to 2 to 4 words.
 """ + RULES + """
 Return ONLY JSON:
 {{"topic_title": "<short English label>", "title": "<catchy {lang} title under 60 chars>",
- "description": "<two episode-specific {lang} sentences>", "instagram_hook": "<one short {lang} line>", "cover_title": "<2 to 5 {lang} words naming the deity or episode for the cover>", "hashtags": ["#Shorts", "..."], "summary": "<English>",
+ "description": "<two episode-specific {lang} sentences>", "instagram_hook": "<one short {lang} line>", "cover_title": "<2 to 5 {lang} words naming the deity or episode for the cover>", "discussion_question": "<one natural {lang} question>", "hashtags": ["<deity>", "<episode>", "<language and genre>"], "summary": "<English>",
  "mood": "...", "voice_gender": "...", "source": "...", "style": "...", "characters": {{"Name": "fixed description"}},
  """ + JSON_SCENE + "}}"
 
@@ -269,7 +271,13 @@ GOVARDHANA_SHOTS = (
 def write_standalone(category, episode, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
-    fixed_art = {"Krishna lifts Govardhana": GOVARDHANA_SHOTS, "Vishnu frees Gajendra": (
+    fixed_art = {"Krishna lifts Govardhana": GOVARDHANA_SHOTS, "Hanuman crosses the ocean": (
+        "Hanuman faces a vast ocean", "He must find Sita", "He crouches atop Mount Mahendra",
+        "He leaps from the peak", "He flies over waves", "His shadow moves over the sea",
+        "Mount Mainaka rises and offers rest", "He touches the mountain in gratitude",
+        "He continues the mission without resting", "Lanka comes into view",
+        "He lands and studies the walls", "At night he shrinks to enter unnoticed"
+    ), "Vishnu frees Gajendra": (
         "Gajendra leads the herd to the lotus lake", "The elephant bathes", "A crocodile catches his foot",
         "Gajendra struggles towards shore", "The herd tries to help", "His strength wanes",
         "He raises a lotus in prayer", "Vishnu rides Garuda to the lake", "Gajendra offers the lotus",
@@ -283,8 +291,15 @@ def write_standalone(category, episode, recent):
     )}.get(episode["title"])
     if fixed_art:
         prompt += "\nUse exactly one scene for EACH of these illustrated story beats, IN THIS ORDER (this overrides the general scene count):\n" + "\n".join(fixed_art)
-    d = gemini_json(prompt, lambda x: _scenes_ok(x, 12, 20, 110, 210) and cast_matches(x, x.get("characters"), episode)
-                    and (not fixed_art or len(x["scenes"]) == len(fixed_art)))
+    def valid_story(candidate):
+        count = len(fixed_art) if fixed_art else None
+        if not _scenes_ok(candidate, count or 10, count or 12, 55, 105):
+            return False
+        opening = candidate["scenes"][0]["narration"].split()
+        return (len(opening) <= 8 and bool(candidate.get("title"))
+                and cast_matches(candidate, candidate.get("characters"), episode))
+
+    d = gemini_json(prompt, valid_story)
     if fixed_art:
         for i, scene in enumerate(d["scenes"], 1):
             scene["art_id"] = i
