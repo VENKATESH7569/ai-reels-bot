@@ -98,6 +98,11 @@ def caption_plan(i, text, dur, mood):
         size = 62
         font = _get_font(size)
         count = min(5, len(words))
+        # Keep a short spoken clause together when punctuation gives a natural pause.
+        for stop in range(2, count + 1):
+            if words[stop - 1].endswith((",", ".", "?", "!", "।", "…")):
+                count = stop
+                break
         lines = caption_lines(words[:count], font, 768)
         while lines is None:
             if count > 1:
@@ -164,7 +169,7 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         text_png(f"{badge['title']} | {PART_WORD} {badge['part']}/{badge['total']}", p, size=56, maxw=900,
                  fill=(255, 255, 255, 255), bg=(150, 20, 20, 200) if mood == "horror" else (120, 70, 10, 200), stroke=3)
         plan.append((p, 0.0, min(dur, 3.6), "(W-w)/2", 150))
-    if i == n_scenes - 1:                      # end card
+    if i == n_scenes - 1 and badge and badge["part"] < badge["total"]:  # next-part cue
         series_open = badge and badge["part"] < badge["total"]
         p = f"{WORK}/endcard.png"
         te = END_TEXT.get(LANGUAGE, END_TEXT["en"])

@@ -89,6 +89,20 @@ VISUAL RULES (this decides how good the video looks)
 - "mood": "horror" (scary), "devotional" (gods, epics, sacred stories) or "warm" (everything else).
 - "voice_gender": "male" or "female" (the narrator).
 
+STORY AND PUBLICATION COPY
+- Start immediately with a concrete danger, decision, or question about the named deity that this episode answers.
+  Make the very first spoken phrase understandable by itself. Ground the opening in the visible first shot.
+  Keep the source chronology. Show a cause, a choice, and its consequence; resolve the opening before the final line.
+  In a series, resolve the question for this part and only then introduce the next unresolved event.
+- Compose for a phone: one unmistakable focal action per frame. Alternate a wide view of the problem with
+  a closer view of the deity's response. Keep the key gesture, face and identifying attributes in the middle
+  of the portrait; leave the lower quarter quiet for subtitles. Maintain location, costume and screen direction.
+- Write an accurate short title naming the deity and the incident in natural {lang}. Write description as two
+  concise sentences naming the episode and explaining what the viewer learns. For instagram_hook, write a
+  distinct opening question or vivid line in {lang} that the video actually answers. Use natural search terms.
+  Give three relevant hashtags about the deity, episode or language. Keep hashtags and calls to action out
+  of the prose. Avoid invented dialogue, generic suspense, promised blessings and engagement bait.
+
 CATEGORY NOTES
 {category_note}
 """
@@ -195,7 +209,7 @@ Length: 10 to 13 scenes, 7 to 10 words each, total 80 to 95 words (about 60 seco
 Keep the same characters, style and tone. Do not repeat earlier parts.
 """ + RULES + """
 Return ONLY JSON:
-{{"title": "<{lang} title for this part, no part number>", "description": "<2 short {lang} lines>",
+{{"title": "<{lang} title for this part, no part number>", "description": "<two episode-specific {lang} sentences>", "instagram_hook": "<one short {lang} line>",
  "hashtags": ["#Shorts", "..."], "summary": "<2 English sentences of what happened in this part>",
  """ + JSON_SCENE + "}}"
 
@@ -238,7 +252,7 @@ is a NEW picture, so each narration line must describe something visual that hap
 """ + RULES + """
 Return ONLY JSON:
 {{"topic_title": "<short English label>", "title": "<catchy {lang} title under 60 chars>",
- "description": "<2 short {lang} lines>", "hashtags": ["#Shorts", "..."], "summary": "<English>",
+ "description": "<two episode-specific {lang} sentences>", "instagram_hook": "<one short {lang} line>", "hashtags": ["#Shorts", "..."], "summary": "<English>",
  "mood": "...", "voice_gender": "...", "source": "...", "style": "...", "characters": {{"Name": "fixed description"}},
  """ + JSON_SCENE + "}}"
 

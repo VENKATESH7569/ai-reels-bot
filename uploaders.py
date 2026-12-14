@@ -2,10 +2,34 @@ import os, shutil, subprocess, tempfile, time
 import requests
 from config import *
 
-def caption(script):
-    tags = " ".join(script.get("hashtags", [])[:12])
-    head = script.get("series_line") or script["display_title"]
-    return f"{head}\n{script['title'] if script.get('series_line') else ''}\n\n{script.get('description', '')}\n\n{tags} #AIgenerated"[:2000]
+CHANNEL_INVITATION = {
+    "te": {"instagram": "ఇలాంటి పురాణ కథలు తెలుగులో వినడానికి ఫాలో అవ్వండి.",
+           "youtube": "మరిన్ని పురాణ కథలు తెలుగులో వినడానికి సబ్‌స్క్రైబ్ చేయండి."},
+    "hi": {"instagram": "ऐसी और पौराणिक कथाओं के लिए फ़ॉलो करें।",
+           "youtube": "और पौराणिक कथाएँ सुनने के लिए सब्सक्राइब करें।"},
+    "en": {"instagram": "Follow for more illustrated stories from Hindu tradition.",
+           "youtube": "Subscribe for more illustrated stories from Hindu tradition."},
+}
+
+
+def caption(script, platform="instagram"):
+    language = LANGUAGE if LANGUAGE in CHANNEL_INVITATION else "te"
+    description = (script.get("description") or "").strip()
+    hook = (script.get("instagram_hook") or script["display_title"]) if platform == "instagram" else ""
+    parts = [hook, script.get("series_line"), description or script["display_title"], script.get("source"),
+             CHANNEL_INVITATION[language][platform]]
+    tags = []
+    seen = {"shorts", "reels", "viral", "trending", "fyp", "aigenerated"}
+    for raw in script.get("hashtags", []):
+        tag = raw.strip().lstrip("#")
+        if tag and not any(c.isspace() for c in tag) and tag.casefold() not in seen:
+            tags.append("#" + tag)
+            seen.add(tag.casefold())
+        if len(tags) == 3:
+            break
+    parts.append(" ".join(tags + ["#AIgenerated"]))
+    return "\n\n".join(dict.fromkeys(p.strip() for p in parts if p and p.strip()))[:2000]
+
 
 # ---------------- YouTube ----------------
 def upload_youtube(path, script):
@@ -18,7 +42,7 @@ def upload_youtube(path, script):
                         scopes=["https://www.googleapis.com/auth/youtube.upload"])
     yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
     body = {"snippet": {"title": script["display_title"][:95],
-                        "description": caption(script) + "\n\n#Shorts",
+                        "description": caption(script, "youtube"),
                         "tags": [h.lstrip("#") for h in script.get("hashtags", [])][:15],
                         "categoryId": "24", "defaultAudioLanguage": L["code"]},
             "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
@@ -72,7 +96,7 @@ def upload_instagram(path, script):
             raise RuntimeError("Instagram token belongs to a different account or IG_EXPECTED_USERNAME is missing")
         user_id = account["user_id"]
     headers = {"Authorization": f"Bearer {token}"}
-    data = {"media_type": "REELS", "caption": caption(dict(script, hashtags=script.get("hashtags", [])[:4])),
+    data = {"media_type": "REELS", "caption": caption(script, "instagram"),
             "share_to_feed": "true"}
     if not IG_DIRECT_TOKEN:
         # Facebook Login supports transferring local video bytes directly to Meta.
@@ -106,7 +130,7 @@ def upload_instagram(path, script):
         for delay in (0, 15, 45):
             time.sleep(delay)
             r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
-                "media_type": "REELS", "video_url": url, "caption": caption(dict(script, hashtags=script.get("hashtags", [])[:4])),
+                "media_type": "REELS", "video_url": url, "caption": caption(script, "instagram"),
                 "share_to_feed": "true"}, timeout=60)
             if r.ok or r.json().get("error", {}).get("code") not in (1, 2, 4):
                 break
