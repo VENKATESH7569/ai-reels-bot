@@ -285,7 +285,12 @@ def write_standalone(category, episode, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
     opening = TELUGU_OPENINGS.get(episode["title"]) if LANGUAGE == "te" else None
-    if opening:
+    repeat = episode.get("appearances", 0) > 0
+    if opening and repeat:
+        prompt += (f"\nUse a NEW Telugu opening naming {episode['deity']}. Do not repeat this hook: "
+                   f"{opening[0]} Focus on a different choice, obstacle or consequence from this episode. "
+                   "Keep the source events and illustrated sequence intact.")
+    elif opening:
         prompt += f"\nThe first narration line is exactly: {opening[0]} Begin the answer in scene two. Use a concise Telugu title naming the deity and event."
     reveal = REVEALS.get(episode["title"])
     if reveal:
@@ -315,7 +320,7 @@ def write_standalone(category, episode, recent):
         "Creation is safe and the devas give thanks"
     )}.get(episode["title"])
     # Keep this illustrated Telugu episode available during script API outages.
-    if LANGUAGE == "te" and episode["title"] == "Hanuman crosses the ocean":
+    if LANGUAGE == "te" and episode["title"] == "Hanuman crosses the ocean" and not repeat:
         lines = (
             opening[0],
             "అవతలి ఒడ్డున లంక. అక్కడ సీతమ్మ జాడ వెతకాలి.",
@@ -351,13 +356,16 @@ def write_standalone(category, episode, recent):
         count = len(fixed_art) if fixed_art else None
         if not _scenes_ok(candidate, count or 10, count or 12, 55, 105):
             return False
-        opening = candidate["scenes"][0]["narration"].split()
-        return (len(opening) <= 8 and bool(candidate.get("title"))
+        first_line = candidate["scenes"][0]["narration"].strip()
+        if repeat and (candidate.get("title") in recent or (opening and first_line == opening[0])):
+            return False
+        return (len(first_line.split()) <= 8 and bool(candidate.get("title"))
                 and cast_matches(candidate, candidate.get("characters"), episode))
 
     d = gemini_json(prompt, valid_story)
     if opening:
-        d["scenes"][0]["narration"] = opening[0]
+        if not repeat:
+            d["scenes"][0]["narration"] = opening[0]
         d["hashtags"] = ["#" + episode["deity"], "#" + opening[1], "#TeluguBhakti"]
     if fixed_art:
         for i, scene in enumerate(d["scenes"], 1):

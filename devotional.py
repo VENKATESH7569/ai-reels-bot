@@ -25,7 +25,9 @@ EPISODES = [
 def select_episode(posted):
     last = {p.get("topic"): i for i, p in enumerate(posted)}
     title, deity, source, beats = min(EPISODES, key=lambda e: last.get(e[0], -1))
-    return {"title": title, "deity": deity, "source": source, "beats": beats}
+    appearances = sum(p.get("topic") == title for p in posted)
+    return {"title": title, "deity": deity, "source": source, "beats": beats,
+            "appearances": appearances}
 
 ART_DIRS = {"Krishna lifts Govardhana": "govardhana", "Shiva drinks the poison": "neelakantha", "Vishnu frees Gajendra": "gajendra", "Hanuman crosses the ocean": "hanuman"}
 
