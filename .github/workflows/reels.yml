@@ -36,6 +36,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SLOT: ${{ inputs.slot }}
+          PREPARED_SLOT: ${{ vars.PREPARED_SLOT }}
+          ARTIFACT_RUN: ${{ vars.PREPARED_REEL_RUN }}
           CRON: ${{ github.event.schedule }}
         run: |
           window=$(python3 publishing_slot.py)
@@ -68,6 +70,9 @@ jobs:
               echo "skip=true" >> "$GITHUB_OUTPUT"
             fi
           fi
+          if [[ "$PREPARED_SLOT" == "$day-$SLOT" && "$ARTIFACT_RUN" =~ ^[0-9]+$ ]]; then
+            echo "PREPARED_RUN=$ARTIFACT_RUN" >> "$GITHUB_ENV"
+          fi
           echo "PUBLISH_TAG=$tag" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         if: steps.slot.outputs.skip != 'true'
@@ -78,13 +83,13 @@ jobs:
           pip install -r requirements.txt
         if: steps.slot.outputs.skip != 'true'
       - name: Cache local image model
-        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == ''
+        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: hf-lcm-dreamshaper-v1
       - name: Install local image model (free backup, CPU)
-        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == ''
+        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
         continue-on-error: true
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu

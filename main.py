@@ -34,34 +34,44 @@ def main():
         plan = {"kind": "standalone", "category": FIRST_CATEGORY}
     print(f"[main] plan={plan} language={LANGUAGE} standalone_left={state.get('standalone_left', 0)}")
 
-    n = 1
-    if plan["kind"] == "series_part":
-        act = state["active"]; n = act["next_part"]
-        script = scriptgen.write_part(act, n, recent)
-    elif plan["kind"] == "new_series":
-        act = scriptgen.plan_series(plan["category"], select_episode(posted), recent)
-        state["active"] = act
-        print(f"[main] NEW SERIES: {act['series_title']} ({act['total_parts']} parts, {act['category']})")
-        script = scriptgen.write_part(act, 1, recent)
+    prepared = os.environ.get("PREPARED_RUN")
+    if prepared and not DRY_RUN and plan["kind"] == "standalone":
+        subprocess.run(["gh", "run", "download", prepared, "-n", "reel", "-D", "output"], check=True)
+        with open("output/script.json", encoding="utf-8") as saved:
+            script = json.load(saved)
+        if script.get("topic_title") != select_episode(posted)["title"]:
+            raise RuntimeError("Prepared reel does not match the next episode in posted history")
+        path = "output/reel.mp4"
+        video.check_picture(path)
     else:
-        script = scriptgen.write_standalone(plan["category"], select_episode(posted), recent)
+        n = 1
+        if plan["kind"] == "series_part":
+            act = state["active"]; n = act["next_part"]
+            script = scriptgen.write_part(act, n, recent)
+        elif plan["kind"] == "new_series":
+            act = scriptgen.plan_series(plan["category"], select_episode(posted), recent)
+            state["active"] = act
+            print(f"[main] NEW SERIES: {act['series_title']} ({act['total_parts']} parts, {act['category']})")
+            script = scriptgen.write_part(act, 1, recent)
+        else:
+            script = scriptgen.write_standalone(plan["category"], select_episode(posted), recent)
 
-    if plan["kind"] != "standalone":
-        act = state["active"]
-        script.update(style=act["style"], characters=act["characters"], mood=act["mood"],
-                      voice_gender=act["voice_gender"], seed=act["seed"], category=act["category"])
-        script["badge"] = {"title": act["series_title"], "part": n, "total": act["total_parts"]}
-        script["display_title"] = f"{act['series_title']} - {PART_WORD} {n}/{act['total_parts']} | {script['title']}"
-        tags = list(dict.fromkeys(act.get("hashtags", []) + script.get("hashtags", [])))
-        script["hashtags"] = tags
-        script["series_line"] = f"{act['series_title']} - {PART_WORD} {n}/{act['total_parts']}"
-    else:
-        script["display_title"] = script["title"]
-    print("[script]", script["display_title"], "| mood:", script["mood"], "| scenes:", len(script["scenes"]))
+        if plan["kind"] != "standalone":
+            act = state["active"]
+            script.update(style=act["style"], characters=act["characters"], mood=act["mood"],
+                          voice_gender=act["voice_gender"], seed=act["seed"], category=act["category"])
+            script["badge"] = {"title": act["series_title"], "part": n, "total": act["total_parts"]}
+            script["display_title"] = f"{act['series_title']} - {PART_WORD} {n}/{act['total_parts']} | {script['title']}"
+            tags = list(dict.fromkeys(act.get("hashtags", []) + script.get("hashtags", [])))
+            script["hashtags"] = tags
+            script["series_line"] = f"{act['series_title']} - {PART_WORD} {n}/{act['total_parts']}"
+        else:
+            script["display_title"] = script["title"]
+        print("[script]", script["display_title"], "| mood:", script["mood"], "| scenes:", len(script["scenes"]))
 
-    path = video.build_video(script)
-    with open(os.path.join(os.path.dirname(path), "script.json"), "w", encoding="utf-8") as f:
-        json.dump(script, f, ensure_ascii=False)
+        path = video.build_video(script)
+        with open(os.path.join(os.path.dirname(path), "script.json"), "w", encoding="utf-8") as f:
+            json.dump(script, f, ensure_ascii=False)
     if DRY_RUN:
         print("DRY_RUN=1: skipping upload and state update"); return
     # Claim the slot only after the reel passes rendering and before any remote upload.
