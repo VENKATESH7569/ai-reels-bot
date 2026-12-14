@@ -82,7 +82,7 @@ def host_video(path):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=d, text=True).strip()
     return f"https://raw.githubusercontent.com/{repo}/{revision}/{name}"
 
-def upload_instagram(path, script):
+def prepare_instagram(path, script):
     api = "https://graph.facebook.com/v24.0"
     token, user_id = IG_ACCESS_TOKEN, IG_USER_ID
     if IG_DIRECT_TOKEN:
@@ -95,6 +95,12 @@ def upload_instagram(path, script):
         if not IG_EXPECTED_USERNAME or account["username"].casefold() != IG_EXPECTED_USERNAME.casefold():
             raise RuntimeError("Instagram token belongs to a different account or IG_EXPECTED_USERNAME is missing")
         user_id = account["user_id"]
+    else:
+        profile = requests.get(f"{api}/{user_id}", params={"fields": "username"},
+                               headers={"Authorization": f"Bearer {token}"}, timeout=30)
+        profile.raise_for_status()
+        if profile.json().get("username", "").casefold() != IG_EXPECTED_USERNAME.casefold() or not IG_EXPECTED_USERNAME:
+            raise RuntimeError("Facebook Page token does not identify the expected Instagram account")
     headers = {"Authorization": f"Bearer {token}"}
     data = {"media_type": "REELS", "caption": caption(script, "instagram"),
             "share_to_feed": "true"}
@@ -148,6 +154,11 @@ def upload_instagram(path, script):
         time.sleep(10)
     else:
         raise RuntimeError("IG processing timed out")
+    return api, user_id, headers, cid
+
+
+def upload_instagram(path, script):
+    api, user_id, headers, cid = prepare_instagram(path, script)
     tag = os.environ.get("PUBLISH_TAG")
     if tag:
         # Reserve the irreversible request separately so a lost response cannot cause a repost.
