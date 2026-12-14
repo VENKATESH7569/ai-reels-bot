@@ -22,6 +22,9 @@ def main():
             script = json.load(source)
         if script["display_title"] != record["title"]:
             raise RuntimeError("Saved video does not match the partial upload")
+        if "cover_frame_ms" not in script:
+            video.add_cover("recovery/reel.mp4", script)
+            video.check_picture("recovery/reel.mp4")
         uploaders.upload_instagram("recovery/reel.mp4", script)
         record["platforms"].append("instagram")
         with open(POSTED, "w", encoding="utf-8") as dest:
