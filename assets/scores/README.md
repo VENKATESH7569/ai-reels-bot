@@ -18,5 +18,5 @@ The editor searches public web results separately for Reels and Shorts. Each rec
 a matching artist and title on a related post from the last 90 days on each platform.
 Each post must exceed both 200,000 views and 10,000 likes. Search counts are reported by
 the search provider with post citations. They can be incomplete or stale. Search results
-never supply playable files. With no eligible pair, the editor uses the first available
-licensed fallback for the episode. See music_search and music_selection in script.json.
+never supply playable files. With no eligible pair, the editor uses an original, softer
+instrumental for the episode. See music_search and music_selection in script.json.

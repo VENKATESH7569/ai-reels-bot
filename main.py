@@ -1,13 +1,16 @@
 import json, subprocess, sys, time
 from config import *
 from devotional import select_episode
-import scriptgen, series, video, uploaders
+import scriptgen, series, video, uploaders, publication
 
 POSTED = "posted.json"
 
 def load_posted():
-    try: return json.load(open(POSTED, encoding="utf-8"))
-    except Exception: return []
+    with open(POSTED, encoding="utf-8") as f:
+        rows = json.load(f)
+    if not isinstance(rows, list):
+        raise ValueError("Invalid publication history")
+    return rows
 
 def main():
     if not GEMINI_API_KEY:
@@ -75,9 +78,12 @@ def main():
             script["display_title"] = script["title"]
         print("[script]", script["display_title"], "| mood:", script["mood"], "| scenes:", len(script["scenes"]))
 
+        publication.check(script, posted)
         path = video.build_video(script)
         with open(os.path.join(os.path.dirname(path), "script.json"), "w", encoding="utf-8") as f:
             json.dump(script, f, ensure_ascii=False)
+    narration_hashes = publication.check(script, posted, rendered=True)
+    print("[review] Title, narration, artwork, music and speech mix checks passed")
     if DRY_RUN:
         print("DRY_RUN=1: skipping upload and state update"); return
     # Claim the slot only after the reel passes rendering and before any remote upload.
@@ -102,6 +108,7 @@ def main():
     series.after_post(state, plan, script)
     series.save(state)
     posted.append({"topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
+                   "narration_hashes": narration_hashes, "frame_hashes": script["frame_hashes"],
                    "kind": plan["kind"], "category": script.get("category"), "platforms": done, "slot_tag": tag,
                    "run_id": os.environ.get("GITHUB_RUN_ID"), "time": int(time.time())})
     json.dump(posted[-300:], open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)

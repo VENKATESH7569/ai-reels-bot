@@ -244,6 +244,9 @@ Choose a fresh opening angle compared with these previous titles: {recent}
 Write 10 to 12 shots unless the supplied storyboard specifies a different count.
 Use 60 to 75 spoken words TOTAL. Keep the supplied shot count even for a longer storyboard.
 Start with one 3 to 6 word question or action. Put the central problem in the first two shots.
+Use your own words. Explain one specific choice or consequence using two concrete details from
+this episode. Give the audience an insight that would make no sense attached to another story.
+Do not recite a source passage or attach a generic moral.
 Make one promise in the opening, then show evidence through action. By shot two, make it
 clear what could be lost. Show the obstacle, a surprising choice, and the visible result.
 Every 2-3 shots change what the viewer knows. Do not reveal a false mystery or make up dialogue.
@@ -274,6 +277,14 @@ GOVARDHANA_SHOTS = (
 
 # Explicit Telugu openings put the deity and the stakes before the backstory.
 TELUGU_OPENINGS = {
+    "Hanuman meets Surasa": ("హనుమంతుడు ఒక్కసారిగా ఎందుకు చిన్నవాడయ్యాడు?", "Surasa"),
+    "Krishna welcomes Sudama": ("కుచేలుడి మూటలో ఏముంది?", "Kuchela"),
+    "Rama lifts the bow at Mithila": ("మిథిలలో శివధనుస్సు ఎలా విరిగింది?", "Mithila"),
+    "Matsya guides the boat": ("చిన్న చేపే రాజును కాపాడింది!", "MatsyaAvatar"),
+    "Hanuman gives Sita the ring": ("సీతమ్మకు ఆ ఉంగరమే సాక్ష్యం!", "SundaraKanda"),
+    "Krishna shows Yashoda the universe": ("కృష్ణుడి నోట్లో యశోద ఏం చూసింది?", "Yashoda"),
+    "Shiva receives the Ganga": ("గంగను శివుడు జటల్లో ఎందుకు ఆపాడు?", "Gangavataranam"),
+    "Kurma supports Mount Mandara": ("మందర పర్వతం ఎందుకు మునిగింది?", "KurmaAvatar"),
     "Krishna lifts Govardhana": ("కృష్ణుడు కొండనే ఎందుకు ఎత్తాడు?", "Govardhana"),
     "Shiva drinks the poison": ("శివుడు విషాన్ని ఎందుకు తాగాడు?", "Neelakantha"),
     "Vishnu frees Gajendra": ("గజేంద్రుడి మొర విష్ణువుకు ఎలా చేరింది?", "GajendraMoksham"),
@@ -290,10 +301,16 @@ def write_standalone(category, episode, recent):
                                       category_note=CATEGORY_NOTES.get(category, ""))
     opening = TELUGU_OPENINGS.get(episode["title"]) if LANGUAGE == "te" else None
     repeat = episode.get("appearances", 0) > 0
+    if repeat:
+        approaches = ("Explain a small but consequential detail from a witness's perspective.",
+                      "Trace a single cause and its consequence using a contrast between two images.",
+                      "Explain the meaning of an object, place or name through the episode.")
+        prompt += "\n" + approaches[(episode["appearances"] - 1) % len(approaches)]
+        prompt += " Use a new visual sequence, without adding characters or events."
     if opening and repeat:
         prompt += (f"\nUse a NEW Telugu opening naming {episode['deity']}. Do not repeat this hook: "
                    f"{opening[0]} Focus on a different choice, obstacle or consequence from this episode. "
-                   "Keep the source events and illustrated sequence intact.")
+                   "Keep the source events intact.")
     elif opening:
         prompt += f"\nThe first narration line is exactly: {opening[0]} Begin the answer in scene two. Use a concise Telugu title naming the deity and event."
     reveal = REVEALS.get(episode["title"])
@@ -323,6 +340,8 @@ def write_standalone(category, episode, recent):
         "Shiva drinks the poison from his palm", "His throat turns blue; explain the name Neelakantha",
         "Creation is safe and the devas give thanks"
     )}.get(episode["title"])
+    if repeat:
+        fixed_art = None
     # Keep this illustrated Telugu episode available during script API outages.
     if LANGUAGE == "te" and episode["title"] == "Hanuman crosses the ocean" and not repeat:
         lines = (
@@ -334,7 +353,7 @@ def write_standalone(category, episode, recent):
             "అలలపై ఆయన నీడ పరుగులు తీసింది.",
             "ఇంతలో, విశ్రాంతి తీసుకోమంటూ సముద్రం నుంచి మైనాకుడు పైకి లేచాడు.",
             "హనుమంతుడు కృతజ్ఞతతో మైనాకుణ్ణి తాకాడు.",
-            "రామకార్యం ఆలస్యం కాకూడదని క్షణం కూడా ఆగకుండా ముందుకు సాగాడు.",
+            "ఆ స్పర్శతో ఆతిథ్యాన్ని గౌరవించాడు. రామకార్యం ఆలస్యం కాకుండా ముందుకు సాగాడు.",
             "చివరికి దూరంగా లంకా నగరం కనిపించింది.",
             "తీరానికి చేరి లంక చుట్టూ ఉన్న ప్రాకారాలను గమనించాడు.",
             "సముద్రాన్ని దాటిన మహాకాయుడు, లంకలోకి రహస్యంగా వెళ్లేందుకు చిన్నవాడయ్యాడు!",
@@ -374,5 +393,8 @@ def write_standalone(category, episode, recent):
     if fixed_art:
         for i, scene in enumerate(d["scenes"], 1):
             scene["art_id"] = i
+    if not fixed_art:
+        for scene in d["scenes"]:
+            scene.pop("art_id", None)
     d.update(category=category, topic_title=episode["title"], source=episode["source"])
     return _finish(d, {"mood": "devotional"})

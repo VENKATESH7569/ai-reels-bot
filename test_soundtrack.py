@@ -54,7 +54,16 @@ class SoundtrackTests(unittest.TestCase):
         script = {"topic_title":self.topic}
         st.prepare(script,[0,2,4,6],10,"work","")
         self.assertEqual(search.call_count,2)
-        self.assertEqual(script["music_selection"]["mode"], "licensed fallback")
+        self.assertNotIn("music_selection", script)
+        self.assertEqual(script["music_search"]["qualified"], [])
+        run.assert_not_called()
+
+    @patch("soundtrack.subprocess.run")
+    @patch("soundtrack.discover", return_value={"qualified":["wilds"]})
+    def test_qualified_track_gets_credit(self, search, run):
+        script = {"topic_title":self.topic}
+        st.prepare(script,[0,2,4,6],10,"work","")
+        self.assertEqual(script["music_selection"]["mode"], "cross-platform match")
         self.assertIn("Scott Buckley",script["music_credit"])
         self.assertIn("creativecommons.org",script["music_credit"])
         run.assert_called_once()

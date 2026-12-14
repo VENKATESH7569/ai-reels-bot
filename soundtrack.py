@@ -24,6 +24,14 @@ TRACKS = {
 }
 # Related devotional themes and fallback order. Never use a URL from a search result for audio.
 THEMES = {
+    "Hanuman meets Surasa": ("Hanuman", "indore wilds climb"),
+    "Krishna welcomes Sudama": ("Krishna", "indian eastern indore"),
+    "Rama lifts the bow at Mithila": ("Rama", "wilds dhaka climb"),
+    "Matsya guides the boat": ("Matsya", "indian eastern dhaka"),
+    "Hanuman gives Sita the ring": ("Hanuman", "indian eastern indore"),
+    "Krishna shows Yashoda the universe": ("Krishna", "climb eastern wilds"),
+    "Shiva receives the Ganga": ("Shiva", "climb dhaka eastern"),
+    "Kurma supports Mount Mandara": ("Kurma", "dhaka wilds indore"),
     "Hanuman crosses the ocean": ("Hanuman", "wilds indian indore climb"),
     "Krishna lifts Govardhana": ("Krishna", "indore climb indian wilds"),
     "Shiva drinks the poison": ("Shiva", "eastern dhaka climb"),
@@ -228,10 +236,9 @@ def prepare(script, starts, seconds, work, api_key, ffmpeg="ffmpeg"):
         return None
     report = script["music_search"] = discover(topic, api_key)
     ranked = report["qualified"]
-    choices = THEMES[topic][1].split()
     scene = REVEALS.get(topic, (len(starts)*2//3+1,))[0]
     cue = starts[min(scene-1, len(starts)-1)]
-    for key in dict.fromkeys(ranked + choices):
+    for key in ranked:
         title, artist, url, accent = TRACKS[key]
         offset = max(0, min(accent-cue, 135-seconds))
         output = Path(work) / "licensed.wav"
@@ -244,7 +251,7 @@ def prepare(script, starts, seconds, work, api_key, ffmpeg="ffmpeg"):
         except (requests.RequestException, ValueError, OSError, subprocess.SubprocessError) as exc:
             print("[soundtrack] unavailable", key, type(exc).__name__)
             continue
-        mode = "cross-platform match" if key in ranked else "licensed fallback"
+        mode = "cross-platform match"
         script["music_selection"] = {"track":key, "mode":mode, "offset":round(offset, 2)}
         license_line = ("Mixkit Stock Music Free License" if key == "indian"
                         else "CC-BY 4.0 https://creativecommons.org/licenses/by/4.0/")

@@ -1,8 +1,8 @@
 """Editor: voice + AI images + camera moves + grade + captions + part badges + music/SFX => 1080x1920 mp4."""
-import base64, glob, os, random, shutil, subprocess, time, urllib.parse
+import base64, os, random, shutil, subprocess, time, urllib.parse
 import requests
 from config import *
-import voice, images, music, soundtrack
+import voice, images, music, soundtrack, audio_mix, publication
 from reel_cover import add_cover, cover_scene
 from textutil import clean_text
 
@@ -254,13 +254,11 @@ def pick_bed(script, starts, secs):
         licensed = soundtrack.prepare(script, starts, secs, WORK, GEMINI_API_KEY)
         if licensed:
             return licensed
-    folder = {"horror": "horror", "devotional": "devotional"}.get(mood, "warm")
-    mine = glob.glob(f"assets/music/{folder}/*.mp3") or glob.glob("assets/music/*.mp3")
-    if mine and script.get("topic_title") not in music.REVEALS:                                     # your own royalty-free tracks win
-        return random.choice(mine)
     p = f"{WORK}/bed.wav"
     if mood == "devotional":
-        music.compose(script, starts, secs, p)
+        script["music_selection"] = {"track":"original", "mode":"soft instrumental"}
+        script.pop("music_credit", None)
+        music.compose(script, starts, secs, p, gentle=True)
     else:
         make_bed(mood, secs, p)
     return p
@@ -285,6 +283,7 @@ def build_video(script, out_path="output/reel.mp4"):
     print(f"[video] mood={mood} scenes={n} seed={seed}")
     audios = voice.make_voice(script, WORK)
     imgs = images.generate_all(script, seed, WORK)
+    script["frame_hashes"] = publication.frames(imgs)
     clips, starts, t = [], [], 0.0
     moves = ["zoom_in", "zoom_out", "pan_left", "pan_right"]
     for i, sc in enumerate(scenes):
@@ -299,22 +298,8 @@ def build_video(script, out_path="output/reel.mp4"):
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
     total = duration(joined)
     bed = pick_bed(script, starts, total)
-    sfx = f"{WORK}/sfx.wav"
-    make_sfx_track(mood, starts, total, sfx)
-    mv = {"horror": 0.5, "devotional": 0.42}.get(mood, 0.38)
-    dramatic = mood == "devotional" and script.get("topic_title") in music.REVEALS
-    compression = "threshold=0.045:ratio=3:attack=12:release=280" if dramatic else "threshold=0.02:ratio=8:attack=20:release=600"
-    if dramatic:
-        mv = 0.32
-    if script.get("music_selection"):
-        mv = 0.36 if dramatic else 0.28
-        compression = "threshold=0.065:ratio=2.5:attack=12:release=320"
-    fc = (f"[1:a]volume={mv},afade=t=out:st={max(total - 2, 0):.2f}:d=2[m];"
-          f"[0:a]asplit=2[v][sc];[m][sc]sidechaincompress={compression}[duck];"
-          "[v][duck][2:a]amix=inputs=3:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[a]")
-    run(["ffmpeg", "-y", "-i", joined, "-stream_loop", "-1", "-i", bed, "-i", sfx, "-filter_complex", fc,
-         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out_path])
-    add_cover(out_path, script, artwork=None if script.get("topic_title") in images.ART_DIRS else imgs[cover_scene(script)])
+    script["audio_mix"] = audio_mix.mix(joined, bed, out_path)
+    add_cover(out_path, script, artwork=None if all("art_id" in sc for sc in scenes) else imgs[cover_scene(script)])
     check_picture(out_path)
     mb = os.path.getsize(out_path) / 1e6
     print(f"[video] done: {out_path} ({duration(out_path):.1f}s, {mb:.1f} MB)")

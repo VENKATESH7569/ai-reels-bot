@@ -19,6 +19,22 @@ EPISODES = [
      "Prahlada trusts Vishnu. Hiranyakashipu strikes a pillar. Narasimha emerges in a lion-headed human form, overcomes the king and protects Prahlada. Show the rescue without gore."),
     ("Vamana asks for three steps", "Vamana", "Bhagavata Purana, Book 8",
      "Vamana approaches Bali as a small brahmin. Bali grants three steps of land. Vamana grows immense and spans earth and heaven. Bali offers his head for the third step."),
+    ("Hanuman meets Surasa", "Hanuman", "Valmiki Ramayana, Sundara Kanda 1",
+     "Surasa blocks Hanuman on the ocean crossing and demands he enter her mouth. He grows, she opens wider, then he becomes tiny and passes in and out. She blesses his mission. Explain how he fulfilled her condition without losing time."),
+    ("Krishna welcomes Sudama", "Krishna", "Bhagavata Purana 10.80–81",
+     "Sudama carries a small bundle of flattened rice to Dvaraka. Krishna embraces his old friend and accepts the humble offering. Sudama returns to a transformed home. Contrast the modest gift with the welcome before mentioning wealth."),
+    ("Rama lifts the bow at Mithila", "Rama", "Valmiki Ramayana, Bala Kanda 67",
+     "Janaka has Shiva's great bow brought before the assembly. With his teacher's permission Rama lifts it. It breaks as he draws it. Janaka recalls his promise about Sita's marriage. Contrast the effort of transport with Rama's ease."),
+    ("Matsya guides the boat", "Matsya", "Bhagavata Purana 8.24",
+     "Satyavrata shelters a tiny fish which outgrows each refuge. Vishnu as Matsya warns him of the flood. A boat carries sages and seeds. Matsya guides it. Explain the reversal between the protector and the protected."),
+    ("Hanuman gives Sita the ring", "Hanuman", "Valmiki Ramayana, Sundara Kanda 36",
+     "In Ashoka grove Hanuman presents Rama's signet ring to Sita. She recognizes the familiar token and rejoices. Explain why this small object matters to a stranger trying to establish trust. No rescue or return journey in this episode."),
+    ("Krishna shows Yashoda the universe", "Krishna", "Bhagavata Purana 10.8",
+     "The children tell Yashoda that Krishna ate earth. She looks inside his mouth and sees the universe, including herself. Then she embraces her child. Use the contrast between the small courtyard and the immense vision."),
+    ("Shiva receives the Ganga", "Shiva", "Valmiki Ramayana, Bala Kanda 43",
+     "Bhagiratha appeals to Shiva. Ganga descends with enormous force. Shiva catches her in his matted locks, then releases streams after Bhagiratha's further penance. Explain why slowing the river was essential."),
+    ("Kurma supports Mount Mandara", "Kurma", "Bhagavata Purana 8.7",
+     "As the devas and asuras churn the ocean, Mount Mandara sinks. Vishnu takes the form of a great tortoise and supports the mountain on his back. The churning resumes. Explain why pulling harder could not replace a stable support."),
 ]
 
 
@@ -31,9 +47,14 @@ def select_episode(posted):
 
 ART_DIRS = {"Krishna lifts Govardhana": "govardhana", "Shiva drinks the poison": "neelakantha", "Vishnu frees Gajendra": "gajendra", "Hanuman crosses the ocean": "hanuman"}
 
-# Five dramatic episodes in each eight-story rotation. Scene numbers are 1-based.
+# Ten dramatic episodes per sixteen-story rotation. Scene numbers are 1-based.
 # For generated artwork the script places the reveal at the specified scene.
 REVEALS = {
+    "Hanuman meets Surasa": (7, "Hanuman suddenly shrinks and passes through Surasa's mouth"),
+    "Rama lifts the bow at Mithila": (7, "The bow breaks as Rama draws it"),
+    "Krishna shows Yashoda the universe": (6, "Yashoda sees the universe inside Krishna's mouth"),
+    "Shiva receives the Ganga": (6, "Shiva catches the descending Ganga in his hair"),
+    "Kurma supports Mount Mandara": (7, "Kurma lifts the sinking mountain on his back"),
     "Hanuman crosses the ocean": (4, "Hanuman springs from Mahendra into the sky"),
     "Krishna subdues Kaliya": (7, "Krishna rises to dance on Kaliya's hoods"),
     "Narasimha appears from the pillar": (7, "Narasimha emerges from the pillar to protect Prahlada"),

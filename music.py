@@ -9,6 +9,14 @@ RATE = 44100
 
 # Tempo, tonic (Hz), melodic intervals in semitones, low drum accents per bar.
 SCORES = {
+    "Hanuman meets Surasa": (92, 131, (0, 3, 7, 10, 7, 5, 3, 0), (0, 2.5)),
+    "Krishna welcomes Sudama": (68, 147, (4, 2, 0, 2, 4, 7, 4, 0), ()),
+    "Rama lifts the bow at Mithila": (88, 110, (0, 5, 7, 12, 9, 7, 5, 0), (0, 2)),
+    "Matsya guides the boat": (66, 131, (2, 5, 7, 9, 7, 2, 5, 0), (0,)),
+    "Hanuman gives Sita the ring": (70, 147, (7, 4, 2, 0, 2, 4, 9, 7), ()),
+    "Krishna shows Yashoda the universe": (78, 165, (0, 4, 7, 11, 12, 11, 7, 4), (0, 3)),
+    "Shiva receives the Ganga": (76, 110, (12, 10, 7, 5, 3, 5, 2, 0), (0, 1.5)),
+    "Kurma supports Mount Mandara": (80, 98, (0, 3, 5, 7, 5, 7, 10, 12), (0, 2)),
     "Krishna lifts Govardhana": (78, 147, (0, 2, 4, 7, 9, 7, 4, 2), (0, 3)),
     "Shiva drinks the poison": (60, 110, (0, 7, 5, 3, 2, 3, 2, 0), ()),
     "Vishnu frees Gajendra": (68, 131, (7, 5, 3, 2, 0, 3, 5, 7), (0,)),
@@ -20,11 +28,11 @@ SCORES = {
 }
 
 
-def compose(script, starts, seconds, path):
+def compose(script, starts, seconds, path, *, gentle=False):
     topic = script.get("topic_title", "")
     rng = random.Random(topic + script.get("display_title", ""))
     bpm, root, motif, accents = SCORES.get(topic, (70, 131, (0, 2, 5, 7, 9, 7, 5, 2), (0,)))
-    if topic in REVEALS:
+    if not gentle and topic in REVEALS:
         scene, event = REVEALS[topic]
         climax = starts[min(scene - 1, len(starts) - 1)]
         print(f"[music] {event} at {climax:.2f}s")
