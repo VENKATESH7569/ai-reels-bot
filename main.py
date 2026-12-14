@@ -97,23 +97,48 @@ def main():
             print("Publishing slot already reserved; skipping duplicate.")
             return
     done = []
+    pending = {}
+    early = os.environ.get("STAGE_MORNING") == "1"
+    if early:
+        from morning import target
+        when = target(tag)
+        if time.time() >= when.timestamp():
+            early = False
     if YT_REFRESH_TOKEN:
-        try: uploaders.upload_youtube(path, script); done.append("youtube")
+        try:
+            publish_at = when.strftime("%Y-%m-%dT%H:%M:%SZ") if early else None
+            reply = uploaders.upload_youtube(path, script, publish_at)
+            done.append("youtube")
+            if early:
+                pending["youtube_publish_at"] = reply.get("status", {}).get("publishAt")
+                pending["youtube_video_id"] = reply["id"]
+                if not pending["youtube_publish_at"]:
+                    print("::warning::Verify YouTube scheduling in Studio. No second upload will be attempted.")
+
         except Exception as e: print("[youtube] FAILED:", e)
     if IG_DIRECT_TOKEN or (IG_ACCESS_TOKEN and IG_USER_ID):
-        try: uploaders.upload_instagram(path, script); done.append("instagram")
+        try:
+            if early:
+                _, _, _, cid = uploaders.prepare_instagram(path, script)
+                pending["instagram_container"] = cid
+                print("[instagram] FINISHED. Container ready for 08:00 IST.")
+            else:
+                uploaders.upload_instagram(path, script)
+                done.append("instagram")
         except Exception as e: print("[instagram] FAILED:", e)
-    if not done:
+    if not done and not pending.get("instagram_container"):
         sys.exit("nothing was uploaded")
     series.after_post(state, plan, script)
     series.save(state)
-    posted.append({"topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
+    posted.append({**pending, "topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
                    "narration_hashes": narration_hashes, "frame_hashes": script["frame_hashes"],
                    "kind": plan["kind"], "category": script.get("category"), "platforms": done, "slot_tag": tag,
                    "run_id": os.environ.get("GITHUB_RUN_ID"), "time": int(time.time())})
     json.dump(posted[-300:], open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("PUBLISH_SLOT"):
         missing = {"youtube", "instagram"} - set(done)
+        if pending.get("instagram_container"):
+            missing.discard("instagram")
         if missing:
             sys.exit("Scheduled upload incomplete. Missing: " + ", ".join(sorted(missing)))
 

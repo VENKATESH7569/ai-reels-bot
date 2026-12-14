@@ -38,7 +38,7 @@ def caption(script, platform="instagram"):
 
 
 # ---------------- YouTube ----------------
-def upload_youtube(path, script):
+def upload_youtube(path, script, publish_at=None):
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
@@ -52,6 +52,8 @@ def upload_youtube(path, script):
                         "categoryId": "24", "defaultLanguage": L["code"], "defaultAudioLanguage": L["code"]},
             "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
                        "containsSyntheticMedia": True}}   # AI disclosure
+    if publish_at:
+        body["status"].update(privacyStatus="private", publishAt=publish_at)
     def go(b):
         req = yt.videos().insert(part="snippet,status", body=b,
                                  media_body=MediaFileUpload(path, chunksize=-1, resumable=True))
@@ -60,7 +62,11 @@ def upload_youtube(path, script):
             _, resp = req.next_chunk()
         return resp
     resp = go(body)
+    if publish_at:
+        print("[youtube] scheduled response", resp.get("status", {}).get("privacyStatus"),
+              resp.get("status", {}).get("publishAt"))
     print("[youtube] uploaded: https://youtube.com/shorts/" + resp["id"])
+    return resp
 
 # ---------------- Instagram ----------------
 def host_video(path):
@@ -81,7 +87,7 @@ def host_video(path):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=d, text=True).strip()
     return f"https://raw.githubusercontent.com/{repo}/{revision}/{name}"
 
-def prepare_instagram(path, script, media_url=None):
+def instagram_account():
     api = "https://graph.facebook.com/v24.0"
     token, user_id = IG_ACCESS_TOKEN, IG_USER_ID
     if IG_DIRECT_TOKEN:
@@ -101,6 +107,11 @@ def prepare_instagram(path, script, media_url=None):
         if profile.json().get("username", "").casefold() != IG_EXPECTED_USERNAME.casefold() or not IG_EXPECTED_USERNAME:
             raise RuntimeError("Facebook Page token does not identify the expected Instagram account")
     headers = {"Authorization": f"Bearer {token}"}
+    return api, user_id, headers
+
+
+def prepare_instagram(path, script, media_url=None):
+    api, user_id, headers = instagram_account()
     data = {"media_type": "REELS", "caption": caption(script, "instagram"),
             "share_to_feed": "true"}
     if "cover_frame_ms" in script:
@@ -150,12 +161,20 @@ def upload_instagram(path, script):
             slot = current_slot(datetime.fromisoformat(item["timestamp"]))
             if item.get("media_product_type") == "REELS" and "reels-slots/" + slot.replace(" ", "-") == os.environ["PUBLISH_TAG"]:
                 raise RuntimeError("Another Reel is already visible in this slot. Verify it before retrying.")
+    publish_instagram(api, user_id, headers, cid)
+
+
+def publish_instagram(api, user_id, headers, cid, release_at=None):
     tag = os.environ.get("PUBLISH_TAG")
     if tag:
         # Reserve the irreversible request separately so a lost response cannot cause a repost.
         subprocess.run(["gh", "api", "-X", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/git/refs",
                         "-f", f"ref=refs/tags/instagram-publish/{tag}", "-f",
                         f"sha={os.environ['GITHUB_SHA']}", "--silent"], check=True)
+    if release_at is not None:
+        from morning import wait_until
+        wait_until(release_at)
+        print("[instagram] publish request offset in seconds:", round(time.time()-release_at, 3))
     r = requests.post(f"{api}/{user_id}/media_publish", headers=headers,
                       data={"creation_id": cid}, timeout=60)
     r.raise_for_status()
@@ -167,3 +186,4 @@ def upload_instagram(path, script):
             print("[instagram] permalink", media.json().get("permalink"))
     except requests.RequestException:
         print("[instagram] Published; permalink lookup unavailable.")
+    return r.json()["id"]
