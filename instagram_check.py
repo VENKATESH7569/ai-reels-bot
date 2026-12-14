@@ -1,4 +1,5 @@
 """Exercise the production preparation path without invoking media_publish."""
+import os
 import tempfile
 from pathlib import Path
 
@@ -8,6 +9,18 @@ from uploaders import prepare_instagram
 
 
 def main():
+    direct = os.environ.get("IG_DIRECT_TOKEN")
+    api = "https://graph.instagram.com/v24.0" if direct else "https://graph.facebook.com/v24.0"
+    node = "me" if direct else os.environ["IG_USER_ID"]
+    headers = {"Authorization": "Bearer " + (direct or os.environ["IG_ACCESS_TOKEN"])}
+    profile = requests.get(f"{api}/{node}", headers=headers, params={"fields": "username"}, timeout=30)
+    if profile.ok and profile.json().get("username") == os.environ["IG_EXPECTED_USERNAME"]:
+        recent = requests.get(f"{api}/{node}/media", headers=headers, params={
+            "fields": "permalink,caption,timestamp,media_product_type", "limit": 20}, timeout=30)
+        print("Recent media lookup HTTP", recent.status_code, flush=True)
+        for media in recent.json().get("data", []):
+            print(media.get("timestamp"), media.get("media_product_type"), media.get("permalink"),
+                  (media.get("caption") or "")[:110].replace("\n", " "), flush=True)
     repo = "VENKATESH7569/ai-reels-bot"
     revision = "032e67912be9ce82e9f66546d98fa4db281be9b3"
     url = f"https://raw.githubusercontent.com/{repo}/{revision}/Govardhana-corrected.mp4"
