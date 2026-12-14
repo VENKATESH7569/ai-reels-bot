@@ -255,11 +255,17 @@ GOVARDHANA_SHOTS = (
 def write_standalone(category, episode, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
-    fixed_art = episode["title"] == "Krishna lifts Govardhana"
+    fixed_art = {"Krishna lifts Govardhana": GOVARDHANA_SHOTS, "Shiva drinks the poison": (
+        "Mount Mandara in the Ocean of Milk", "Devas and asuras churn using Vasuki", "Waves surge around Mandara",
+        "Halahala poison rises", "Living beings fear the spreading poison", "The devas seek refuge on Kailasa",
+        "Shiva sits with Parvati", "The devas appeal to Shiva", "Shiva resolves to protect creation",
+        "Shiva drinks the poison from his palm", "His throat turns blue; explain the name Neelakantha",
+        "Creation is safe and the devas give thanks"
+    )}.get(episode["title"])
     if fixed_art:
-        prompt += "\nUse exactly one scene for EACH of these 16 illustrated story beats, IN THIS ORDER:\n" + "\n".join(GOVARDHANA_SHOTS)
+        prompt += "\nUse exactly one scene for EACH of these illustrated story beats, IN THIS ORDER (this overrides the general scene count):\n" + "\n".join(fixed_art)
     d = gemini_json(prompt, lambda x: _scenes_ok(x, 12, 20, 110, 210) and cast_matches(x, x.get("characters"), episode)
-                    and (not fixed_art or len(x["scenes"]) == len(GOVARDHANA_SHOTS)))
+                    and (not fixed_art or len(x["scenes"]) == len(fixed_art)))
     if fixed_art:
         for i, scene in enumerate(d["scenes"], 1):
             scene["art_id"] = i

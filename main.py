@@ -1,4 +1,4 @@
-import json, sys, time
+import json, subprocess, sys, time
 from config import *
 from devotional import select_episode
 import scriptgen, series, video, uploaders
@@ -50,6 +50,16 @@ def main():
         json.dump(script, f, ensure_ascii=False)
     if DRY_RUN:
         print("DRY_RUN=1: skipping upload and state update"); return
+    # Claim the slot only after the reel passes rendering and before any remote upload.
+    tag = os.environ.get("PUBLISH_TAG")
+    if tag:
+        repo = os.environ["GITHUB_REPOSITORY"]
+        claim = subprocess.run(["gh", "api", "-X", "POST", f"repos/{repo}/git/refs", "-f",
+                                f"ref=refs/tags/{tag}", "-f", f"sha={os.environ['GITHUB_SHA']}", "--silent"])
+        if claim.returncode:
+            subprocess.run(["gh", "api", f"repos/{repo}/git/ref/tags/{tag}", "--silent"], check=True)
+            print("Publishing slot already reserved; skipping duplicate.")
+            return
     done = []
     if YT_REFRESH_TOKEN:
         try: uploaders.upload_youtube(path, script); done.append("youtube")

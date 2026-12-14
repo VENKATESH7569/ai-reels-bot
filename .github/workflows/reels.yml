@@ -5,6 +5,7 @@ on:
     - cron: "0 14 * * *"     # 19:30 IST  (evening post)
     - cron: "55 2 * * *"     # 08:25 IST fallback, same reservation
     - cron: "25 14 * * *"    # 19:55 IST fallback, same reservation
+    - cron: "17 3-12,15-17 * * *" # Hourly catch-up checks during eligible IST slots
   workflow_dispatch:
     inputs:
       slot:
@@ -29,7 +30,7 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
-      - name: Reserve scheduled publishing slot
+      - name: Check scheduled publishing slot
         id: slot
         if: inputs.dry_run != 'true'
         env:
@@ -55,13 +56,12 @@ jobs:
             exit 0
           fi
           tag="reels-slots/$day-$SLOT"
-          if gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent; then
-            echo "Reserved $day $SLOT"
-          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent; then
+          matches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$matches"; then
             echo "Slot $day $SLOT already reserved. Skipping duplicate."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
-            exit 1
+            echo "PUBLISH_TAG=$tag" >> "$GITHUB_ENV"
           fi
       - uses: actions/setup-python@v5
         if: steps.slot.outputs.skip != 'true'

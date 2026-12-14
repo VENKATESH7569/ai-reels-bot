@@ -2,7 +2,7 @@
 import base64, io, os, time, urllib.parse
 import requests
 from config import *
-from devotional import STYLE
+from devotional import STYLE, ART_DIRS
 from pathlib import Path
 from PIL import Image, ImageOps
 from scriptgen import gemini_json
@@ -159,11 +159,12 @@ def reviewed(script, indexes, paths):
 
 def generate_all(script, seed, workdir):
     scenes = script["scenes"]
-    if script.get("topic_title") == "Krishna lifts Govardhana" and all("art_id" in sc for sc in scenes):
-        paths = [str(Path(__file__).parent / "assets" / "govardhana" / f"{int(sc['art_id']):02}.jpg") for sc in scenes]
+    art_dir = ART_DIRS.get(script.get("topic_title"))
+    if art_dir and all("art_id" in sc for sc in scenes):
+        paths = [str(Path(__file__).parent / "assets" / art_dir / f"{int(sc['art_id']):02}.jpg") for sc in scenes]
         if all(usable(path) for path in paths):
             return paths
-        raise RuntimeError("Govardhana storyboard contains a missing or unreadable illustration")
+        raise RuntimeError("Devotional storyboard contains a missing or unreadable illustration")
     out = [None] * len(scenes)
     for name, provider in (("cloudflare", cloudflare), ("pollinations", pollinations),
                            ("local", local_sd), ("local_retry", local_sd)):
