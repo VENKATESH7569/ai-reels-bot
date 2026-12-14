@@ -1,4 +1,4 @@
-from devotional import STYLE
+from devotional import STYLE, REVEALS
 """Story engine (Gemini free API, model auto-detected): series planning, part writing, standalone stories."""
 import json, os, random, re, time, requests
 from config import *
@@ -268,9 +268,34 @@ GOVARDHANA_SHOTS = (
 )
 
 
+# Explicit Telugu openings put the deity and the stakes before the backstory.
+TELUGU_OPENINGS = {
+    "Krishna lifts Govardhana": ("కృష్ణుడు కొండనే ఎందుకు ఎత్తాడు?", "Govardhana"),
+    "Shiva drinks the poison": ("శివుడు విషాన్ని ఎందుకు తాగాడు?", "Neelakantha"),
+    "Vishnu frees Gajendra": ("గజేంద్రుడి మొర విష్ణువుకు ఎలా చేరింది?", "GajendraMoksham"),
+    "Hanuman crosses the ocean": ("హనుమంతుడు ఒక్క దూకుతో సముద్రాన్ని దాటాడా?", "SundaraKanda"),
+    "Varaha raises the earth": ("వరాహస్వామి భూమిని ఎలా కాపాడాడు?", "VarahaAvatar"),
+    "Krishna subdues Kaliya": ("కృష్ణుడు విషసర్పంపై నాట్యం ఎందుకు చేశాడు?", "KaliyaMardanam"),
+    "Narasimha appears from the pillar": ("నరసింహుడు స్తంభం నుంచే ఎందుకు వచ్చాడు?", "Prahlada"),
+    "Vamana asks for three steps": ("వామనుడి మూడో అడుగుకు చోటెక్కడ?", "VamanaAvatar"),
+}
+
+
 def write_standalone(category, episode, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
+    opening = TELUGU_OPENINGS.get(episode["title"]) if LANGUAGE == "te" else None
+    if opening:
+        prompt += f"\nThe first narration line is exactly: {opening[0]} Begin the answer in scene two. Use a concise Telugu title naming the deity and event."
+    reveal = REVEALS.get(episode["title"])
+    if reveal:
+        scene_number, event = reveal
+        prompt += (f"\nBuild devotional awe. Open on a concrete danger or seemingly impossible task. "
+                   f"Build tension through visible details. In scene {scene_number} show and narrate: {event}. "
+                   "Give that action one short powerful sentence. End on the change it brought. "
+                   "No invented dialogue, exaggerated claims, or calls for engagement in the narration.")
+    else:
+        prompt += "\nTell this as a quiet story of trust and compassion. End with a specific tender image."
     fixed_art = {"Krishna lifts Govardhana": GOVARDHANA_SHOTS, "Hanuman crosses the ocean": (
         "Hanuman faces a vast ocean", "He must find Sita", "He crouches atop Mount Mahendra",
         "He leaps from the peak", "He flies over waves", "His shadow moves over the sea",
@@ -292,10 +317,10 @@ def write_standalone(category, episode, recent):
     # Keep this illustrated Telugu episode available during script API outages.
     if LANGUAGE == "te" and episode["title"] == "Hanuman crosses the ocean":
         lines = (
-            "హనుమంతుడు సముద్రాన్ని ఎలా దాటాడు?",
-            "సీతమ్మ జాడ తెలుసుకోవాలన్నది ఆయన సంకల్పం.",
-            "మహేంద్ర పర్వతంపై నిలిచి తన బలమంతా కూడగట్టుకున్నాడు.",
-            "ఒక్క ఉదుటున ఆకాశంలోకి దూసుకెళ్లాడు!",
+            opening[0],
+            "అవతలి ఒడ్డున లంక. అక్కడ సీతమ్మ జాడ వెతకాలి.",
+            "మహేంద్ర పర్వతంపై హనుమంతుడు పాదాలు బిగించాడు.",
+            "ఒక్క ఊపుతో ఆకాశంలోకి దూసుకెళ్లాడు!",
             "కింద ఉప్పొంగే అలలు... ఎదురుగా అంతులేని సముద్రం.",
             "ఆయన నీడ కూడా అలలపై వేగంగా కదిలింది.",
             "ఇంతలో విశ్రాంతి ఇవ్వడానికి సముద్రం నుంచి మైనాక పర్వతం పైకి లేచింది.",
@@ -315,7 +340,7 @@ def write_standalone(category, episode, recent):
             "instagram_hook": "మైనాకుడు ఆహ్వానించినా హనుమంతుడు ఎందుకు ఆగలేదు?",
             "description": "సీతమ్మను వెతుకుతూ లంకకు బయలుదేరిన హనుమంతుడికి సముద్రం మధ్యలో మైనాకుడు ఎదురయ్యాడు. ఆతిథ్యాన్ని గౌరవిస్తూనే హనుమంతుడు తన ప్రయాణం కొనసాగించాడు.",
             "discussion_question": "ఈ ప్రయాణంలో మీకు ఎక్కువగా గుర్తుండిపోయింది హనుమంతుడి బలమా, బుద్ధికుశలతా?",
-            "hashtags": ["#Hanuman", "#SundaraKanda", "#TeluguRamayanam"],
+            "hashtags": ["#Hanuman", "#SundaraKanda", "#TeluguBhakti"],
             "characters": {"Hanuman": "Hanuman in saffron with a crimson scarf"},
             "voice_gender": "male", "scenes": scenes
         }, {})
@@ -331,6 +356,9 @@ def write_standalone(category, episode, recent):
                 and cast_matches(candidate, candidate.get("characters"), episode))
 
     d = gemini_json(prompt, valid_story)
+    if opening:
+        d["scenes"][0]["narration"] = opening[0]
+        d["hashtags"] = ["#" + episode["deity"], "#" + opening[1], "#TeluguBhakti"]
     if fixed_art:
         for i, scene in enumerate(d["scenes"], 1):
             scene["art_id"] = i

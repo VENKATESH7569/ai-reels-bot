@@ -15,10 +15,10 @@ EPISODES = [
      "Earth lies submerged. Vishnu appears as the boar Varaha, dives through the waters and lifts Earth on his tusks. Depict the boar form throughout."),
     ("Krishna subdues Kaliya", "Krishna", "Bhagavata Purana, Book 10",
      "Kaliya poisons the Yamuna. Krishna enters the water, escapes the serpent's coils and dances on its hoods. After the wives plead, Krishna lets Kaliya leave."),
-    ("Vamana asks for three steps", "Vamana", "Bhagavata Purana, Book 8",
-     "Vamana approaches Bali as a small brahmin. Bali grants three steps of land. Vamana grows immense and spans earth and heaven. Bali offers his head for the third step."),
     ("Narasimha appears from the pillar", "Narasimha", "Bhagavata Purana, Book 7",
      "Prahlada trusts Vishnu. Hiranyakashipu strikes a pillar. Narasimha emerges in a lion-headed human form, overcomes the king and protects Prahlada. Show the rescue without gore."),
+    ("Vamana asks for three steps", "Vamana", "Bhagavata Purana, Book 8",
+     "Vamana approaches Bali as a small brahmin. Bali grants three steps of land. Vamana grows immense and spans earth and heaven. Bali offers his head for the third step."),
 ]
 
 
@@ -28,3 +28,13 @@ def select_episode(posted):
     return {"title": title, "deity": deity, "source": source, "beats": beats}
 
 ART_DIRS = {"Krishna lifts Govardhana": "govardhana", "Shiva drinks the poison": "neelakantha", "Vishnu frees Gajendra": "gajendra", "Hanuman crosses the ocean": "hanuman"}
+
+# Five dramatic episodes in each eight-story rotation. Scene numbers are 1-based.
+# For generated artwork the script places the reveal at the specified scene.
+REVEALS = {
+    "Hanuman crosses the ocean": (4, "Hanuman springs from Mahendra into the sky"),
+    "Krishna subdues Kaliya": (7, "Krishna rises to dance on Kaliya's hoods"),
+    "Narasimha appears from the pillar": (7, "Narasimha emerges from the pillar to protect Prahlada"),
+    "Krishna lifts Govardhana": (8, "Krishna lifts the entire hill with one hand"),
+    "Shiva drinks the poison": (10, "Shiva drinks the poison to save creation"),
+}

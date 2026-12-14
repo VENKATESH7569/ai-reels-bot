@@ -252,7 +252,7 @@ def pick_bed(script, starts, secs):
     mood = script.get("mood", "warm")
     folder = {"horror": "horror", "devotional": "devotional"}.get(mood, "warm")
     mine = glob.glob(f"assets/music/{folder}/*.mp3") or glob.glob("assets/music/*.mp3")
-    if mine:                                     # your own royalty-free tracks win
+    if mine and script.get("topic_title") not in music.REVEALS:                                     # your own royalty-free tracks win
         return random.choice(mine)
     p = f"{WORK}/bed.wav"
     if mood == "devotional":
@@ -298,8 +298,12 @@ def build_video(script, out_path="output/reel.mp4"):
     sfx = f"{WORK}/sfx.wav"
     make_sfx_track(mood, starts, total, sfx)
     mv = {"horror": 0.5, "devotional": 0.42}.get(mood, 0.38)
+    dramatic = mood == "devotional" and script.get("topic_title") in music.REVEALS
+    compression = "threshold=0.045:ratio=3:attack=12:release=280" if dramatic else "threshold=0.02:ratio=8:attack=20:release=600"
+    if dramatic:
+        mv = 0.32
     fc = (f"[1:a]volume={mv},afade=t=out:st={max(total - 2, 0):.2f}:d=2[m];"
-          "[0:a]asplit=2[v][sc];[m][sc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=600[duck];"
+          f"[0:a]asplit=2[v][sc];[m][sc]sidechaincompress={compression}[duck];"
           "[v][duck][2:a]amix=inputs=3:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=11[a]")
     run(["ffmpeg", "-y", "-i", joined, "-stream_loop", "-1", "-i", bed, "-i", sfx, "-filter_complex", fc,
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out_path])

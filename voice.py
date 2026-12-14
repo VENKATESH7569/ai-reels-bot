@@ -1,6 +1,7 @@
 """Narration. Primary: Google Gemini TTS (human-like, takes acting directions, free tier).
 Backup: Microsoft Edge neural voices. One Gemini call per video keeps the performance consistent;
 the audio is then cut into scenes at the natural pauses."""
+from devotional import REVEALS
 import asyncio, base64, re, subprocess, time, wave
 import requests, edge_tts
 from config import *
@@ -43,11 +44,14 @@ def narration_text(scenes):
     return " ".join(parts)
 
 # ------------------------------------------------------------------ Gemini TTS
-def gemini_tts(text, mood, gender, out_wav):
+def gemini_tts(text, mood, gender, out_wav, reveal=None):
     if not GEMINI_API_KEY:
         return False
     voice = VOICES.get((mood, gender), "Charon")
     profile, notes = DIRECTION.get(mood, DIRECTION["warm"])
+    if reveal:
+        notes += (f" Build quiet tension. Pause briefly just before this moment: {reveal[1]}. "
+                  "Deliver that line with power and awe, without shouting. Soften at the end.")
     prompt = (f"# AUDIO PROFILE\n{profile}\n\n## DIRECTOR'S NOTES\n{notes}\nLanguage: {L['name']}, "
               f"native, authentic and natural pronunciation.\n\n## TRANSCRIPT\n{text}")
     body = {"contents": [{"parts": [{"text": prompt}]}],
@@ -132,7 +136,7 @@ def make_voice(script, outdir):
     scenes, mood = script["scenes"], script.get("mood", "warm")
     gender = script.get("voice_gender") if script.get("voice_gender") in ("male", "female") else "male"
     whole = f"{outdir}/voice_full.wav"
-    if gemini_tts(narration_text(scenes), mood, gender, whole):
+    if gemini_tts(narration_text(scenes), mood, gender, whole, REVEALS.get(script.get("topic_title"))):
         fx = f"{outdir}/voice_fx.wav"
         voice_fx(whole, fx, mood)
         return split_by_scenes(fx, scenes, outdir)
