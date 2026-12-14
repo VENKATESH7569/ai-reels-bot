@@ -72,27 +72,48 @@ def upload_instagram(path, script):
             raise RuntimeError("Instagram token belongs to a different account or IG_EXPECTED_USERNAME is missing")
         user_id = account["user_id"]
     headers = {"Authorization": f"Bearer {token}"}
-    url = host_video(path)
-    # Wait until the public CDN serves video bytes, including the fast-start header.
-    for attempt in range(6):
-        probe = requests.get(url, headers={"Range": "bytes=0-127"}, stream=True, timeout=30)
-        with probe:
-            if probe.ok and b"ftyp" in next(probe.iter_content(128), b""):
-                break
-        time.sleep(5)
+    data = {"media_type": "REELS", "caption": caption(dict(script, hashtags=script.get("hashtags", [])[:4])),
+            "share_to_feed": "true"}
+    if not IG_DIRECT_TOKEN:
+        # Facebook Login supports transferring local video bytes directly to Meta.
+        r = requests.post(f"{api}/{user_id}/media", headers=headers,
+                          data=dict(data, upload_type="resumable"), timeout=60)
+        if not r.ok:
+            err = r.json().get("error", {})
+            raise RuntimeError(f"Resumable container failed: {err.get('code')} {err.get('message')} trace={err.get('fbtrace_id')}")
+        container = r.json()
+        cid = container["id"]
+        uri = container["uri"]
+        if not uri.startswith("https://rupload.facebook.com/ig-api-upload/"):
+            raise RuntimeError("Unexpected Instagram upload endpoint")
+        with open(path, "rb") as file:
+            r = requests.post(uri, headers={"Authorization": f"OAuth {token}", "offset": "0",
+                              "file_size": str(os.path.getsize(path)), "Content-Type": "application/octet-stream"},
+                              data=file, timeout=(20, 240), allow_redirects=False)
+        if not r.ok or not r.json().get("success"):
+            raise RuntimeError(f"Meta video transfer failed: HTTP {r.status_code} {r.text[:400]}")
     else:
-        raise RuntimeError("Public video URL is not ready")
-    for delay in (0, 15, 45):
-        time.sleep(delay)
-        r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
-            "media_type": "REELS", "video_url": url, "caption": caption(dict(script, hashtags=script.get("hashtags", [])[:4])),
-            "share_to_feed": "true"}, timeout=60)
-        if r.ok or r.json().get("error", {}).get("code") not in (1, 2, 4):
-            break
-    if not r.ok:
-        error = r.json().get("error", {})
-        raise RuntimeError(f"Instagram container rejected: {error.get('code')}/{error.get('error_subcode')} {error.get('message')}")
-    cid = r.json()["id"]
+        url = host_video(path)
+        # Wait until the public CDN serves video bytes, including the fast-start header.
+        for attempt in range(6):
+            probe = requests.get(url, headers={"Range": "bytes=0-127"}, stream=True, timeout=30)
+            with probe:
+                if probe.ok and b"ftyp" in next(probe.iter_content(128), b""):
+                    break
+            time.sleep(5)
+        else:
+            raise RuntimeError("Public video URL is not ready")
+        for delay in (0, 15, 45):
+            time.sleep(delay)
+            r = requests.post(f"{api}/{user_id}/media", headers=headers, data={
+                "media_type": "REELS", "video_url": url, "caption": caption(dict(script, hashtags=script.get("hashtags", [])[:4])),
+                "share_to_feed": "true"}, timeout=60)
+            if r.ok or r.json().get("error", {}).get("code") not in (1, 2, 4):
+                break
+        if not r.ok:
+            error = r.json().get("error", {})
+            raise RuntimeError(f"Instagram container rejected: {error.get('code')}/{error.get('error_subcode')} {error.get('message')}")
+        cid = r.json()["id"]
     for _ in range(40):                      # wait up to ~7 min for processing
         status = requests.get(f"{api}/{cid}", params={"fields": "status_code,status"},
                               headers=headers, timeout=30)
