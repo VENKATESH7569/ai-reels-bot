@@ -49,3 +49,20 @@
 .performance .top small{font-size:10px}.performance .top h2{font-size:15px}
 .kpi strong{font-size:clamp(16px,5.2vw,24px)}.kpi small{display:block;font-size:10px}
 }
+
+.slot.illustrated{display:grid;grid-template-columns:minmax(0,1fr) 34%;gap:18px;align-items:center}
+.slot.illustrated>img{position:static;grid-area:1/2;width:100%;max-height:305px;aspect-ratio:9/16;object-fit:contain;mask-image:none;border-radius:13px;z-index:auto;background:#0c0c13}
+.slot.illustrated>div{grid-area:1/1}
+.slot .story h3{margin:18px 0 6px;font-size:18px;color:white}
+.slot .story p{margin:0 0 8px;line-height:1.55}
+.watch{margin-top:17px;background:#7351ce;color:white;width:fit-content}
+.planned .media{position:relative}
+.planned .load{position:absolute;inset:40% 8% auto;text-align:center;background:#101018df;padding:12px;border-radius:10px}
+.planned .info{max-height:78vh;overflow:auto;overflow-wrap:anywhere}
+.copy{border-top:1px solid var(--border);padding:15px 0}
+.copy summary{cursor:pointer;display:flex;align-items:center;gap:9px;font-weight:650}
+.copy summary:after{content:'+';margin-left:auto}
+.copy[open] summary:after{content:'−'}
+.copy p{white-space:pre-line;font-size:14px}
+@media(max-width:1050px){.slot .badges{flex-wrap:wrap;font-size:12px;gap:5px}.slot.illustrated{gap:12px;padding:17px}}
+@media(max-width:570px){.planned .info{max-height:none}.slot .story h3{font-size:16px}.slot.illustrated h2{font-size:25px}.watch{padding:8px;font-size:12px}.slot.illustrated{grid-template-columns:minmax(0,1fr) 32%}}

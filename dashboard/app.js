@@ -109,11 +109,16 @@ function library(){
  return `<div class="tools"><label class="control">${icon('search')}<input id="search" placeholder="Search titles…" value="${esc(search)}"></label><select class="control" id="network" aria-label="Platform"><option value="">All platforms</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option></select><select class="control" id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="0">Most views</option><option value="1">Most likes</option></select><button id="export" class="control">${icon('export')} Export CSV</button></div><div id="list">${table(filtered())}</div>`
 }
 function schedule(){
- let now=Date.now(),p=data.prepared
+ let now=Date.now()
  return `<div class="subhead"><h2>Daily publishing windows</h2><span>India Standard Time</span></div><div class="slots">${['08:00','19:30'].sort((a,b)=>Number(Date.parse(day(now)+'T'+a+':00+05:30')<now)-Number(Date.parse(day(now)+'T'+b+':00+05:30')<now)).map(t=>{
  let i=t==='19:30',first=day(now)+'T'+t+':00+05:30',next=Date.parse(first)+(Date.parse(first)<now?86400000:0)
- let r=[p,...data.rows].find(r=>r&&r.slot===day(next)+(i?'-evening':'-morning'))
- return `<article class="card slot">${photo(r||{})}<div>${i?'Evening':'Morning'} · ${time(next)}<h2>${hour(next)}</h2><div class="badges">${logo(0)} YouTube ${logo(1)} Instagram</div><p>${esc(r?.topic||'Awaiting preparation')}</p>${r?`<button class="control" data-r="${r.id}">${r.movie?'Preview':'Details'} ${icon('right')}</button>`:''}</div></article>`}).join('')}</div><div class="subhead"><h2>Recent publishing slots</h2>${action('https://github.com/'+data.repo+'/actions','Workflow runs')}</div>${table(data.rows.filter(r=>r.slot).slice(0,8))}`
+ let r=(data.upcoming||[]).find(r=>r&&r.slot===day(next)+(i?'-evening':'-morning'))
+ return `<article class="card slot ${r?.poster?'illustrated':''}">
+ ${r?.poster?'<img hidden id="poster'+r.id+'" alt="Scheduled cover">':''}
+ <div>${i?'Evening':'Morning'} · ${time(next)}<h2>${hour(next)}</h2>
+ <div class="badges">${logo(0)} YouTube ${logo(1)} Instagram</div>
+ ${upcomingCard(r)}</div></article>`
+ }).join('')}</div><div class="subhead"><h2>Recent publishing slots</h2>${action('https://github.com/'+data.repo+'/actions','Workflow runs')}</div>${table(data.rows.filter(r=>r.slot).slice(0,8))}`
 }
 function modal(html){
  $('detail').innerHTML=`<button id="close" aria-label="Close">${icon('close')}</button>`+html
@@ -151,6 +156,7 @@ function render(){
    $('sources').textContent=descriptions.join('   /   ')+'. Instagram views may be cached by Windsor.'
  }
  $('body').innerHTML=page==='schedule'?schedule():page==='uploads'?library():allRows.length?overview(allRows):!isOwner&&!data.rows.length?'':'<p class="card empty">No uploads in this period. Try All uploads.</p>'
+ if(page==='schedule')showPosters()
  if(page==='uploads'){
  $('sort').value=sort;$('network').value=network
  $('search').oninput=$('network').onchange=$('sort').onchange=()=>{search=$('search').value;sort=$('sort').value;network=$('network').value;remember();$('list').innerHTML=table(filtered())}
@@ -169,7 +175,11 @@ function render(){
 $('refresh').onclick=()=>sync(true)
 $('range').onchange=render
 $('profile').onclick=()=>{if(typeof accounts==='function')accounts()}
-$('detail').onclose=()=>$('detail').replaceChildren()
+$('detail').onclose=()=>{
+ $('detail').replaceChildren()
+ if(movieUrl)URL.revokeObjectURL(movieUrl)
+ movieUrl=null
+}
 document.addEventListener('click',e=>{
  let btn=e.target.closest('button')
  if(e.target===$('detail')||btn?.id==='close')$('detail').close()
@@ -183,7 +193,12 @@ document.addEventListener('click',e=>{
    target?.focus({preventScroll:true})
    if(m!=null)document.querySelector('.switches')?.scrollIntoView({block:'nearest'})
  }
- if(r!=null)details(r==='-1'?data.prepared:data.rows[r],play)
+ if(r!=null){
+   if(+r<0&&isOwner){
+     const story=data.upcoming?.[-Number(r)-1]
+     if(story)previewDetails(story)
+   }else if(data.rows[r])details(data.rows[r],play)
+ }
 })
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)})
 window.addEventListener('resize',graph)

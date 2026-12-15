@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import requests
 from server import ART, IST
+from previews import schedule
 
 env = os.getenv
 repo = env('GITHUB_REPOSITORY','')
@@ -145,7 +146,8 @@ def build():
     cache={r['title']:r for r in seed.get('rows',[])+previous.get('rows',[])}
     rows=[]
     media={}
-    for raw in json.loads(Path('posted.json').read_text(encoding='utf8')):
+    history=json.loads(Path('posted.json').read_text(encoding='utf8'))
+    for raw in history:
         date=datetime.fromtimestamp(raw['time'],IST)
         m=cache.get(raw['title'],{})
         if raw.get('youtube_video_id') and m.get('yt')!=raw['youtube_video_id']:m={}
@@ -191,15 +193,13 @@ def build():
     for p in channels:
         print(p,'view sources',sorted({r['sources'][p+'0'] for r in rows if r.get('updated',{}).get(p+'0')==stamp}))
         print(p,'fresh views / likes',*[sum(r.get('updated',{}).get(p+str(i))==stamp for r in rows) for i in (0,1)])
-    prepared=None
-    slot=env('PREPARED_SLOT','')
-    if re.fullmatch(r'\d{4}-\d{2}-\d{2}-(morning|evening)',slot) and not any(r['slot']==slot for r in rows):
-        when=slot[:10]+('T08:00:00' if slot.endswith('morning') else 'T19:30:00')+'+05:30'
-        if datetime.fromisoformat(when)>now:
-            prepared=dict(topic='Prepared video',date=when,slot=slot,platforms=[],run=env('PREPARED_REEL_RUN'))
+    upcoming,assets,build_site=schedule(repo,history,rows,previous,now,env('BUILD_SITE')!='false')
+    print('Scheduled previews ready',sum('video' in r for r in upcoming),'of',len(upcoming))
+    if env('GITHUB_OUTPUT'):
+        with open(env('GITHUB_OUTPUT'),'a') as out:print('deploy='+str(build_site).lower(),file=out)
     dates=[d for r in rows for d in r.get('updated',{}).values() if d]
     output=dict(rows=rows,repo=repo,channel=env('CHANNEL_NAME') or repo.split('/')[0],handle=env('IG_EXPECTED_USERNAME'),
-                prepared=prepared,
+                upcoming=upcoming,prepared=None,
                 sync=time.time(),online=True,asof=max(dates,default=None))
     # A short-lived signing key fallback needs far fewer refreshes than the counters.
     key_sync=previous.get('key_sync',0)
@@ -210,8 +210,10 @@ def build():
             key_sync=now.timestamp()
     output['key_sync']=key_sync
     report('PUT',json=output)
-    if env('BUILD_SITE')=='false':return
+    if not build_site:return
     site.mkdir(exist_ok=False)
+    for name,encrypted in assets.items():
+        (site/name).write_bytes(encrypted)
     for file in ['index.html','app.js','account.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
         shutil.copy(Path('dashboard')/file,site/file)
     for art in ART.values():

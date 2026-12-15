@@ -47,6 +47,7 @@ function startLogin(){
 }
 function lock(){
   clearTimeout(timer)
+  clearPreviews()
   credential=''
   user=data=null
   rows=[]
@@ -148,7 +149,8 @@ async function sync(payload={}){
       }
     }
     data.rows.sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach((r,i)=>r.id=i)
-    if(data.prepared)data.prepared.id=-1
+    data.upcoming=isOwner?(data.upcoming||(data.prepared?[data.prepared]:[])):[]
+    data.upcoming.forEach((r,i)=>r.id=-1-i)
     document.querySelector('a[href="#schedule"]').hidden=!isOwner
     $('profile').innerHTML='<span>'+esc(user.name)+'</span>'
     if(user.picture&&/^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(user.picture)){

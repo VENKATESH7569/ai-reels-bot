@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     if: >-
@@ -24,7 +25,7 @@ jobs:
         github.event.workflow_run.head_branch == 'main' &&
         contains(fromJSON('["schedule","workflow_dispatch","push"]'), github.event.workflow_run.event)))
     outputs:
-      deploy: ${{ steps.mode.outputs.deploy }}
+      deploy: ${{ steps.report.outputs.deploy }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -37,9 +38,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install requests
-      - run: python dashboard/build.py
+      - run: pip install requests cryptography
+      - id: report
+        run: python dashboard/build.py
         env:
+          GH_TOKEN: ${{ github.token }}
           BUILD_SITE: ${{ steps.mode.outputs.deploy }}
           REPORT_SEED: ${{ secrets.REPORT_SEED }}
           DASHBOARD_START: ${{ vars.DASHBOARD_START }}
@@ -62,7 +65,7 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
       - uses: actions/upload-pages-artifact@v3
-        if: steps.mode.outputs.deploy == 'true'
+        if: steps.report.outputs.deploy == 'true'
         with:
           path: _site
   deploy:
