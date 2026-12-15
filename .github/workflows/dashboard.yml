@@ -21,31 +21,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install requests
-      - run: python dashboard/build.py
-        env:
-          REPORT_SEED: ${{ secrets.REPORT_SEED }}
-          DASHBOARD_START: ${{ vars.DASHBOARD_START }}
-          DASHBOARD_OWNER_HASH: ${{ vars.DASHBOARD_OWNER_HASH }}
-          CHANNEL_NAME: ${{ vars.CHANNEL_NAME }}
-          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
-          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
-          PREPARED_SLOT: ${{ vars.PREPARED_SLOT }}
-          PREPARED_REEL_RUN: ${{ vars.PREPARED_REEL_RUN }}
-          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
-          WINDSOR_INSTAGRAM_ACCOUNT: ${{ vars.WINDSOR_INSTAGRAM_ACCOUNT }}
-          WINDSOR_YOUTUBE_ACCOUNT: ${{ vars.WINDSOR_YOUTUBE_ACCOUNT }}
-          YT_CHANNEL_ID: ${{ vars.YT_CHANNEL_ID }}
-          YT_DATA_API_KEY: ${{ secrets.YT_DATA_API_KEY }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
+      - run: |
+          mkdir _site
+          cp dashboard/icon.svg _site/
+          cat > _site/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ReelScope</title><body style="background:#10111b;color:white;font:18px system-ui;text-align:center;padding:18vh 5vw"><img src="icon.svg" alt="" width="64"><h1>ReelScope</h1><p>Private sign-in is being configured. Please check back shortly.</p></body>
+          HTML
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
