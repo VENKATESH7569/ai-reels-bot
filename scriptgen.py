@@ -29,21 +29,35 @@ def discover_models():
             break
     return ranked
 
-def _call(model, body):
-    url = f"{BASE}/models/{model}:generateContent"
-    r = None
+def _responses(models, body):
+    """Try alternatives before retrying a busy model. Never retry a permanent error."""
+    pending = list(dict.fromkeys(models))
     for attempt in range(3):
-        try:
-            r = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(15, 100))
-        except requests.exceptions.RequestException as e:
-            print(f"[gemini] {model} attempt {attempt + 1}: {type(e).__name__}")
-            if attempt == 0:
+        if not pending:
+            return
+        if attempt:
+            time.sleep(8 * attempt)
+        retry = []
+        for model in pending:
+            url = f"{BASE}/models/{model}:generateContent"
+            try:
+                response = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(15, 100))
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                print(f"[gemini] {model} attempt {attempt + 1}: {type(exc).__name__}")
+                retry.append(model)
                 continue
-            return None
-        if r.status_code in (429, 500, 503):
-            time.sleep(8 * (attempt + 1)); continue
-        return r
-    return r
+            except requests.RequestException as exc:
+                print(f"[gemini] {model}: {type(exc).__name__}")
+                continue
+            if response.status_code in (429, 500, 502, 503, 504):
+                print(f"[gemini] {model} attempt {attempt + 1}: HTTP {response.status_code}")
+                retry.append(model)
+            elif response.ok:
+                yield model, response
+            else:
+                print(f"[gemini] {model}: HTTP {response.status_code}")
+        pending = retry
+
 
 def gemini_json(prompt, validator, temperature=0.9, image_parts=()):
     body = {"contents": [{"parts": [{"text": prompt}, *image_parts]}],
@@ -51,11 +65,7 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=()):
                                  "maxOutputTokens": 8192}}
     models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:5]
     print("[gemini] models to try:", models)
-    for model in models:
-        r = _call(model, body)
-        if r is None or not r.ok:
-            print(f"[gemini] {model} -> {'no response' if r is None else 'HTTP ' + str(r.status_code)}, trying next")
-            continue
+    for model, r in _responses(models, body):
         try:
             raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
             data = json.loads(re.sub(r"^```(?:json)?|```$", "", raw.strip()).strip())
