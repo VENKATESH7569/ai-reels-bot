@@ -1,0 +1,15 @@
+name: Check dashboard hosting
+on: workflow_dispatch
+permissions: {}
+jobs:
+  access:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check access to Workers and storage
+        env:
+          CF: ${{ secrets.CF_ACCOUNT_ID }}
+          TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          for endpoint in workers/subdomain workers/scripts storage/kv/namespaces; do
+            curl --max-time 20 -s -o /dev/null -w "$endpoint %{http_code}\n" -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF/$endpoint"
+          done
