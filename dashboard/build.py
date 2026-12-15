@@ -130,6 +130,22 @@ def instagram(rows,media,*,counts_only=False):
                 if stat.get('name')=='views' and stat.get('values'):views=stat['values'][0]['value']
         fill(r,'instagram',numbers(views,v.get('like_count'),v.get('comments_count')),'Instagram')
 
+def validate_site(folder):
+    from html.parser import HTMLParser
+    from urllib.parse import urlsplit
+
+    class LocalAssets(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag not in ('script','link','img'):
+                return
+            url = dict(attrs).get('href' if tag=='link' else 'src','')
+            path = urlsplit(url)
+            if url and not path.netloc and not path.scheme:
+                file = folder / path.path
+                if not file.is_file() or not file.stat().st_size:
+                    raise RuntimeError('Missing dashboard asset: '+path.path)
+    LocalAssets().feed((folder/'index.html').read_text(encoding='utf8'))
+
 def build():
     assert re.fullmatch(r'[\w.-]+/[\w.-]+',repo)
     start=env('DASHBOARD_START') or now.date().isoformat()
@@ -214,7 +230,7 @@ def build():
     site.mkdir(exist_ok=False)
     for name,encrypted in assets.items():
         (site/name).write_bytes(encrypted)
-    for file in ['index.html','app.js','account.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
+    for file in ['index.html','app.js','account.js','preview.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
         shutil.copy(Path('dashboard')/file,site/file)
     for art in ART.values():
         out=site/(art+'.jpg')
@@ -222,5 +238,7 @@ def build():
         shutil.copy(Path('assets')/(art+'.jpg'),out)
     config=dict(client=os.environ['GOOGLE_WEB_CLIENT_ID'],api=api)
     (site/'config.js').write_text('const config='+json.dumps(config),encoding='utf8')
+
+    validate_site(site)
 
 if __name__=='__main__':build()

@@ -70,3 +70,15 @@ test('expired or rejected credentials cannot restore data',async()=>{
  assert.equal(tab(storage).requests.length,0)
  assert.equal(storage.size,0)
 })
+test('owner can open the scheduled story with both captions',async()=>{
+ const t=tab(new Map())
+ await t.run("credential='demo';sync()")
+ t.run("location.hash='#schedule';data.upcoming=[{date:new Date().toISOString(),slot:day(Date.now()+86400000*(new Date(Date.now()+19800000).getUTCHours()>=8))+'-morning',run:'123',id:-1,topic:'Varaha',title:'Story',video:{},scenes:8,length:'00:33',captions:{youtube:'Shorts description',instagram:'IG caption'}}];render()")
+ assert.match(t.el('body').innerHTML,/Varaha/)
+ assert.match(t.el('body').innerHTML,/Preview & details/)
+ assert.match(t.el('body').innerHTML,/Awaiting preparation/)
+ t.el('detail').showModal=()=>{}
+ t.el('detail').querySelector=()=>({})
+ await t.run('previewDetails(data.upcoming[0])')
+ for(const part of ['<video controls','Shorts description','IG caption','00:33','8 scenes'])assert.ok(t.el('detail').innerHTML.includes(part))
+})

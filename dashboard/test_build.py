@@ -3,6 +3,17 @@ from unittest.mock import patch
 import build
 
 class PublicReport(unittest.TestCase):
+    def test_missing_script_prevents_deployment(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as directory:
+            site=Path(directory)
+            (site/'index.html').write_text('<script defer src="./preview.js?v=6"></script>')
+            with self.assertRaisesRegex(RuntimeError, 'preview.js'):
+                build.validate_site(site)
+            (site/'preview.js').write_text('function previewDetails(){}')
+            build.validate_site(site)
+
     @patch.dict(os.environ, {'WINDSOR_API_KEY':'test'})
     def test_match(self):
         row={'title':'Test','yt':'testvideo'}
