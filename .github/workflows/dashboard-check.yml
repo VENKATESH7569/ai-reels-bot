@@ -5,11 +5,15 @@ jobs:
   access:
     runs-on: ubuntu-latest
     steps:
-      - name: Check access to Workers and storage
+      - name: Initialize private dashboard endpoint
         env:
           CF: ${{ secrets.CF_ACCOUNT_ID }}
           TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
-          for endpoint in workers/subdomain workers/scripts storage/kv/namespaces; do
-            curl --max-time 20 -s -o /dev/null -w "$endpoint %{http_code}\n" -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF/$endpoint"
-          done
+          base="https://api.cloudflare.com/client/v4/accounts/$CF/workers"
+          endpoint="$base/scripts/reelscope-private-7569"
+          status=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$endpoint")
+          echo "Lookup $status"
+          if [ "$status" = 404 ]; then
+            curl -s -o /dev/null -w "Create %{http_code}\n" -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/javascript" --data 'addEventListener("fetch", event => event.respondWith(new Response(null, {status:401})))' "$endpoint"
+          fi
