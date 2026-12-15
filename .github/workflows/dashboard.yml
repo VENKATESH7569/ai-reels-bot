@@ -2,11 +2,14 @@ name: ReelScope dashboard
 on:
   workflow_dispatch:
   schedule:
-    - cron: '38 */3 * * *'
-    - cron: '48 2,14 * * *'
+    - cron: '3-58/5 * * * *'
+  workflow_run:
+    workflows: ['Auto AI Reels']
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
-    paths: ['dashboard/**', '.github/workflows/dashboard.yml']
+    paths: ['posted.json', 'dashboard/**', '.github/workflows/dashboard.yml']
 concurrency:
   group: reelscope-pages
   cancel-in-progress: false
@@ -14,12 +17,22 @@ permissions:
   contents: read
 jobs:
   build:
-    if: vars.DASHBOARD_REPOSITORY == github.repository && github.ref == 'refs/heads/main'
+    if: >-
+      vars.DASHBOARD_REPOSITORY == github.repository && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        contains(fromJSON('["schedule","workflow_dispatch","push"]'), github.event.workflow_run.event)))
+    outputs:
+      deploy: ${{ steps.mode.outputs.deploy }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - id: mode
+        run: echo "deploy=${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
+          ref: refs/heads/main
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -27,6 +40,7 @@ jobs:
       - run: pip install requests
       - run: python dashboard/build.py
         env:
+          BUILD_SITE: ${{ steps.mode.outputs.deploy }}
           REPORT_SEED: ${{ secrets.REPORT_SEED }}
           DASHBOARD_START: ${{ vars.DASHBOARD_START }}
           REELSCOPE_API: ${{ vars.REELSCOPE_API }}
@@ -48,10 +62,12 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
       - uses: actions/upload-pages-artifact@v3
+        if: steps.mode.outputs.deploy == 'true'
         with:
           path: _site
   deploy:
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -22,8 +22,8 @@ const time=(d,options={month:'short',day:'numeric'})=>new Date(d).toLocaleString
 const hour=d=>time(d,{hour:'numeric',minute:'2-digit'})
 const day=d=>new Date(new Date(d).getTime()+19800000).toISOString().slice(0,10)
 const keys=['Views','Likes','Uploads'], colors=['#aa89ff','#ff719f','#4edcc3']
-let data, page,rows=[],metric=0,active=[true,true],search='',network='',sort='new'
-const count=(r,p,m)=>m===2?+r.platforms.includes(p):r[p]?.[m]
+let data, page,rows=[],metric=0,search='',network='',sort='new'
+const count=(r,p,m)=>m===2?+r.platforms.includes(p):r.platforms.includes(p)?r[p]?.[m]:null
 const sum=(list,m,i)=>list.reduce((s,r)=>s+platforms.reduce((n,p,j)=>n+((i===undefined||i===j)?count(r,p,m)||0:0),0),0)
 const img=r=>r.art||(/^[\w-]{11}$/.test(r.yt)?'https://i.ytimg.com/vi/'+r.yt+'/hqdefault.jpg':'')
 const photo=r=>img(r)?`<img src="${img(r)}" alt="">`:''
@@ -46,26 +46,44 @@ function spark(m){
  let l=path(pts)
  return `<svg class="spark" viewBox="0 0 96 42" preserveAspectRatio="none"><defs><linearGradient id="s${m}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="${l}V42H0Z" fill="url(#s${m})"/><path class="line" d="${l}" pathLength="1" fill="none" stroke="currentColor" stroke-width="2"/></svg>`
 }
-function overview(){
+function total(list,m,i){
+ return m===2||list.some(r=>has(r,m,i))?sum(list,m,i):null
+}
+function platformRows(list,selected){
+ if(!selected)return list
+ return list.filter(r=>r.platforms.includes(selected)).map(r=>({...r,platforms:[selected]}))
+}
+function switches(list){
+ const label=keys[metric].toLowerCase()
+ return `<div class="switches" role="group" aria-label="Total ${label} by platform">
+ ${['',...platforms].map((p,k)=>`<button data-platform="${p}" aria-pressed="${p===network}">
+ <span>${k?logo(k-1)+names[k-1]:'All platforms'}</span>
+ <strong>${fmt(total(list,metric,k?k-1:undefined))}</strong></button>`).join('')}</div>`
+}
+function overview(list){
  let r=rows[0]
- return `<section class="overview"><div class="stats">${keys.map((name,m)=>`<button class="card kpi" style="--accent:${colors[m]}" data-m="${m}" aria-pressed="${metric===m}"><span><b>${icon(['eye','heart','library'][m])}</b>Total ${name.toLowerCase()}</span><strong>${fmt(m!==2&&!dates(m).length?null:sum(rows,m))}</strong>${spark(m)}<small>${m!==2&&!dates(m).length?"Metrics pending":fmt(rows.some(r=>has(r,m,0))?sum(rows,m,0):null)+" YT <em>·</em> "+fmt(rows.some(r=>has(r,m,1))?sum(rows,m,1):null)+" IG"}</small></button>`).join('')}</div>
- <div class="card performance"><div class="top"><div><h2>Performance</h2><small>${metric===2?'Posts by upload date':'Total '+keys[metric].toLowerCase()+' by upload date'}</small></div><div class="legend">${names.map((n,i)=>`<button data-p="${i}" aria-pressed="${active[i]}"><b style="background:${colors[i]}"></b>${n}</button>`).join('')}</div></div><div id="graph"></div></div>
+ let platform=network?names[platforms.indexOf(network)]:'All platforms'
+ return `<section class="overview"><div class="stats">${keys.map((name,m)=>`<button class="card kpi" style="--accent:${colors[m]}" data-m="${m}" aria-pressed="${metric===m}" aria-controls="breakdown"><span><b>${icon(['eye','heart','library'][m])}</b>Total ${name.toLowerCase()}</span><strong>${fmt(total(rows,m))}</strong>${spark(m)}<small>${platform}</small></button>`).join('')}</div>
+ <div class="card performance" id="breakdown"><div class="top"><h2 aria-live="polite">${keys[metric]} by platform</h2><small>By upload date</small></div>
+ ${switches(list)}
+ <div id="graph"></div></div>
+ ${!r?'<article class="hero card empty">No '+platform+' uploads in this period.</article>':`
  <article class="hero card">${photo(r)}<div class="shade"></div><div class="heroHead"><span class="latest"><b></b> Latest upload</span><span class="duration">${esc(r.length||hour(r.date))}</span></div>
  <button aria-label="Open latest upload" class="play" data-r="${r.id}" data-play="1">${icon(r.movie?'play':'arrow')}</button>
- <div class="heroText"><div class="badges">${badges(r)}<span>${time(r.date)} · ${hour(r.date)} IST</span></div><h2>${esc(r.topic)}</h2><div class="mini">${icon('eye')} ${has(r,0)?fmt(sum([r],0)):'—'} views ${icon('heart')} ${has(r,1)?fmt(sum([r],1)):'—'} likes</div></div></article></section>
+ <div class="heroText"><div class="badges">${badges(r)}<span>${time(r.date)} · ${hour(r.date)} IST</span></div><h2>${esc(r.topic)}</h2><div class="mini">${icon('eye')} ${has(r,0)?fmt(sum([r],0)):'—'} views ${icon('heart')} ${has(r,1)?fmt(sum([r],1)):'—'} likes</div></div></article>`}</section>
  <div class="subhead"><h2>Recent uploads</h2><a href="#uploads">View all ${icon('right')}</a></div>${table(rows.slice(0,5))}`
 }
 function graph(){
  let el=$('graph');if(!el)return
  let ds=dates(),W=el.clientWidth-65,H=el.clientHeight-40
  if(!ds.length){el.textContent='Waiting for metrics for these uploads.';el.onpointermove=el.onpointerdown=el.onpointerleave=null;return}
- let series=platforms.map((_,i)=>ds.map(d=>bucket(d).some(r=>has(r,metric,i))?sum(bucket(d),metric,i):null))
+ let series=platforms.map((p,i)=>network&&network!==p?[]:ds.map(d=>bucket(d).some(r=>has(r,metric,i))?sum(bucket(d),metric,i):null))
  let peak=Math.max(1,...series.flat()),unit=10**Math.floor(Math.log10(peak/4))
  let step=Math.ceil(peak/4/unit)*unit
  if(peak<4)step=1
  let X=i=>ds.length===1?W/2:W*i/(ds.length-1),Y=v=>H-v*H/(4*step)
  el.innerHTML=`<svg width="100%" height="100%" role="img" aria-label="${keys[metric]} per publishing date"><g transform="translate(44 10)">${Array.from({length:5},(_,i)=>`<text x="-12" y="${Y(i*step)+4}" text-anchor="end">${fmt(i*step)}</text><path d="M0 ${Y(i*step)}h${W}" stroke="#343441" stroke-dasharray="4 5"/>`).join('')}
- ${series.map((vs,k)=>{if(!active[k])return ''
+ ${series.map((vs,k)=>{if(network&&network!==platforms[k])return ''
  let pts=vs.flatMap((v,i)=>v==null?[]:[[X(i),Y(v)]]),l=path(pts)
  if(!pts.length)return ''
  return `<g style="color:${colors[k]}"><defs><linearGradient id="shade${k}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".29"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/></linearGradient></defs><path d="${l} L${pts.at(-1)[0]} ${H} L${pts[0][0]} ${H} Z" fill="url(#shade${k})"/><path class="line" pathLength="1" d="${l}" fill="none" stroke="currentColor" stroke-width="3"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4" stroke="currentColor" stroke-width="2.5" fill="#181821"/>`).join('')}</g>`}).join('')}
@@ -73,7 +91,7 @@ function graph(){
  el.onpointermove=el.onpointerdown=e=>{
  let i=Math.min(ds.length-1,Math.max(0,Math.round((e.clientX-el.getBoundingClientRect().left-44)/W*(ds.length-1))))
  $('tip').hidden=false;$('tip').style.left=Math.min(W-100,X(i)+5)+'px'
- $('tip').innerHTML='<b>'+time(ds[i])+'</b>'+names.map((n,k)=>active[k]?`<div style="color:${colors[k]}">${n} · ${fmt(series[k][i])}</div>`:'').join('')
+ $('tip').innerHTML='<b>'+time(ds[i])+'</b>'+names.map((n,k)=>(!network||network===platforms[k])?`<div style="color:${colors[k]}">${n} · ${fmt(series[k][i])}</div>`:'').join('')
  }
  el.onpointerleave=()=>$('tip').hidden=true
 }
@@ -82,7 +100,7 @@ function scoped(r,m){
  return has(r,m,i)?sum([r],m,i):null
 }
 function table(list){
- return list.length?`<div class="card table"><div class="row labels"><span>Video</span><span>Platforms</span><span>Published · IST</span><span>Views</span><span>Likes</span><span>Status</span></div>${list.map(r=>`<button class="row" data-r="${r.id}"><span class="video"><i>${photo(r)}</i><span>${esc(r.topic)}<small>${esc(r.title)}</small></span></span><span class="badges">${page==="uploads"&&network?logo(platforms.indexOf(network)):badges(r)}</span><span>${time(r.date)}<small>${hour(r.date)}</small></span><span>${fmt(scoped(r,0))}</span><span>${fmt(scoped(r,1))}</span><span><b class="pill ${status(r)}">${status(r)}</b></span>${icon('right')}</button>`).join('')}</div>`:'<p class="card empty">No matching uploads.</p>'
+ return list.length?`<div class="card table"><div class="row labels"><span>Video</span><span>Platforms</span><span>Published · IST</span><span>Views</span><span>Likes</span><span>Status</span></div>${list.map(r=>`<button class="row" data-r="${r.id}"><span class="video"><i>${photo(r)}</i><span>${esc(r.topic)}<small>${esc(r.title)}</small></span></span><span class="badges">${page==="uploads"&&network?logo(platforms.indexOf(network)):badges(r)}</span><span>${time(r.date)}<small>${hour(r.date)}</small></span><span>${fmt(scoped(r,0))}</span><span>${fmt(scoped(r,1))}</span><span><b class="pill ${status(data.rows[r.id])}">${status(data.rows[r.id])}</b></span>${icon('right')}</button>`).join('')}</div>`:'<p class="card empty">No matching uploads.</p>'
 }
 function filtered(){
  return rows.filter(r=>(r.topic+' '+r.title).toLowerCase().includes(search.toLowerCase())&&(!network||r.platforms.includes(network))).sort((a,b)=>sort==='new'?0:(scoped(b,+sort)??-1)-(scoped(a,+sort)??-1))
@@ -111,18 +129,20 @@ function details(r,play){
 }
 function render(){
  if(!data)return
- if(typeof savePrefs==='function')savePrefs()
+ remember()
  page=(isOwner?['uploads','schedule']:['uploads']).includes(location.hash.slice(1))?location.hash.slice(1):'overview'
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('selected',a.hash==='#'+page))
  $('title').textContent={overview:'Channel overview',uploads:'Uploads',schedule:'Schedule'}[page]
  $('dates').hidden=page==='schedule'
  let days=+$('range').value,from=day(Date.now()-86400000*(days-1))
  rows=data.rows.filter(r=>new Date(r.date)<=new Date()&&(!days||day(r.date)>=from))
- $('status').innerHTML=`<b class="dot ${data.online?'':'offline'}"></b>${data.online?'Uploads synced':'Cached history'} · ${hour(data.sync*1000)} IST <em>/</em> ${esc(data.channel||'ReelScope')}`
- $('body').innerHTML=page==='schedule'?schedule():page==='uploads'?library():rows.length?overview():!isOwner&&!data.rows.length?'':'<p class="card empty">No uploads in this period. Try All uploads.</p>'
+ const allRows=rows
+ if(page==='overview')rows=platformRows(allRows,network)
+ $('status').innerHTML=`<b class="dot ${data.online?'':'offline'}"></b>${data.online?'Report updated '+time(data.sync*1000):'Cached history'} · ${hour(data.sync*1000)} IST <em>/</em> ${esc(data.channel||'ReelScope')}`
+ $('body').innerHTML=page==='schedule'?schedule():page==='uploads'?library():allRows.length?overview(allRows):!isOwner&&!data.rows.length?'':'<p class="card empty">No uploads in this period. Try All uploads.</p>'
  if(page==='uploads'){
  $('sort').value=sort;$('network').value=network
- $('search').oninput=$('network').onchange=$('sort').onchange=()=>{search=$('search').value;sort=$('sort').value;network=$('network').value;$('list').innerHTML=table(filtered())}
+ $('search').oninput=$('network').onchange=$('sort').onchange=()=>{search=$('search').value;sort=$('sort').value;network=$('network').value;remember();$('list').innerHTML=table(filtered())}
  $('export').onclick=()=>{
  let records=[['Video','Date','Platform','Views','Likes','Comments','Link'],...filtered().flatMap(r=>platforms.flatMap((p,i)=>r.platforms.includes(p)&&(!network||p===network)?[[r.topic,r.date,p,...(r[p]||['','','']),link(r,i)]]:[]))]
  let csv=records.map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')
@@ -132,7 +152,7 @@ function render(){
  graph()
  const stale=rows.some(r=>r.platforms.some(p=>[0,1].some(k=>!r.updated?.[p+k]||Date.parse(r.updated[p+k])<data.sync*1000-120000)))
  if(stale&&page==='overview')$('status').insertAdjacentHTML('beforeend','<span class="cached">Saved counts</span>')
- $('foot').textContent=(data.asof?'Latest metrics · '+time(data.asof)+' at '+hour(data.asof)+' IST. ':'Metrics pending. ')+'Platform view counts use different definitions. Totals exclude unavailable metrics. Open a video for source and update times.'
+ $('foot').textContent=(data.asof?'Latest metrics · '+time(data.asof)+' at '+hour(data.asof)+' IST. ':'Metrics pending. ')+(isOwner?'Checks for new reports every 30 seconds. Cloud sync runs about every 5 minutes and after publishing. Counts may be delayed. ':'')+'Platform view counts use different definitions. Totals exclude unavailable metrics. Open a video for source and update times.'
 }
 $('refresh').onclick=()=>sync(true)
 $('range').onchange=render
@@ -142,11 +162,26 @@ document.addEventListener('click',e=>{
  let btn=e.target.closest('button')
  if(e.target===$('detail')||btn?.id==='close')$('detail').close()
  if(!btn||!data)return
- let {m,p,r,play}=btn.dataset
- if(m!=null){metric=+m;render()}
- if(p!=null){active[p]=!active[p];if(!active.some(Boolean))active[1-p]=true;render()}
+ let {m,platform,r,play}=btn.dataset
+ if(m!=null||platform!=null){
+   if(m!=null)metric=+m
+   if(platform!=null)network=platform
+   render()
+   const target=document.querySelector(m!=null?'[data-m][aria-pressed=true]':'[data-platform][aria-pressed=true]')
+   target?.focus({preventScroll:true})
+   if(m!=null)document.querySelector('.switches')?.scrollIntoView({block:'nearest'})
+ }
  if(r!=null)details(r==='-1'?data.prepared:data.rows[r],play)
 })
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)})
 window.addEventListener('resize',graph)
-startLogin();setInterval(()=>{if(data&&!document.hidden&&!$('detail').open&&!document.activeElement.matches('input,select'))sync()},300000)
+let lastCheck=0
+function checkReport(){
+ if(!data||document.hidden||$('detail').open||document.activeElement.matches('input,select')||
+    $('connections').querySelector('details[open]')||busy)return
+ if(Date.now()-lastCheck>=(isOwner?30000:300000))sync({background:true})
+}
+startLogin()
+setInterval(checkReport,15000)
+document.addEventListener('visibilitychange',checkReport)
+window.addEventListener('focus',checkReport)

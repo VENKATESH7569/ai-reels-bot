@@ -1,16 +1,46 @@
-// The Google credential stays in this page's memory only.
 let credential='', user, isOwner=false, timer, busy=false
+// Keep a short-lived, tab-scoped credential. Never cache the report or Windsor keys.
+const sessionKey='reelscope:'+config.client+':session'
+let sessionID=crypto.randomUUID()
+const exits=typeof BroadcastChannel==='function'?new BroadcastChannel(sessionKey):null
+function forget(){
+  try{sessionStorage.removeItem(sessionKey)}catch{}
+}
+function remember(){
+  if(!user||!credential)return
+  try{
+    sessionStorage.setItem(sessionKey,JSON.stringify({credential,sessionID,exp:user.exp,network,metric,range:$('range').value}))
+  }catch{} // Storage may be disabled. The in-memory login still works.
+}
+function restore(){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(sessionKey))
+    if(!saved||typeof saved.credential!=='string'||!Number.isFinite(saved.exp)||saved.exp*1000<=Date.now()){
+      forget()
+      return false
+    }
+    credential=saved.credential
+    if(typeof saved.sessionID==='string')sessionID=saved.sessionID
+    if(platforms.includes(saved.network))network=saved.network
+    if([0,1,2].includes(saved.metric))metric=saved.metric
+    if(['0','1','7','30'].includes(saved.range))$('range').value=saved.range
+    return true
+  }catch{forget();return false}
+}
 function startLogin(){
+  if(restore())sync()
+
   const js=document.createElement('script')
   js.src='https://accounts.google.com/gsi/client'
-  js.onerror=()=>{ $('notice').textContent='Google sign-in unavailable. Reload to retry.' }
+  js.onerror=()=>{ if(!credential)$('notice').textContent='Google sign-in unavailable. Reload to retry.' }
   js.onload=()=>{
     google.accounts.id.initialize({client_id:config.client,auto_select:false,callback:result=>{
       if(busy||data)return
+      sessionID=crypto.randomUUID()
       credential=result.credential
       sync()
     }})
-    $('notice').textContent=''
+    if(!credential&&$('notice').textContent.includes('Loading Google'))$('notice').textContent=''
     google.accounts.id.renderButton($('google'),{theme:'filled_black',size:'large',shape:'pill'})
   }
   document.head.append(js)
@@ -24,18 +54,21 @@ function lock(){
   $('detail').close()
   for(const id of ['detail','body','connections','status','profile','foot'])$(id).replaceChildren()
 }
-function logout(){
+function logout(announce=true){
+  if(announce&&user)exits?.postMessage(sessionID)
+  forget()
   lock()
   window.google?.accounts.id.disableAutoSelect()
   location.replace(location.pathname+'?signedout='+Date.now())
 }
+if(exits)exits.onmessage=e=>{if(e.data===sessionID)logout(false)}
 window.addEventListener('pagehide',lock)
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 document.addEventListener('visibilitychange',()=>{if(user&&Date.now()>=user.exp*1000)logout()})
 
 function accounts(){
   modal('<section class="identity"><h2>'+esc(user.name)+'</h2><p>'+esc(user.email)+'</p><button class="control" id="out">Sign out</button></section>')
-  $('out').onclick=logout
+  $('out').onclick=()=>logout()
 }
 function connections({connected,failed}){
   const el=$('connections')
@@ -63,20 +96,33 @@ async function sync(payload={}){
   if(!credential||busy)return
   busy=true
   $('refresh').disabled=true
-  $('notice').textContent=$('status').textContent='Checking your workspace…'
+  lastCheck=Date.now()
+  if(!payload.background)$('notice').textContent=$('status').textContent='Checking your workspace…'
   const current=credential
   try{
     const res=await fetch(config.api+'/me',{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
       headers:{Authorization:'Bearer '+current,'Content-Type':'application/json'},body:JSON.stringify(payload===true?{}:payload)})
-    if(res.status===401){lock();$('notice').textContent='Sign in again to continue. Check '+((await res.json()).stage||'origin');return}
+    if(credential!==current)return
+    if(res.status===401){
+      forget()
+      lock()
+      metric=0
+      network=''
+      $('range').value='30'
+      $('notice').textContent='Your session ended. Sign in again to continue.'
+      return
+    }
     if(!res.ok)throw Error('Connection failed')
     const result=await res.json()
     if(credential!==current)return
     if(payload.action==='disconnect'){logout();return}
+    if(!(result.user.exp*1000>Date.now())){logout();return}
     user=result.user
     clearTimeout(timer)
     timer=setTimeout(logout,Math.max(0,user.exp*1000-Date.now()))
     isOwner=result.role==='owner'
+    if(payload.background&&data&&data.sync===result.report.sync&&!$('status').dataset.error)return
+    delete $('status').dataset.error
     data=result.report
     data.rows.sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach((r,i)=>r.id=i)
     if(data.prepared)data.prepared.id=-1
@@ -93,6 +139,8 @@ async function sync(payload={}){
     document.body.className=''
     render()
   }catch{
+    if(current!==credential)return
+    $('status').dataset.error='true'
     $('notice').textContent=$('status').textContent=payload.action==='connect'?
       'No eligible uploads found. Check your key, selected accounts and last 30 days of uploads.':'Unable to refresh. Please retry.'
   }finally{busy=false;$('refresh').disabled=false}

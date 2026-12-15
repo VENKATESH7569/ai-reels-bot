@@ -104,7 +104,7 @@ def public_feed(rows):
         if row and stats is not None:
             fill(row,'youtube',numbers(stats.get('views'),None,None),'YouTube feed')
 
-def instagram(rows,media):
+def instagram(rows,media,*,counts_only=False):
     token=env('IG_DIRECT_TOKEN') or env('IG_ACCESS_TOKEN')
     if not token or not any('instagram' in r['platforms'] and needs(r,'instagram') for r in rows):return
     root='https://graph.instagram.com/v24.0/' if env('IG_DIRECT_TOKEN') else 'https://graph.facebook.com/v24.0/'
@@ -122,7 +122,7 @@ def instagram(rows,media):
         r['ig']=v['shortcode']
         if not needs(r,'instagram'):continue
         views=None
-        if can_read and r.get('updated',{}).get('instagram0')!=stamp:
+        if not counts_only and can_read and r.get('updated',{}).get('instagram0')!=stamp:
             insight=get(root+v['id']+'/insights',{'metric':'views'},token)
             if not insight:can_read=False
             for stat in insight.get('data',[]):
@@ -171,7 +171,8 @@ def build():
                     row.setdefault('updated',{})[p+str(i)]=seed.get('asof')
         rows.append(row)
     # Preserve the single free Windsor source for Instagram when a YouTube API key is present.
-    sources=[('Windsor Instagram',lambda:windsor(rows,'instagram',media)),
+    sources=[('Instagram counts',lambda:instagram(rows,media,counts_only=True)),
+             ('Windsor Instagram',lambda:windsor(rows,'instagram',media)),
              ('YouTube',lambda:youtube(rows)),
              ('Windsor YouTube',lambda:windsor(rows,'youtube',media)),
              ('YouTube feed',lambda:public_feed(rows)),
@@ -182,13 +183,6 @@ def build():
     for p in channels:
         print(p,'view sources',sorted({r['sources'][p+'0'] for r in rows if r.get('updated',{}).get(p+'0')==stamp}))
         print(p,'fresh views / likes',*[sum(r.get('updated',{}).get(p+str(i))==stamp for r in rows) for i in (0,1)])
-    site.mkdir(exist_ok=False)
-    for file in ['index.html','app.js','account.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
-        shutil.copy(Path('dashboard')/file,site/file)
-    for art in ART.values():
-        out=site/(art+'.jpg')
-        out.parent.mkdir(exist_ok=True)
-        shutil.copy(Path('assets')/(art+'.jpg'),out)
     prepared=None
     slot=env('PREPARED_SLOT','')
     if re.fullmatch(r'\d{4}-\d{2}-\d{2}-(morning|evening)',slot) and not any(r['slot']==slot for r in rows):
@@ -199,9 +193,23 @@ def build():
     output=dict(rows=rows,repo=repo,channel=env('CHANNEL_NAME') or repo.split('/')[0],handle=env('IG_EXPECTED_USERNAME'),
                 prepared=prepared,
                 sync=time.time(),online=True,asof=max(dates,default=None))
-    keys=get('https://www.googleapis.com/oauth2/v3/certs').get('keys')
-    if keys:output['googleKeys']=keys
+    # A short-lived signing key fallback needs far fewer refreshes than the counters.
+    key_sync=previous.get('key_sync',0)
+    if now.timestamp()-key_sync>=3600:
+        keys=get('https://www.googleapis.com/oauth2/v3/certs').get('keys')
+        if keys:
+            output['googleKeys']=keys
+            key_sync=now.timestamp()
+    output['key_sync']=key_sync
     report('PUT',json=output)
+    if env('BUILD_SITE')=='false':return
+    site.mkdir(exist_ok=False)
+    for file in ['index.html','app.js','account.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
+        shutil.copy(Path('dashboard')/file,site/file)
+    for art in ART.values():
+        out=site/(art+'.jpg')
+        out.parent.mkdir(exist_ok=True)
+        shutil.copy(Path('assets')/(art+'.jpg'),out)
     config=dict(client=os.environ['GOOGLE_WEB_CLIENT_ID'],api=api)
     (site/'config.js').write_text('const config='+json.dumps(config),encoding='utf8')
 

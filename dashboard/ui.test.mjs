@@ -1,0 +1,72 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+
+const source=['account.js','app.js'].map(name=>readFileSync(new URL(name,import.meta.url),'utf8')).join('\n')
+const posts=[
+ {platforms:['instagram','youtube'],instagram:[40,2,0],youtube:[10,1,0]},
+ {platforms:['youtube'],youtube:[5,0,0]},
+ {platforms:['instagram'],instagram:[null,1,0]}
+].map((r,id)=>({...r,title:'Private video',topic:'Video',date:new Date(Date.now()-1000*id).toISOString()}))
+function tab(storage,ok=true){
+ const handlers={},elements={},requests=[]
+ const el=id=>elements[id]??={value:'30',dataset:{},textContent:'',insertAdjacentHTML(){},close(){},replaceChildren(){this.innerHTML=''},querySelector(){return null}}
+ const context=vm.createContext({
+   config:{client:'demo',api:'https://example.org'},crypto,Date,console,
+   sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+   location:{hash:'',replace(){}},setInterval(){},setTimeout(){},clearTimeout(){},
+   window:{addEventListener:(k,v)=>handlers[k]=v},
+   document:{head:{append(){}},createElement:()=>({}),body:{className:'locked'},querySelectorAll:()=>[],querySelector:()=>el('nav'),
+     getElementById:id=>id==='graph'?null:el(id),addEventListener:(k,v)=>handlers[k]=v},
+   fetch:async(url,opts)=>{
+     requests.push(opts.headers.Authorization)
+     return Response.json(ok?{role:'owner',user:{name:'Test',exp:Math.floor(Date.now()/1000)+3600},report:{sync:Date.now()/1000,rows:posts}}:{},{status:ok?200:401})
+   }
+ })
+ const run=code=>vm.runInContext(code,context)
+ run(source)
+ return {run,el,handlers,requests}
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve))
+test('each metric splits by platform without duplicating a cross-post',async()=>{
+ const t=tab(new Map())
+ await t.run("credential='demo';sync()")
+ for(const [platform,expected] of [['',[55,4,4]],['youtube',[15,1,2]],['instagram',[40,3,2]]]){
+   t.run("network='"+platform+"';render()")
+   for(let m=0;m<3;m++){
+     t.run('metric='+m+';render()')
+     assert.equal(t.run('total(rows,metric)'),expected[m])
+     assert.match(t.el('body').innerHTML,/data-platform="instagram"/)
+     assert.match(t.el('body').innerHTML,/data-platform="youtube"/)
+   }
+ }
+ assert.equal(t.run("total([{platforms:['youtube']}],0)"),null)
+})
+test('reload revalidates before displaying counts, sign-out clears the session',async()=>{
+ const storage=new Map(),a=tab(storage)
+ await a.run("credential='demo';metric=1;network='instagram';sync()")
+ assert.ok(![...storage.values()][0].includes('Private video'))
+ a.handlers.pagehide()
+ const b=tab(storage)
+ assert.equal(b.run('document.body.className'),'locked')
+ await tick()
+ assert.deepEqual(b.requests,['Bearer demo'])
+ assert.equal(b.run('network'), 'instagram')
+ assert.equal(b.run('metric'),1)
+ assert.equal(b.run('document.body.className'),'')
+ b.run('logout()')
+ assert.equal(storage.size,0)
+ assert.equal(tab(storage).requests.length,0)
+})
+test('expired or rejected credentials cannot restore data',async()=>{
+ const storage=new Map()
+ await tab(storage).run("credential='demo';sync()")
+ const rejected=tab(storage,false)
+ await tick()
+ assert.equal(rejected.run('document.body.className'),'locked')
+ assert.equal(storage.size,0)
+ storage.set('reelscope:demo:session',JSON.stringify({credential:'old',exp:1}))
+ assert.equal(tab(storage).requests.length,0)
+ assert.equal(storage.size,0)
+})
