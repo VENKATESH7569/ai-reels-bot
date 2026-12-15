@@ -1,0 +1,52 @@
+"""Cloudflare Workers AI backup for structured text and visual review."""
+import json
+import re
+import requests
+from config import CF_ACCOUNT_ID, CF_API_TOKEN
+
+MODEL = "@cf/google/gemma-4-26b-a4b-it"
+
+
+def generate(prompt, validator, temperature=0.9, image_parts=()):
+    if not CF_ACCOUNT_ID or not CF_API_TOKEN:
+        raise RuntimeError("Workers AI backup is not configured")
+    content = [{"type":"text","text":prompt+"\nOutput only a JSON object."}]
+    for part in image_parts:
+        if "text" in part:
+            content.append({"type":"text","text":part["text"]})
+        else:
+            image = part["inlineData"]
+            url = "data:"+image["mimeType"]+";base64,"+image["data"]
+            content.append({"type":"image_url","image_url":{"url":url}})
+    body = {"messages":[{"role":"user","content":content if image_parts else content[0]["text"]}],
+            "max_tokens":2048 if image_parts else 8192,"temperature":temperature}
+    for attempt in range(2):
+        try:
+            r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/{MODEL}",
+                              headers={"Authorization":"Bearer "+CF_API_TOKEN},json=body,timeout=(10,100))
+            if not r.ok:
+                print("[backup] Workers AI HTTP",r.status_code)
+                if r.status_code < 500:
+                    break
+                continue
+            result = r.json()["result"]
+            raw = result.get("response") or result["choices"][0]["message"]["content"]
+            obj = json.loads(re.sub(r"^```(?:json)?|```$", "", raw.strip()).strip())
+            if isinstance(obj,dict) and validator(obj):
+                print("[backup] validated",MODEL)
+                return obj
+            print("[backup] output failed validation")
+        except (requests.RequestException,ValueError,KeyError,TypeError,IndexError,AttributeError) as exc:
+            print("[backup]", type(exc).__name__)
+    raise RuntimeError("Workers AI failed or returned invalid output")
+
+
+if __name__ == "__main__":
+    import base64
+    import glob
+    from pathlib import Path
+    generate('Return {"ok":true}',lambda data:data.get("ok") is True,0)
+    encoded = base64.b64encode(Path(sorted(glob.glob("assets/hanuman/*.jpg"))[0]).read_bytes()).decode()
+    generate('Identify the subject of the picture in JSON with key subject.',
+             lambda data:bool(data.get("subject")),0,
+             [{"inlineData":{"mimeType":"image/jpeg","data":encoded}}])
