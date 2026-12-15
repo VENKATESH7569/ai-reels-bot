@@ -170,6 +170,14 @@ def build():
                     row.setdefault('sources',{})[p+str(i)]='Windsor.ai'
                     row.setdefault('updated',{})[p+str(i)]=seed.get('asof')
         rows.append(row)
+    if env('GITHUB_EVENT_NAME')=='workflow_dispatch':
+        probe=[dict(title=r['title'],ig=r.get('ig'),platforms=['instagram']) for r in rows if r.get('ig')][-1:]
+        if probe:
+            try:
+                instagram(probe,media)
+                print('Direct Instagram view access:',bool(probe[0].get('updated',{}).get('instagram0')))
+            except Exception:
+                print('Direct Instagram view access unavailable')
     # Preserve the single free Windsor source for Instagram when a YouTube API key is present.
     sources=[('Instagram counts',lambda:instagram(rows,media,counts_only=True)),
              ('Windsor Instagram',lambda:windsor(rows,'instagram',media)),
