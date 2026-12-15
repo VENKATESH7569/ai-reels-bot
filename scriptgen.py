@@ -32,11 +32,13 @@ def discover_models():
 def _responses(models, body):
     """Try alternatives before retrying a busy model. Never retry a permanent error."""
     pending = list(dict.fromkeys(models))
+    delay = 0
     for attempt in range(3):
         if not pending:
             return
         if attempt:
-            time.sleep(8 * attempt)
+            time.sleep(max(delay, 8 * attempt))
+        delay = 0
         retry = []
         for model in pending:
             url = f"{BASE}/models/{model}:generateContent"
@@ -44,13 +46,20 @@ def _responses(models, body):
                 response = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(15, 100))
             except (requests.Timeout, requests.ConnectionError) as exc:
                 print(f"[gemini] {model} attempt {attempt + 1}: {type(exc).__name__}")
-                retry.append(model)
+                if attempt == 0:
+                    retry.append(model)
                 continue
             except requests.RequestException as exc:
                 print(f"[gemini] {model}: {type(exc).__name__}")
                 continue
             if response.status_code in (429, 500, 502, 503, 504):
                 print(f"[gemini] {model} attempt {attempt + 1}: HTTP {response.status_code}")
+                wait = response.headers.get("Retry-After", "").strip()
+                if wait:
+                    # Skip long or date-based waits instead of retrying too early.
+                    if not wait.isdecimal() or len(wait) > 3 or int(wait) > 60:
+                        continue
+                    delay = max(delay, int(wait))
                 retry.append(model)
             elif response.ok:
                 yield model, response
