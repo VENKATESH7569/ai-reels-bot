@@ -199,6 +199,8 @@ def build():
     output=dict(rows=rows,repo=repo,channel=env('CHANNEL_NAME') or repo.split('/')[0],handle=env('IG_EXPECTED_USERNAME'),
                 prepared=prepared,
                 sync=time.time(),online=True,asof=max(dates,default=None))
+    keys=get('https://www.googleapis.com/oauth2/v3/certs').get('keys')
+    if keys:output['googleKeys']=keys
     report('PUT',json=output)
     config=dict(client=os.environ['GOOGLE_WEB_CLIENT_ID'],api=api)
     (site/'config.js').write_text('const config='+json.dumps(config),encoding='utf8')

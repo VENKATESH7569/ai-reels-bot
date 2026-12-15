@@ -5,7 +5,7 @@ const digest = async s => new Uint8Array(await crypto.subtle.digest('SHA-256',ut
 const hash = async s => Array.from(await digest(s),b=>b.toString(16).padStart(2,'0')).join('')
 let jwks, until=0
 
-async function verify(token,client,check) {
+async function verify(token,client,check,storage) {
   check.stage='format'
   if (!client || token.length>8192) return
   const parts=token.split('.')
@@ -14,9 +14,17 @@ async function verify(token,client,check) {
   if(header.alg!=='RS256'||typeof header.kid!=='string')return
   check.stage='certificates'
   if(Date.now()>until){
-    const r=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error'})
-    if(!r.ok)return
-    jwks=(await r.json()).keys
+    try {
+      const r=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'manual'})
+      if(!r.ok)throw Error()
+      jwks=(await r.json()).keys
+      if(!Array.isArray(jwks))throw Error()
+    }catch{
+      // Only the trusted publisher can supply the bounded Google key cache.
+      const cached=await storage.get('google-keys','json')
+      if(!cached||cached.expires<=Date.now())return
+      jwks=cached.keys
+    }
     until=Date.now()+300000
   }
   check.stage='key'
@@ -55,7 +63,7 @@ async function metrics(platform,key,env){
   const counters=yt?['video_view_count','video_like_count','video_comment_count']:['media_views','media_like_count','media_comments_count']
   const fields=yt?'video,video_title,published_at,channel_id,video_length':'media_shortcode,media_caption,date,media_product_type,media_owner_username'
   const query=new URLSearchParams({fields:fields+','+counters.join(','),api_key:key,date_preset:'last_30dT'})
-  const res=await fetch('https://connectors.windsor.ai/'+platform+'?'+query,{redirect:'error',cache:'no-store'})
+  const res=await fetch('https://connectors.windsor.ai/'+platform+'?'+query,{redirect:'manual',cache:'no-store'})
   if(!res.ok)throw Error()
   const {data}=await res.json()
   if(!Array.isArray(data))throw Error()
@@ -92,6 +100,10 @@ export default {async fetch(req,env){
       if(req.method!=='PUT')return denied()
       const report=await req.json()
       if(!Array.isArray(report.rows)||!report.repo)return send({},400)
+      if(Array.isArray(report.googleKeys)){
+        await env.REPORTS.put('google-keys',JSON.stringify({keys:report.googleKeys,expires:Date.now()+14400000}),{expirationTtl:14400})
+        delete report.googleKeys
+      }
       await env.REPORTS.put('report',JSON.stringify(report))
       return send({ok:true})
     }
@@ -102,7 +114,7 @@ export default {async fetch(req,env){
     if(req.method==='OPTIONS')return new Response(null,{headers,status:204})
     if(req.method!=='POST')return denied()
     const check={}
-    const c=await verify(token,env.CLIENT,check).catch(()=>null)
+    const c=await verify(token,env.CLIENT,check,env.REPORTS).catch(()=>null)
     if(!c)return send({stage:check.stage},401)
     const user={name:c.name||c.email,email:c.email,picture:c.picture,exp:c.exp}
     if(await hash(c.email.toLowerCase())===env.OWNER_HASH){
