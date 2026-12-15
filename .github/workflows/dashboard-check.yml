@@ -1,19 +1,25 @@
-name: Check dashboard hosting
+name: Deploy ReelScope private backend
 on: workflow_dispatch
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  access:
+  setup:
+    if: vars.DASHBOARD_REPOSITORY == github.repository && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Initialize private dashboard endpoint
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install requests
+      - run: python dashboard/deploy.py
         env:
-          CF: ${{ secrets.CF_ACCOUNT_ID }}
-          TOKEN: ${{ secrets.CF_API_TOKEN }}
-        run: |
-          base="https://api.cloudflare.com/client/v4/accounts/$CF/workers"
-          endpoint="$base/scripts/reelscope-private-7569"
-          status=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$endpoint")
-          echo "Lookup $status"
-          if [ "$status" = 404 ]; then
-            curl -s -o /dev/null -w "Create %{http_code}\n" -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/javascript" --data 'addEventListener("fetch", event => event.respondWith(new Response(null, {status:401})))' "$endpoint"
-          fi
+          TOKEN: ${{ secrets.REELSCOPE_SETUP_TOKEN }}
+          ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
+          API: ${{ vars.REELSCOPE_API }}
+          CLIENT: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          PUBLISH: ${{ secrets.REELSCOPE_PUBLISH_KEY }}
+          VAULT: ${{ secrets.REELSCOPE_VAULT }}
+          OWNER_HASH: ${{ vars.DASHBOARD_OWNER_HASH }}
+          IG: ${{ vars.IG_EXPECTED_USERNAME }}
+          YT: ${{ vars.YT_CHANNEL_ID }}
+          ORIGIN: https://${{ github.repository_owner }}.github.io
