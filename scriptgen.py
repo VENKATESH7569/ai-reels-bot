@@ -265,41 +265,9 @@ Return ONLY JSON:
  "mood": "...", "voice_gender": "...", "source": "...", "style": "...", "characters": {{"Name": "fixed description"}},
  """ + JSON_SCENE + "}}"
 
-GOVARDHANA_SHOTS = (
-    "Storm clouds above Vraj", "Lightning and downpour", "Calves in floodwater",
-    "Herder comforts a calf", "Herder asks Krishna for help", "Krishna smiles reassuringly",
-    "Krishna walks to the hill", "Krishna lifts Govardhana with one hand",
-    "Wide view of the lifted hill", "Krishna invites everyone underneath", "Herder brings cattle inside",
-    "People and cattle rest beneath the hill", "Krishna holds the hill through the night",
-    "Sunshine returns", "Krishna sets the hill down", "Villagers thank Krishna"
-)
-
-
-# Explicit Telugu openings put the deity and the stakes before the backstory.
-TELUGU_OPENINGS = {
-    "Hanuman meets Surasa": ("హనుమంతుడు ఒక్కసారిగా ఎందుకు చిన్నవాడయ్యాడు?", "Surasa"),
-    "Krishna welcomes Sudama": ("కుచేలుడి మూటలో ఏముంది?", "Kuchela"),
-    "Rama lifts the bow at Mithila": ("మిథిలలో శివధనుస్సు ఎలా విరిగింది?", "Mithila"),
-    "Matsya guides the boat": ("చిన్న చేపే రాజును కాపాడింది!", "MatsyaAvatar"),
-    "Hanuman gives Sita the ring": ("సీతమ్మకు ఆ ఉంగరమే సాక్ష్యం!", "SundaraKanda"),
-    "Krishna shows Yashoda the universe": ("కృష్ణుడి నోట్లో యశోద ఏం చూసింది?", "Yashoda"),
-    "Shiva receives the Ganga": ("గంగను శివుడు జటల్లో ఎందుకు ఆపాడు?", "Gangavataranam"),
-    "Kurma supports Mount Mandara": ("మందర పర్వతం ఎందుకు మునిగింది?", "KurmaAvatar"),
-    "Krishna lifts Govardhana": ("కృష్ణుడు కొండనే ఎందుకు ఎత్తాడు?", "Govardhana"),
-    "Shiva drinks the poison": ("శివుడు విషాన్ని ఎందుకు తాగాడు?", "Neelakantha"),
-    "Vishnu frees Gajendra": ("గజేంద్రుడి మొర విష్ణువుకు ఎలా చేరింది?", "GajendraMoksham"),
-    "Hanuman crosses the ocean": ("హనుమంతుడు ఎందుకు ఆగలేదు?", "SundaraKanda"),
-    "Varaha raises the earth": ("వరాహస్వామి భూమిని ఎలా కాపాడాడు?", "VarahaAvatar"),
-    "Krishna subdues Kaliya": ("కృష్ణుడు విషసర్పంపై నాట్యం ఎందుకు చేశాడు?", "KaliyaMardanam"),
-    "Narasimha appears from the pillar": ("నరసింహుడు స్తంభం నుంచే ఎందుకు వచ్చాడు?", "Prahlada"),
-    "Vamana asks for three steps": ("వామనుడి మూడో అడుగుకు చోటెక్కడ?", "VamanaAvatar"),
-}
-
-
 def write_standalone(category, episode, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
-    opening = TELUGU_OPENINGS.get(episode["title"]) if LANGUAGE == "te" else None
     repeat = episode.get("appearances", 0) > 0
     if repeat:
         approaches = ("Explain a small but consequential detail from a witness's perspective.",
@@ -307,12 +275,8 @@ def write_standalone(category, episode, recent):
                       "Explain the meaning of an object, place or name through the episode.")
         prompt += "\n" + approaches[(episode["appearances"] - 1) % len(approaches)]
         prompt += " Use a new visual sequence, without adding characters or events."
-    if opening and repeat:
-        prompt += (f"\nUse a NEW Telugu opening naming {episode['deity']}. Do not repeat this hook: "
-                   f"{opening[0]} Focus on a different choice, obstacle or consequence from this episode. "
-                   "Keep the source events intact.")
-    elif opening:
-        prompt += f"\nThe first narration line is exactly: {opening[0]} Begin the answer in scene two. Use a concise Telugu title naming the deity and event."
+    prompt += (f"\nWrite an original opening naming {episode['deity']} in the requested language. "
+               "Begin the answer in scene two. Use a concise title naming the deity and event.")
     reveal = REVEALS.get(episode["title"])
     if reveal:
         scene_number, event = reveal
@@ -322,119 +286,16 @@ def write_standalone(category, episode, recent):
                    "No invented dialogue, exaggerated claims, or calls for engagement in the narration.")
     else:
         prompt += "\nTell this as a quiet story of trust and compassion. End with a specific tender image."
-    fixed_art = {"Krishna lifts Govardhana": GOVARDHANA_SHOTS, "Hanuman crosses the ocean": (
-        "Hanuman faces a vast ocean", "He must find Sita", "He crouches atop Mount Mahendra",
-        "He leaps from the peak", "He flies over waves", "His shadow moves over the sea",
-        "Mount Mainaka rises and offers rest", "He touches the mountain in gratitude",
-        "He continues the mission without resting", "Lanka comes into view",
-        "He lands and studies the walls", "At night he shrinks to enter unnoticed"
-    ), "Vishnu frees Gajendra": (
-        "Gajendra leads the herd to the lotus lake", "The elephant bathes", "A crocodile catches his foot",
-        "Gajendra struggles towards shore", "The herd tries to help", "His strength wanes",
-        "He raises a lotus in prayer", "Vishnu rides Garuda to the lake", "Gajendra offers the lotus",
-        "Vishnu lifts Gajendra", "His discus frees the elephant", "Gajendra bows in gratitude"
-    ), "Shiva drinks the poison": (
-        "Mount Mandara in the Ocean of Milk", "Devas and asuras churn using Vasuki", "Waves surge around Mandara",
-        "Halahala poison rises", "Living beings fear the spreading poison", "The devas seek refuge on Kailasa",
-        "Shiva sits with Parvati", "The devas appeal to Shiva", "Shiva resolves to protect creation",
-        "Shiva drinks the poison from his palm", "His throat turns blue; explain the name Neelakantha",
-        "Creation is safe and the devas give thanks"
-    )}.get(episode["title"])
-    if repeat:
-        fixed_art = None
-    if LANGUAGE == "te" and not repeat:
-        from illustrated import STORIES
-        story = STORIES.get(episode["title"])
-        if story:
-            shots = story["shots"]
-            return _finish({
-                **{k:v for k,v in story.items() if k != "shots"},
-                "category": category, "topic_title": episode["title"],
-                "voice_gender": "male", "instagram_hook": shots[0][0],
-                "scenes": [dict(narration=line, image_prompt=shot, characters=cast,
-                                art_id=i+1, camera=("zoom_in","zoom_out","pan_right")[i%3])
-                           for i,(line,shot,cast) in enumerate(shots)]
-            }, {})
-
-    if LANGUAGE == "te" and episode["title"] == "Varaha raises the earth" and not repeat:
-        shots = [
-            ("భూమిని మోసిన వరాహం ఎంత చిన్నదో తెలుసా?", "Earth reflected in Varaha's eye", ["Varaha"]),
-            ("సముద్రంలో భూమి మునిగిపోయింది.", "Earth underwater", []),
-            ("భూమిని ఎలా పైకి తేవాలా అని బ్రహ్మ ఆలోచిస్తుండగా...", "Brahma on a lotus", ["Brahma"]),
-            ("ఆయన ముక్కు నుంచి ఓ వరాహం బయటకొచ్చింది. బొటనవేలి కొనంత!", "A thumbtip for scale", ["Varaha"]),
-            ("చూస్తుండగానే ఏనుగంత పెరిగి గర్జించింది!", "Varaha towers above the clouds", ["Varaha"]),
-            ("సముద్రంలోకి దూకి, వాసనతో భూమి జాడ పట్టింది.", "Varaha dives", ["Varaha"]),
-            ("తన కోరలపై భూమిని మెల్లగా ఎత్తుకుంది.", "Earth rests on ivory tusks", ["Varaha"]),
-            ("మొదట వేలి కొనంత. ఇప్పుడు ఆయన కోరల కొనపై భూమంతా! ఆయనే శ్రీమహావిష్ణువు.", "Varaha emerges with Earth", ["Varaha"]),
-        ]
-        return _finish({
-            "title": "వరాహావతారం | వేలి కొన నుంచి భూమి దాకా",
-            "cover_title": "వరాహం ఎంత చిన్నది?", "instagram_hook": shots[0][0],
-            "source": "Bhagavata Purana 3.13.17–33", "category": category,
-            "topic_title": episode["title"],
-            "description": "బ్రహ్మ చూస్తుండగానే బొటనవేలి కొనంత వరాహం ఏనుగంత పెరిగింది. సముద్రపు అడుగున భూమి జాడ ఎలా పట్టిందో భాగవతం చెబుతుంది.",
-            "discussion_question": "ఈ కథలో మిమ్మల్ని ఆశ్చర్యపరిచిన విషయం ఏది?",
-            "hashtags": ["#Varaha", "#TeluguBhakti", "#Bhagavatam"],
-            "characters": {"Varaha": "Indigo divine boar", "Brahma": "Creator on a lotus"},
-            "voice_gender": "male",
-            "scenes": [dict(narration=line, image_prompt=shot, characters=cast,
-                            art_id=i+1, camera=("zoom_in", "zoom_out")[i%2])
-                       for i,(line,shot,cast) in enumerate(shots)]
-        }, {})
-
-    # Keep this illustrated Telugu episode available during script API outages.
-    if LANGUAGE == "te" and episode["title"] == "Hanuman crosses the ocean" and not repeat:
-        lines = (
-            opening[0],
-            "లంకలో సీతమ్మ జాడ వెతకాలి. ఎదురుగా మహాసముద్రం!",
-            "మహేంద్ర పర్వతంపై పాదాలు బిగించాడు.",
-            "ఒక్క ఊపుతో ఆకాశంలోకి దూసుకెళ్లాడు!",
-            "కింద అలలు ఎగసిపడుతున్నాయి.",
-            "అలలపై ఆయన నీడ పరుగులు తీసింది.",
-            "ఇంతలో, విశ్రాంతి తీసుకోమంటూ సముద్రం నుంచి మైనాకుడు పైకి లేచాడు.",
-            "హనుమంతుడు కృతజ్ఞతతో మైనాకుణ్ణి తాకాడు.",
-            "ఆ స్పర్శతో ఆతిథ్యాన్ని గౌరవించాడు. రామకార్యం ఆలస్యం కాకుండా ముందుకు సాగాడు.",
-            "చివరికి దూరంగా లంకా నగరం కనిపించింది.",
-            "తీరానికి చేరి లంక చుట్టూ ఉన్న ప్రాకారాలను గమనించాడు.",
-            "సముద్రాన్ని దాటిన మహాకాయుడు, లంకలోకి రహస్యంగా వెళ్లేందుకు చిన్నవాడయ్యాడు!",
-        )
-        scenes = [{"narration": line, "image_prompt": shot, "characters": ["Hanuman"],
-                   "art_id": i + 1, "camera": ("zoom_in", "zoom_out", "pan_right")[i % 3]}
-                  for i, (line, shot) in enumerate(zip(lines, fixed_art, strict=True))]
-        return _finish({
-            "title": "హనుమంతుడి సముద్ర లంఘనం | సుందరకాండ",
-            "topic_title": episode["title"], "source": episode["source"], "category": category,
-            "cover_title": "హనుమంతుడు ఎందుకు ఆగలేదు?",
-            "instagram_hook": "మైనాకుడు ఆహ్వానించినా హనుమంతుడు ఎందుకు ఆగలేదు?",
-            "description": "సీతమ్మను వెతుకుతూ లంకకు బయలుదేరిన హనుమంతుడికి సముద్రం మధ్యలో మైనాకుడు ఎదురయ్యాడు. ఆతిథ్యాన్ని గౌరవిస్తూనే హనుమంతుడు తన ప్రయాణం కొనసాగించాడు.",
-            "discussion_question": "హనుమంతుడిలో మిమ్మల్ని ఎక్కువగా ఆకట్టుకున్నది బలమా, కార్యదీక్షా?",
-            "hashtags": ["#Hanuman", "#SundaraKanda", "#TeluguBhakti"],
-            "characters": {"Hanuman": "Hanuman in saffron with a crimson scarf"},
-            "voice_gender": "male", "scenes": scenes
-        }, {})
-
-    if fixed_art:
-        prompt += "\nUse exactly one scene for EACH of these illustrated story beats, IN THIS ORDER (this overrides the general scene count):\n" + "\n".join(fixed_art)
     def valid_story(candidate):
-        count = len(fixed_art) if fixed_art else None
-        if not _scenes_ok(candidate, count or 10, count or 12, 55, 105):
+        if not _scenes_ok(candidate, 10, 12, 55, 105):
             return False
         first_line = candidate["scenes"][0]["narration"].strip()
-        if repeat and (candidate.get("title") in recent or (opening and first_line == opening[0])):
-            return False
         return (len(first_line.split()) <= 8 and bool(candidate.get("title"))
+                and candidate["title"] not in recent
                 and cast_matches(candidate, candidate.get("characters"), episode))
 
     d = gemini_json(prompt, valid_story)
-    if opening:
-        if not repeat:
-            d["scenes"][0]["narration"] = opening[0]
-        d["hashtags"] = ["#" + episode["deity"], "#" + opening[1], "#TeluguBhakti"]
-    if fixed_art:
-        for i, scene in enumerate(d["scenes"], 1):
-            scene["art_id"] = i
-    if not fixed_art:
-        for scene in d["scenes"]:
-            scene.pop("art_id", None)
+    for scene in d["scenes"]:
+        scene.pop("art_id", None)
     d.update(category=category, topic_title=episode["title"], source=episode["source"])
     return _finish(d, {"mood": "devotional"})

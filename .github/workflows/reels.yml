@@ -91,7 +91,7 @@ jobs:
               echo "skip=true" >> "$GITHUB_OUTPUT"
             fi
           fi
-          if [[ "$PREPARED_SLOT" == "$day-$SLOT" && "$ARTIFACT_RUN" =~ ^[0-9]+$ ]]; then
+          if [[ -z "$BATCH_DAY" && "$PREPARED_SLOT" == "$day-$SLOT" && "$ARTIFACT_RUN" =~ ^[0-9]+$ ]]; then
             echo "PREPARED_RUN=$ARTIFACT_RUN" >> "$GITHUB_ENV"
           fi
       - uses: actions/setup-python@v5
