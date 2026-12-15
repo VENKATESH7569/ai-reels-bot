@@ -52,7 +52,8 @@ function lock(){
   rows=[]
   document.body.className='locked'
   $('detail').close()
-  for(const id of ['detail','body','connections','status','profile','foot'])$(id).replaceChildren()
+  $('sources').hidden=true
+  for(const id of ['detail','body','connections','status','profile','foot','sources'])$(id).replaceChildren()
 }
 function logout(announce=true){
   if(announce&&user)exits?.postMessage(sessionID)
@@ -101,7 +102,7 @@ async function sync(payload={}){
   const current=credential
   try{
     const res=await fetch(config.api+'/me',{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
-      headers:{Authorization:'Bearer '+current,'Content-Type':'application/json'},body:JSON.stringify(payload===true?{}:payload)})
+      headers:{Authorization:'Bearer '+current,'Content-Type':'application/json'},body:JSON.stringify(payload===true?{refresh:true}:payload)})
     if(credential!==current)return
     if(res.status===401){
       forget()
@@ -123,7 +124,29 @@ async function sync(payload={}){
     isOwner=result.role==='owner'
     if(payload.background&&data&&data.sync===result.report.sync&&!$('status').dataset.error)return
     delete $('status').dataset.error
+    const previous=data
     data=result.report
+    if(previous&&data.coverage){
+      const prior=new Map()
+      for(const r of previous.rows)for(const p of r.platforms){
+        const code=p==='instagram'?r.ig:r.yt
+        if(code)prior.set(p+code,r)
+      }
+      for(const r of data.rows)for(const p of r.platforms){
+        const old=prior.get(p+(p==='instagram'?r.ig:r.yt))
+        for(const i of [0,1,2]){
+          const key=p+i
+          if(old?.updated?.[key]&&(!r.updated?.[key]||Date.parse(old.updated[key])>Date.parse(r.updated[key]))){
+            r[p]??=[null,null,null]
+            r.updated??={}
+            r.sources??={}
+            r[p][i]=old[p][i]
+            r.updated[key]=old.updated[key]
+            r.sources[key]=old.sources[key]
+          }
+        }
+      }
+    }
     data.rows.sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach((r,i)=>r.id=i)
     if(data.prepared)data.prepared.id=-1
     document.querySelector('a[href="#schedule"]').hidden=!isOwner

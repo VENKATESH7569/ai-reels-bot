@@ -138,7 +138,18 @@ function render(){
  rows=data.rows.filter(r=>new Date(r.date)<=new Date()&&(!days||day(r.date)>=from))
  const allRows=rows
  if(page==='overview')rows=platformRows(allRows,network)
- $('status').innerHTML=`<b class="dot ${data.online?'':'offline'}"></b>${data.online?'Report updated '+time(data.sync*1000):'Cached history'} · ${hour(data.sync*1000)} IST <em>/</em> ${esc(data.channel||'ReelScope')}`
+ const checked=data.coverage?'Counts checked':data.online?'Report updated':'Cached history'
+ const clock=new Date(data.sync*1000).toLocaleTimeString('en-US',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',second:'2-digit'})
+ const partial=Object.values(data.coverage||{}).some(([v,l,n])=>v<n||l<n)
+ $('status').innerHTML=`<b class="dot ${data.online&&!partial?'':'offline'}"></b>${checked} ${clock} IST <em>/</em> ${esc(data.channel||'ReelScope')}`
+ if(isOwner&&data.coverage){
+   const descriptions=platforms.map((p,i)=>{
+     const [views,likes,n]=data.coverage[p]
+     return names[i]+' · '+views+'/'+n+' views and '+likes+'/'+n+' likes checked'
+   })
+   $('sources').hidden=false
+   $('sources').textContent=descriptions.join('   /   ')+'. Instagram views may be cached by Windsor.'
+ }
  $('body').innerHTML=page==='schedule'?schedule():page==='uploads'?library():allRows.length?overview(allRows):!isOwner&&!data.rows.length?'':'<p class="card empty">No uploads in this period. Try All uploads.</p>'
  if(page==='uploads'){
  $('sort').value=sort;$('network').value=network
@@ -151,8 +162,9 @@ function render(){
  }
  graph()
  const stale=rows.some(r=>r.platforms.some(p=>[0,1].some(k=>!r.updated?.[p+k]||Date.parse(r.updated[p+k])<data.sync*1000-120000)))
- if(stale&&page==='overview')$('status').insertAdjacentHTML('beforeend','<span class="cached">Saved counts</span>')
- $('foot').textContent=(data.asof?'Latest metrics · '+time(data.asof)+' at '+hour(data.asof)+' IST. ':'Metrics pending. ')+(isOwner?'Checks for new reports every 30 seconds. Cloud sync runs about every 5 minutes and after publishing. Counts may be delayed. ':'')+'Platform view counts use different definitions. Totals exclude unavailable metrics. Open a video for source and update times.'
+ if((partial||stale)&&page==='overview')$('status').insertAdjacentHTML('beforeend','<span class="cached">Saved counts</span>')
+ const history=data.historySync?'Upload list synced '+time(data.historySync*1000)+' at '+hour(data.historySync*1000)+' IST. ':''
+ $('foot').textContent=history+(data.asof?'Latest metrics · '+time(data.asof)+' at '+hour(data.asof)+' IST. ':'Metrics pending. ')+(isOwner?'Checks counts every 30 seconds while open. Instagram views from Windsor may be cached. ':'')+'Platform view counts use different definitions. Totals exclude unavailable metrics. Open a video for source and update times.'
 }
 $('refresh').onclick=()=>sync(true)
 $('range').onchange=render
