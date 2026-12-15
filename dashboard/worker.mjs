@@ -1,31 +1,40 @@
 const utf = new TextEncoder()
-const bytes = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+const bytes = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0))
 const decode = s => JSON.parse(new TextDecoder().decode(bytes(s)))
 const digest = async s => new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode(s)))
 const hash = async s => Array.from(await digest(s),b=>b.toString(16).padStart(2,'0')).join('')
 let jwks, until=0
 
-async function verify(token,client) {
+async function verify(token,client,check) {
+  check.stage='format'
   if (!client || token.length>8192) return
   const parts=token.split('.')
   if(parts.length!==3)return
   const [h,p,s]=parts, header=decode(h)
   if(header.alg!=='RS256'||typeof header.kid!=='string')return
+  check.stage='certificates'
   if(Date.now()>until){
     const r=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error'})
     if(!r.ok)return
     jwks=(await r.json()).keys
     until=Date.now()+300000
   }
+  check.stage='key'
   const key=jwks.find(k=>k.kid===header.kid&&k.kty==='RSA')
   if(!key)return
+  check.stage='import'
   const rsa=await crypto.subtle.importKey('jwk',key,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify'])
+  check.stage='signature'
   if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',rsa,bytes(s),utf.encode(h+'.'+p)))return
   const c=decode(p), now=Date.now()/1000
-  if(!['https://accounts.google.com','accounts.google.com'].includes(c.iss)||
-     c.aud!==client||(c.azp&&c.azp!==client)||!Number.isInteger(c.exp)||c.exp<=now||
-     !Number.isInteger(c.iat)||c.iat>now+60||!c.sub||typeof c.sub!=='string'||
-     !c.email||c.email_verified!==true)return
+  check.stage='issuer'
+  if(!['https://accounts.google.com','accounts.google.com'].includes(c.iss))return
+  check.stage='audience'
+  if(c.aud!==client||(c.azp&&c.azp!==client))return
+  check.stage='expiry'
+  if(!Number.isInteger(c.exp)||c.exp<=now||!Number.isInteger(c.iat)||c.iat>now+60)return
+  check.stage='identity'
+  if(!c.sub||typeof c.sub!=='string'||!c.email||c.email_verified!==true)return
   return c
 }
 
@@ -92,8 +101,9 @@ export default {async fetch(req,env){
     headers['Access-Control-Allow-Methods']='POST, OPTIONS'
     if(req.method==='OPTIONS')return new Response(null,{headers,status:204})
     if(req.method!=='POST')return denied()
-    const c=await verify(token,env.CLIENT).catch(()=>null)
-    if(!c)return denied()
+    const check={}
+    const c=await verify(token,env.CLIENT,check).catch(()=>null)
+    if(!c)return send({stage:check.stage},401)
     const user={name:c.name||c.email,email:c.email,picture:c.picture,exp:c.exp}
     if(await hash(c.email.toLowerCase())===env.OWNER_HASH){
       const report=await env.REPORTS.get('report','json')

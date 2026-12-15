@@ -68,7 +68,7 @@ async function sync(payload={}){
   try{
     const res=await fetch(config.api+'/me',{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
       headers:{Authorization:'Bearer '+current,'Content-Type':'application/json'},body:JSON.stringify(payload===true?{}:payload)})
-    if(res.status===401){lock();$('notice').textContent='Sign in again to continue.';return}
+    if(res.status===401){lock();$('notice').textContent='Sign in again to continue. Check '+((await res.json()).stage||'origin');return}
     if(!res.ok)throw Error('Connection failed')
     const result=await res.json()
     if(credential!==current)return
