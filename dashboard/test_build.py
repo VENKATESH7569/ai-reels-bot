@@ -18,6 +18,17 @@ class PublicReport(unittest.TestCase):
         self.assertEqual(row['youtube'],[42,0,None])
         self.assertFalse(build.needs(row,'youtube'))
 
+    @patch.dict(os.environ, {'WINDSOR_API_KEY':'test','YT_DATA_API_KEY':'read-only'})
+    def test_free_split(self):
+        row={'title':'Test','yt':'testvideo'}
+        video={'id':'testvideo','status':{'privacyStatus':'public'},'statistics':{'viewCount':'103','likeCount':'17'}}
+        with patch.object(build,'get',return_value={'items':[video]}) as request:
+            build.youtube([row])
+            build.windsor([row],'youtube',{})
+            self.assertEqual(request.call_count,1)
+            self.assertEqual(row['youtube'],[103,17,None])
+            self.assertEqual(row['sources']['youtube0'],'YouTube')
+
     def test_partial_data(self):
         row={'instagram':[103,9,3],'updated':{'instagram0':'old'}}
         build.fill(row,'instagram',[None,14,4],'Instagram')

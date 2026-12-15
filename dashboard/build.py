@@ -46,6 +46,7 @@ def windsor(rows,p,media):
     key=env('WINDSOR_API_KEY')
     if not key: return
     yt=p=='youtube'
+    if yt and not any(r.get('yt') and needs(r,p) for r in rows):return
     fields='video,video_view_count,video_like_count,video_comment_count' if yt else 'media_shortcode,media_views,media_like_count,media_comments_count'
     params=dict(api_key=key,fields=fields,date_preset='last_30dT')
     account=env('WINDSOR_'+p.upper()+'_ACCOUNT')
@@ -59,7 +60,7 @@ def windsor(rows,p,media):
             r=by_id.get(str(v.get('media_id')))
             if r and re.fullmatch(r'[A-Za-z0-9_-]+',str(v.get('media_shortcode') or '')):r['ig']=v['media_shortcode']
         if r:
-            update(r,p,numbers(*(v.get(k) for k in fields.split(',')[1:])),'Windsor.ai')
+            fill(r,p,numbers(*(v.get(k) for k in fields.split(',')[1:])),'Windsor.ai')
 
 def needs(r,p):
     return any(r.get('updated',{}).get(p+str(i))!=stamp for i in (0,1))
@@ -105,7 +106,7 @@ def public_feed(rows):
 
 def instagram(rows,media):
     token=env('IG_DIRECT_TOKEN') or env('IG_ACCESS_TOKEN')
-    if not token:return
+    if not token or not any('instagram' in r['platforms'] and needs(r,'instagram') for r in rows):return
     root='https://graph.instagram.com/v24.0/' if env('IG_DIRECT_TOKEN') else 'https://graph.facebook.com/v24.0/'
     uid='me' if env('IG_DIRECT_TOKEN') else env('IG_USER_ID')
     if not uid:return
@@ -162,11 +163,17 @@ def build():
                     row.setdefault('sources',{})[p+str(i)]='Windsor.ai'
                     row.setdefault('updated',{})[p+str(i)]=seed.get('asof')
         rows.append(row)
-    for label,fn in [('Windsor YouTube',lambda:windsor(rows,'youtube',media)),('Windsor Instagram',lambda:windsor(rows,'instagram',media)),
-                     ('YouTube',lambda:youtube(rows)),('YouTube feed',lambda:public_feed(rows)),('Instagram',lambda:instagram(rows,media))]:
+    # Preserve the single free Windsor source for Instagram when a YouTube API key is present.
+    sources=[('Windsor Instagram',lambda:windsor(rows,'instagram',media)),
+             ('YouTube',lambda:youtube(rows)),
+             ('Windsor YouTube',lambda:windsor(rows,'youtube',media)),
+             ('YouTube feed',lambda:public_feed(rows)),
+             ('Instagram',lambda:instagram(rows,media))]
+    for label,fn in sources:
         try:fn()
         except Exception as e:print(label,'unavailable',type(e).__name__)
     for p in channels:
+        print(p,'view sources',sorted({r['sources'][p+'0'] for r in rows if r.get('updated',{}).get(p+'0')==stamp}))
         print(p,'fresh views / likes',*[sum(r.get('updated',{}).get(p+str(i))==stamp for r in rows) for i in (0,1)])
     site.mkdir(exist_ok=False)
     for file in ['index.html','app.js','account.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
