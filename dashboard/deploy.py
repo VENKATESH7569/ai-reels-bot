@@ -18,7 +18,7 @@ kv='storage/kv/namespaces'
 ns=next((n for n in call('GET',kv+'?per_page=100') if n['title']==name),None)
 if not ns:ns=call('POST',kv,json={'title':name})
 bindings=[dict(type='kv_namespace',name='REPORTS',namespace_id=ns['id'])]
-for k in ('PUBLISH','VAULT','CLIENT','OWNER_HASH','IG','YT','ORIGIN'):
+for k in ('PUBLISH','VAULT','CLIENT','OWNER_HASH','IG','YT','ORIGIN','VIDEO_KEY','REEL_KEY'):
     assert env[k], k
     bindings.append(dict(type='secret_text',name=k,text=env[k].lower() if k=='ORIGIN' else env[k]))
 script='workers/scripts/'+name

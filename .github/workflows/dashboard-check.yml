@@ -13,6 +13,8 @@ jobs:
       - run: pip install requests
       - run: python dashboard/deploy.py
         env:
+          VIDEO_KEY: ${{ secrets.YT_DATA_API_KEY }}
+          REEL_KEY: ${{ secrets.WINDSOR_API_KEY }}
           TOKEN: ${{ secrets.REELSCOPE_SETUP_TOKEN }}
           ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
           API: ${{ vars.REELSCOPE_API }}
@@ -23,3 +25,21 @@ jobs:
           IG: ${{ vars.IG_EXPECTED_USERNAME }}
           YT: ${{ vars.YT_CHANNEL_ID }}
           ORIGIN: https://${{ github.repository_owner }}.github.io
+
+      - name: Verify private refresh coverage
+        env:
+          API: ${{ vars.REELSCOPE_API }}
+          PUBLISH: ${{ secrets.REELSCOPE_PUBLISH_KEY }}
+        run: |
+          python - <<'PY'
+          import requests,os,time
+          for attempt in range(4):
+              time.sleep(6)
+              response=requests.post(os.environ['API']+'/report',headers={'Authorization':'Bearer '+os.environ['PUBLISH']},timeout=30,allow_redirects=False)
+              if response.status_code!=200:continue
+              coverage=response.json().get('coverage',{})
+              if not coverage:continue
+              print('Source matches for views, likes, total posts',coverage)
+              if all(not total or views for views,likes,total in coverage.values()):break
+          else:raise SystemExit('Check source availability')
+          PY

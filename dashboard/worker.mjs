@@ -87,6 +87,72 @@ async function metrics(platform,key,env){
   return [...rows.values()]
 }
 
+// Run only for the authenticated owner. Refresh known posts, never arbitrary IDs.
+async function source(url){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),8500)
+  try{
+    const response=await fetch(url,{redirect:'manual',cache:'no-store',signal:controller.signal})
+    if(!response.ok)throw Error()
+    return await response.json()
+  }finally{clearTimeout(timer)}
+}
+function applyCounts(row,p,values,label,stamp){
+  row[p]??=[null,null,null]
+  row.updated??={}
+  row.sources??={}
+  values.forEach((v,i)=>{
+    if(v==null||v===''||!Number.isSafeInteger(+v)||+v<0)return
+    row[p][i]=+v
+    row.updated[p+i]=stamp
+    row.sources[p+i]=label
+  })
+}
+async function refreshVideoCounts(report,env,stamp){
+  const ids=new Map(report.rows.filter(r=>r.yt&&r.platforms.includes('youtube')).map(r=>[r.yt,r]))
+  const recent=[...ids.keys()].slice(-150)
+  for(let i=0;i<recent.length;i+=50){
+    const params=new URLSearchParams({part:'snippet,statistics,status',fields:'items(id,snippet/channelId,status/privacyStatus,statistics)',id:recent.slice(i,i+50).join(',')})
+    const url='https://www.googleapis.com/youtube/v3/videos?'+params+'&key='+encodeURIComponent(env.VIDEO_KEY)
+    for(const item of (await source(url)).items||[]){
+      if(!ids.has(item.id)||item.snippet?.channelId!==env.YT||item.status?.privacyStatus!=='public')continue
+      const s=item.statistics||{}
+      applyCounts(ids.get(item.id),'youtube',[s.viewCount,s.likeCount,s.commentCount],'YouTube',stamp)
+    }
+  }
+}
+async function refreshReelCounts(report,env,stamp){
+  const codes=new Map(report.rows.filter(r=>r.ig&&r.platforms.includes('instagram')).map(r=>[r.ig,r]))
+  if(!codes.size)return
+  const params=new URLSearchParams({api_key:env.REEL_KEY,date_preset:'last_30dT',
+    fields:'media_shortcode,media_views,media_like_count,media_comments_count'})
+  for(const item of (await source('https://connectors.windsor.ai/instagram?'+params)).data||[]){
+    const r=codes.get(item.media_shortcode)
+    if(!r)continue
+    applyCounts(r,'instagram',[item.media_views,r.sources?.instagram1==='Instagram'?null:item.media_like_count,r.sources?.instagram2==='Instagram'?null:item.media_comments_count],'Windsor.ai',stamp)
+  }
+}
+let recentReport
+async function currentReport(env,manual){
+  const report=await env.REPORTS.get('report','json')
+  if(!report||!env.VIDEO_KEY||!env.REEL_KEY)return report
+  if(recentReport?.historySync===report.sync&&Date.now()-recentReport.sync*1000<(manual?5000:29000))return recentReport
+  const stamp=new Date().toISOString()
+  const sources=[refreshVideoCounts(report,env,stamp),refreshReelCounts(report,env,stamp)]
+  await Promise.allSettled(sources)
+  report.coverage={}
+  for(const p of ['youtube','instagram']){
+    const posts=report.rows.filter(r=>r.platforms.includes(p))
+    report.coverage[p]=[0,1].map(i=>posts.filter(r=>r.updated?.[p+i]===stamp).length)
+    report.coverage[p].push(posts.length)
+  }
+  report.historySync=report.sync
+  report.sync=Date.now()/1000
+  if(Object.values(report.coverage).some(([views,likes])=>views||likes))report.asof=stamp
+  recentReport=report
+  return report
+}
+
 export default {async fetch(req,env){
   const origin=req.headers.get('Origin'), path=new URL(req.url).pathname
   const headers={'Cache-Control':'private, no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'}
@@ -96,6 +162,10 @@ export default {async fetch(req,env){
     const token=/^Bearer (.+)$/.exec(req.headers.get('Authorization')||'')?.[1]||''
     if(path==='/report'){
       if(origin||!env.PUBLISH||!token||await hash(token)!==await hash(env.PUBLISH))return denied()
+      if(req.method==='POST'){
+        const report=await currentReport(env,true)
+        return send({coverage:report?.coverage||{},checked:report?.sync})
+      }
       if(req.method==='GET')return send(await env.REPORTS.get('report','json')||{})
       if(req.method!=='PUT')return denied()
       const report=await req.json()
@@ -118,7 +188,7 @@ export default {async fetch(req,env){
     if(!c)return send({stage:check.stage},401)
     const user={name:c.name||c.email,email:c.email,picture:c.picture,exp:c.exp}
     if(await hash(c.email.toLowerCase())===env.OWNER_HASH){
-      const report=await env.REPORTS.get('report','json')
+      const report=await currentReport(env,(await req.json()).refresh===true)
       return report?send({user,role:'owner',report}):send({error:'Report pending'},503)
     }
     const id='member:'+await hash(c.sub)
