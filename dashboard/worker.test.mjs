@@ -48,3 +48,36 @@ test('two members cannot choose each other or owner by request parameters',async
   await read(a,{action:'disconnect'})
   assert.deepEqual((await read(a)).report.rows,[])
 })
+
+test('owner reads known posts directly and failed sources keep saved counts',async t=>{
+  const previous=globalThis.fetch
+  const saved=db.get('report')
+  t.after(()=>{globalThis.fetch=previous;db.set('report',saved)})
+  let hits=0
+  globalThis.fetch=async url=>{
+    hits++
+    const host=new URL(url).hostname
+    if(host==='www.googleapis.com')return Response.json({items:[{id:'videoID',snippet:{channelId:'owner'},status:{privacyStatus:'public'},statistics:{viewCount:'20',likeCount:'0'}}]})
+    if(host==='graph.facebook.com')return Response.json({data:[{shortcode:'code',media_product_type:'REELS',like_count:8}]})
+    if(host==='connectors.windsor.ai')return Response.json({data:[{media_shortcode:'code',media_views:41,media_like_count:4}]})
+    throw Error('unexpected source')
+  }
+  const config={...env,VIDEO_KEY:'test',REEL_KEY:'test',META_USER:'123',META_TOKEN:'test'}
+  const request=async token=> (await worker.fetch(new Request('https://api.example.org/me',{
+    method:'POST',headers:{Authorization:'Bearer '+token,Origin:env.ORIGIN},body:'{"refresh":true}'}),config)).json()
+  const record={sync:1,rows:[{yt:'videoID',ig:'code',platforms:['youtube','instagram'],youtube:[1,1,null],instagram:[3,2,null]}]}
+  db.set('report',JSON.stringify(record))
+  await request(jwt({email:'other@example.com',sub:'22'}))
+  assert.equal(hits,0)
+  const {report}=await request(jwt())
+  assert.deepEqual(report.rows[0].youtube,[20,0,null])
+  assert.deepEqual(report.rows[0].instagram,[41,8,null])
+  assert.deepEqual(report.coverage.instagram,[1,1,1])
+  assert.equal(report.historySync,1)
+  globalThis.fetch=async()=>new Response('failed',{status:503})
+  record.sync=2
+  db.set('report',JSON.stringify(record))
+  const fallback=(await request(jwt())).report
+  assert.deepEqual(fallback.coverage.youtube,[0,0,1])
+  assert.deepEqual(fallback.rows[0].instagram,[3,2,null])
+})
