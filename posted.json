@@ -491,7 +491,6 @@
  {
   "youtube_publish_at": "2026-12-15T02:30:00Z",
   "youtube_video_id": "UzFYjQdM_Gk",
-  "instagram_container": "18226899361355193",
   "topic": "Hanuman crosses the ocean",
   "title": "హనుమంతుడి సముద్ర లంఘనం | సుందరకాండ",
   "narration_hashes": [
@@ -575,10 +574,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-15-morning",
   "run_id": "49338559382",
-  "time": 1797266726
+  "time": 1797266726,
+  "instagram_media_id": "18004157498820727"
  }
 ]
