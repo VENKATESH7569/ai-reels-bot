@@ -17,7 +17,15 @@ def get(url, params=None, token=None):
         r=requests.get(url,params=params,headers={'Authorization':'Bearer '+token} if token else {},timeout=18)
         if r.ok:
             return r.json()
-        print('Read unavailable, HTTP',r.status_code)
+        error = r.json().get('error',{}) if 'application/json' in r.headers.get('content-type','') else {}
+        code=error.get('code') if isinstance(error,dict) else None
+        print('Read unavailable, HTTP',r.status_code,'API code',code if isinstance(code,int) else 'unknown')
+        if isinstance(error,dict) and 'insights' in url and 'permission' in str(error.get('message','')).lower():
+            print('Permission for Instagram insights unavailable')
+        if isinstance(error,dict) and error.get('errors'):
+            reason=error['errors'][0].get('reason','')
+            if reason in ('insufficientPermissions','accessNotConfigured','quotaExceeded','forbidden','keyInvalid'):
+                print('YouTube API:', reason)
     except (requests.RequestException,ValueError):
         print('Read timed out or returned invalid data')
     return {}
@@ -32,7 +40,7 @@ def update(row,p,values,source):
         if v is not None:
             row[p][i]=v
             row.setdefault('updated',{})[p+str(i)]=stamp
-    row.setdefault('sources',{})[p]=source
+    row.setdefault('sources',{})[p+str(i)]=source
 
 def windsor(rows,p):
     key=env('WINDSOR_API_KEY')
@@ -69,7 +77,10 @@ def youtube(rows):
     for offset in range(0,len(ids),50):
         params=dict(id=','.join(list(ids)[offset:offset+50]),part='statistics,status')
         if key:params['key']=key
-        for v in get(api,params,token).get('items',[]):
+        result=get(api,params,token)
+        if 'items' not in result and not key and env('GOOGLE_API_KEY'):
+            result=get(api,dict(params,key=env('GOOGLE_API_KEY')))
+        for v in result.get('items',[]):
             if v['status']['privacyStatus']!='public':continue
             s=v['statistics']
             fill(ids[v['id']],'youtube',numbers(s.get('viewCount'),s.get('likeCount'),s.get('commentCount')),'YouTube')
@@ -122,9 +133,14 @@ def build():
                    platforms=[p for p in channels if p in raw['platforms'] or m.get(p)])
         if raw['topic'] in ART:row['art']=ART[raw['topic']]+'.jpg'
         for p in channels:
-            if row.get(p) and not row.get('sources',{}).get(p):
-                row.setdefault('sources',{})[p]='Windsor.ai'
-                for i in range(3):row.setdefault('updated',{})[p+str(i)]=seed.get('asof')
+            if row.get(p) and row.get('sources',{}).get(p):
+                old=row['sources'].pop(p)
+                for i in range(3):
+                    row['sources'][p+str(i)]=old if row['updated'][p+str(i)]!=seed.get('asof') else 'Windsor.ai'
+            if row.get(p) and not any(p+str(i) in row.get('updated',{}) for i in range(3)):
+                for i in range(3):
+                    row.setdefault('sources',{})[p+str(i)]='Windsor.ai'
+                    row.setdefault('updated',{})[p+str(i)]=seed.get('asof')
         rows.append(row)
     for label,fn in [('Windsor YouTube',lambda:windsor(rows,'youtube')),('Windsor Instagram',lambda:windsor(rows,'instagram')),
                      ('YouTube',lambda:youtube(rows)),('Instagram',lambda:instagram(rows,media))]:
