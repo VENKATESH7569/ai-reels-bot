@@ -41,7 +41,7 @@ def mix(joined, bed, out, ffmpeg="ffmpeg"):
         lift = min(12, VOICE_TARGET - MUSIC_GAP - quiet_i)
         balanced = quiet.with_name("balanced.wav")
         subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(quiet), "-af",
-                        f"volume={lift:.3f}dB,alimiter=limit=0.05:level=false:latency=1",
+                        f"volume={lift+6.02:.3f}dB,alimiter=limit=0.1:level=false:latency=1,volume=0.5",
                         str(balanced)], check=True)
         quiet = balanced
         quiet_i, quiet_peak = measure(quiet, ffmpeg)
