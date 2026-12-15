@@ -38,7 +38,7 @@ jobs:
           WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
           WINDSOR_INSTAGRAM_ACCOUNT: ${{ vars.WINDSOR_INSTAGRAM_ACCOUNT }}
           WINDSOR_YOUTUBE_ACCOUNT: ${{ vars.WINDSOR_YOUTUBE_ACCOUNT }}
-          GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CHANNEL_ID: ${{ vars.YT_CHANNEL_ID }}
           YT_DATA_API_KEY: ${{ secrets.YT_DATA_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}

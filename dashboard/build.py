@@ -40,9 +40,9 @@ def update(row,p,values,source):
         if v is not None:
             row[p][i]=v
             row.setdefault('updated',{})[p+str(i)]=stamp
-    row.setdefault('sources',{})[p+str(i)]=source
+            row.setdefault('sources',{})[p+str(i)]=source
 
-def windsor(rows,p):
+def windsor(rows,p,media):
     key=env('WINDSOR_API_KEY')
     if not key: return
     yt=p=='youtube'
@@ -51,8 +51,13 @@ def windsor(rows,p):
     account=env('WINDSOR_'+p.upper()+'_ACCOUNT')
     if account: params['accounts']=account
     lookup={r['yt' if yt else 'ig']:r for r in rows if r.get('yt' if yt else 'ig')}
+    if not yt:params['fields']+=',media_id'
+    by_id={str(media[r['title']]):r for r in rows if media.get(r['title'])}
     for v in get('https://connectors.windsor.ai/'+p,params).get('data') or []:
         r=lookup.get(v.get('video' if yt else 'media_shortcode'))
+        if not yt and not r:
+            r=by_id.get(str(v.get('media_id')))
+            if r and re.fullmatch(r'[A-Za-z0-9_-]+',str(v.get('media_shortcode') or '')):r['ig']=v['media_shortcode']
         if r:
             update(r,p,numbers(*(v.get(k) for k in fields.split(',')[1:])),'Windsor.ai')
 
@@ -78,12 +83,25 @@ def youtube(rows):
         params=dict(id=','.join(list(ids)[offset:offset+50]),part='statistics,status')
         if key:params['key']=key
         result=get(api,params,token)
-        if 'items' not in result and not key and env('GOOGLE_API_KEY'):
-            result=get(api,dict(params,key=env('GOOGLE_API_KEY')))
         for v in result.get('items',[]):
             if v['status']['privacyStatus']!='public':continue
             s=v['statistics']
             fill(ids[v['id']],'youtube',numbers(s.get('viewCount'),s.get('likeCount'),s.get('commentCount')),'YouTube')
+
+def public_feed(rows):
+    import xml.etree.ElementTree as ET
+    channel=env('YT_CHANNEL_ID','')
+    ids={r['yt']:r for r in rows if r.get('yt') and needs(r,'youtube')}
+    if not ids or not re.fullmatch(r'UC[\w-]{22}',channel):return
+    res=requests.get('https://www.youtube.com/feeds/videos.xml',params={'channel_id':channel},timeout=20)
+    if not res.ok:
+        print('Public feed response',res.status_code)
+        return
+    for entry in ET.fromstring(res.content).findall('{*}entry'):
+        row=ids.get(entry.findtext('{*}videoId'))
+        stats=entry.find('.//{*}statistics')
+        if row and stats is not None:
+            fill(row,'youtube',numbers(stats.get('views'),None,None),'YouTube feed')
 
 def instagram(rows,media):
     token=env('IG_DIRECT_TOKEN') or env('IG_ACCESS_TOKEN')
@@ -96,14 +114,16 @@ def instagram(rows,media):
     posts=get(root+uid+'/media',{'fields':'id,shortcode,like_count,comments_count,media_product_type','limit':100},token)
     lookup={str(v['id']):v for v in posts.get('data',[]) if v.get('media_product_type')=='REELS'}
     codes={v.get('shortcode'):v for v in lookup.values() if v.get('shortcode')}
+    can_read=True
     for r in reversed(rows):
         v=lookup.get(str(media.get(r['title']))) or codes.get(r.get('ig'))
         if not v:continue
         r['ig']=v['shortcode']
         if not needs(r,'instagram'):continue
         views=None
-        if r.get('updated',{}).get('instagram0')!=stamp:
+        if can_read and r.get('updated',{}).get('instagram0')!=stamp:
             insight=get(root+v['id']+'/insights',{'metric':'views'},token)
+            if not insight:can_read=False
             for stat in insight.get('data',[]):
                 if stat.get('name')=='views' and stat.get('values'):views=stat['values'][0]['value']
         fill(r,'instagram',numbers(views,v.get('like_count'),v.get('comments_count')),'Instagram')
@@ -142,8 +162,8 @@ def build():
                     row.setdefault('sources',{})[p+str(i)]='Windsor.ai'
                     row.setdefault('updated',{})[p+str(i)]=seed.get('asof')
         rows.append(row)
-    for label,fn in [('Windsor YouTube',lambda:windsor(rows,'youtube')),('Windsor Instagram',lambda:windsor(rows,'instagram')),
-                     ('YouTube',lambda:youtube(rows)),('Instagram',lambda:instagram(rows,media))]:
+    for label,fn in [('Windsor YouTube',lambda:windsor(rows,'youtube',media)),('Windsor Instagram',lambda:windsor(rows,'instagram',media)),
+                     ('YouTube',lambda:youtube(rows)),('YouTube feed',lambda:public_feed(rows)),('Instagram',lambda:instagram(rows,media))]:
         try:fn()
         except Exception as e:print(label,'unavailable',type(e).__name__)
     for p in channels:
