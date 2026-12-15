@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from unittest.mock import patch, MagicMock
 import morning
 import batch
+import checks
+import json
 
 import release_morning
 import uploaders
@@ -14,10 +16,11 @@ class MorningTests(unittest.TestCase):
 
     def test_batch(self):
         local = datetime(2026,12,14,22,tzinfo=morning.IST)
-        start = local.replace(day=15,hour=5)
-        self.assertEqual(morning.batch_time(local),start)
-        self.assertEqual(morning.batch_time(start),start)
-        self.assertIsNone(morning.batch_time(start.replace(hour=6)))
+        start = local.replace(day=15,hour=4)
+        self.assertEqual(list(dict(checks.eligible(local,"2026-12-15"))),list(checks.TIMES))
+        for hour in (4,5,6):
+            self.assertEqual(list(checks.eligible(start.replace(hour=hour),"")),[(f"0{hour}:00",0)])
+        self.assertFalse(list(checks.eligible(start.replace(hour=7),"")))
         for slot in ("morning", "evening"):
             self.assertEqual(morning.resolve(start,slot,"2026-12-15"),"2026-12-15 "+slot)
             for dt in [local,start.replace(hour=7,minute=30),start.replace(day=16)]:
@@ -29,35 +32,50 @@ class MorningTests(unittest.TestCase):
         self.assertEqual(morning.current_slot(start.replace(hour=7,minute=45)),"2026-12-15 morning")
 
     def test_clock_wait(self):
-        for minute in range(1441):
+        for minute in range(1681):
             name = batch.clock_timer(minute*60)
             hours = 0 if name.endswith("ready") else int(name.split("-")[-1][:-1])
             self.assertTrue(0 <= minute-hours*60 < 300)
             if hours:
                 self.assertGreaterEqual(minute-hours*60,30)
 
-    @patch.dict(os.environ, DAY="2026-12-16", GITHUB_REPOSITORY="sample/test", GITHUB_SHA="abc")
-    @patch("batch.wait_until", lambda epoch: None)
-    @patch("batch.datetime")
-    @patch("batch.subprocess.run")
-    def test_one_dispatch(self, cmd, clock):
-        clock.now.return_value=datetime(2026,12,16,5,0,tzinfo=morning.IST)
-        cmd.return_value.returncode=0
-        batch.run("wake")
-        self.assertIn("batch_day=2026-12-16",cmd.call_args_list[1].args[0])
-        self.assertIn("day=2026-12-17",cmd.call_args_list[2].args[0])
-        cmd.reset_mock()
-        cmd.return_value.returncode=1
-        batch.run("wake")
-        self.assertTrue(all("workflow" not in c.args[0] for c in cmd.call_args_list))
+    @patch("checks.alert")
+    @patch("checks.wait_until")
+    @patch("checks.claim")
+    @patch("checks.gh")
+    def test_retry_only_missing(self,gh,claim,wait,alert):
+        day="2026-12-15"
+        rows=[]
+        for slot in ("morning","evening"):
+            tag=f"reels-slots/{day}-{slot}"
+            rows.append(dict(slot_tag=tag,youtube_video_id="id",youtube_publish_at=morning.target(tag).isoformat(),instagram_container="cid"))
+        def run(at,history):
+            gh.reset_mock()
+            gh.return_value=json.dumps(history)
+            with patch("checks.datetime",wraps=datetime) as clock:
+                clock.now.return_value=checks.instant(day,at)
+                checks.wake("owner/repo",day,at)
+            return [c.args for c in gh.call_args_list if "reels.yml" in c.args]
+        self.assertIn("follow_evening=true",run("04:00",[])[0])
+        self.assertFalse(run("05:00",rows))
+        self.assertFalse(run("06:00",rows))
+        self.assertIn("slot=evening",run("05:00",rows[:1])[0])
+        self.assertIn("follow_evening=false",run("06:00",rows[1:])[0])
+        self.assertFalse(run("07:25",rows))
+        alert.assert_not_called()
+        with self.assertRaises(RuntimeError):
+            run("07:25",[])
+        alert.assert_called_once()
+        claim.return_value=False
+        self.assertFalse(run("04:00",[]))
 
-    def test_timer_margin(self):
-        for minute in range(1,751):
-            name=morning.timer(minute*60)
-            delay={"ist-release-12h":720,"ist-release-11h":660,"ist-release-10h":600,"ist-morning-ready":0,"ist-morning-8h":480,"ist-morning-5h":300,"ist-morning-2h":120}[name]
-            self.assertTrue(0 < minute-delay < 300)
-            if delay:
-                self.assertGreaterEqual(minute-delay,30)
+    def test_release_timers(self):
+        for minute in range(1,931):
+            name = morning.timer(minute*60)
+            hours = 0 if name.endswith("ready") else int(name.split("-")[-1][:-1])
+            self.assertTrue(0 < minute-hours*60 < 300)
+            if hours:
+                self.assertGreaterEqual(minute-hours*60,30)
 
     @patch("googleapiclient.http.MediaFileUpload")
     @patch("googleapiclient.discovery.build")

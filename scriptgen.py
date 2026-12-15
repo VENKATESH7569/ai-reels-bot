@@ -31,25 +31,27 @@ def discover_models():
 
 def _call(model, body):
     url = f"{BASE}/models/{model}:generateContent"
-    r = None
-    for attempt in range(3):
-        try:
-            r = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(15, 100))
-        except requests.exceptions.RequestException as e:
-            print(f"[gemini] {model} attempt {attempt + 1}: {type(e).__name__}")
-            if attempt == 0:
-                continue
-            return None
-        if r.status_code in (429, 500, 503):
-            time.sleep(8 * (attempt + 1)); continue
-        return r
-    return r
+    try:
+        return requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(10,65))
+    except requests.RequestException as e:
+        print(f"[gemini] {model}: {type(e).__name__}")
+        return None
+
+
+_cooldown = 0
+
 
 def gemini_json(prompt, validator, temperature=0.9, image_parts=()):
     body = {"contents": [{"parts": [{"text": prompt}, *image_parts]}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": temperature,
                                  "maxOutputTokens": 8192}}
-    models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:5]
+    global _cooldown
+    models = []
+    if GEMINI_API_KEY and time.monotonic() >= _cooldown:
+        try:
+            models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:2]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            models = ["gemini-flash-latest"]
     print("[gemini] models to try:", models)
     for model in models:
         r = _call(model, body)
@@ -65,7 +67,11 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=()):
             print(f"[gemini] {model}: output failed validation")
         except Exception as e:
             print(f"[gemini] {model} bad output: {e}")
-    raise RuntimeError("No Gemini model produced valid output (see log above)")
+    if models:
+        _cooldown = time.monotonic()+300
+    from backup_ai import generate
+    print("[backup] switching to Workers AI")
+    return generate(prompt, validator, temperature, image_parts)
 
 # ---------------------------------------------------------------- shared rules
 RULES = """

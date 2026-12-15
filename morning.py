@@ -4,23 +4,11 @@ import os
 import time
 from publishing_slot import IST, current_slot
 
-def batch_time(now, day=""):
-    local = now.astimezone(IST)
-    date = local.date()
-    if day:
-        date = datetime.strptime(day, "%Y-%m-%d").date()
-    elif local.hour >= 20:
-        date += timedelta(days=1)
-    start = datetime(date.year, date.month, date.day, 5, tzinfo=IST)
-    if -3600 < (start-local).total_seconds() <= 86400:
-        return start
-
-
 def resolve(now, slot, day):
     local = now.astimezone(IST)
     if day:
-        if day != str(local.date()) or not 5 <= local.hour < 7 or slot not in ("morning", "evening"):
-            raise ValueError("Batch renders must start between 05:00 and 06:59 IST on the intended date")
+        if day != str(local.date()) or not 4 <= local.hour < 7 or slot not in ("morning", "evening"):
+            raise ValueError("Batch renders must start between 04:00 and 06:59 IST on the intended date")
         return f"{day} {slot}"
     return current_slot(now)
 

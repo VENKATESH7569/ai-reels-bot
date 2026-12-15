@@ -6,7 +6,9 @@ on:
         description: "IST batch date YYYY-MM-DD"
         required: true
   schedule:
-    - cron: "30 23 * * *" # 05:00 IST backup
+    - cron: "30 22,23 * * *"
+    - cron: "30 0 * * *"
+    - cron: "55 1 * * *"
 permissions:
   contents: read
 jobs:
@@ -15,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       day: ${{ steps.plan.outputs.day }}
-      timer: ${{ steps.plan.outputs.timer }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
@@ -27,18 +29,24 @@ jobs:
     if: needs.plan.outputs.day != ''
     runs-on: ubuntu-latest
     timeout-minutes: 310
-    environment: ${{ needs.plan.outputs.timer }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: Check at ${{ matrix.at }} IST
+    environment: ${{ matrix.timer }}
     permissions:
       contents: write
       actions: write
+      issues: write
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: false
-      - name: Dispatch both renders in sequence and arm the next day
+      - name: Check staged videos and dispatch only missing work
         if: vars.DAILY_BATCH_ENABLED == 'true'
         env:
           DAY: ${{ needs.plan.outputs.day }}
+          AT: ${{ matrix.at }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -u batch.py wake

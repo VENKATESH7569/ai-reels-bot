@@ -6,8 +6,11 @@ on:
         description: "morning or evening. Blank uses current window"
         default: ""
       batch_day:
-        description: "Internal 05:00 IST batch date (leave blank for manual use)"
+        description: "Internal 04/05/06 IST batch date (leave blank for manual use)"
         default: ""
+      follow_evening:
+        description: "Internal batch continuation"
+        default: "false"
       mode:
         description: "auto (normal, one complete story per video)"
         default: "auto"
@@ -30,6 +33,8 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.batch_day != '' && 'main' || github.ref }}
       - name: Preview the prepared reel for the requested slot
         if: inputs.dry_run == 'true' && inputs.slot != ''
         env:
@@ -204,7 +209,7 @@ jobs:
     needs: make-and-post
     if: >-
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
-      inputs.batch_day != '' && inputs.slot == 'morning' &&
+      inputs.batch_day != '' && inputs.slot == 'morning' && inputs.follow_evening == 'true' &&
       inputs.dry_run == 'false' && vars.DAILY_BATCH_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -216,5 +221,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           export TZ=Asia/Kolkata
-          [[ "$DAY" == "$(date +%F)" && "$(date +%H)" =~ ^0[56]$ ]] || exit 1
+          [[ "$DAY" == "$(date +%F)" && "$(date +%H)" =~ ^0[456]$ ]] || exit 1
           gh workflow run reels.yml --ref main -R "$GITHUB_REPOSITORY" -f batch_day="$DAY" -f slot=evening -f dry_run=false
+
+  alert-release:
+    needs: [make-and-post, morning-release]
+    if: always() && needs.morning-release.result == 'failure' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.make-and-post.outputs.tag }}
+        run: python3 batch.py alert
