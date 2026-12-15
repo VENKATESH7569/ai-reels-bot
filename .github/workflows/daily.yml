@@ -1,0 +1,44 @@
+name: Daily video batch
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "IST batch date YYYY-MM-DD"
+        required: true
+  schedule:
+    - cron: "30 23 * * *" # 05:00 IST backup
+permissions:
+  contents: read
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && vars.DAILY_BATCH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      day: ${{ steps.plan.outputs.day }}
+      timer: ${{ steps.plan.outputs.timer }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          DAY: ${{ inputs.day }}
+        run: python3 batch.py plan
+  wake:
+    needs: plan
+    if: needs.plan.outputs.day != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 310
+    environment: ${{ needs.plan.outputs.timer }}
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Dispatch both renders in sequence and arm the next day
+        if: vars.DAILY_BATCH_ENABLED == 'true'
+        env:
+          DAY: ${{ needs.plan.outputs.day }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u batch.py wake

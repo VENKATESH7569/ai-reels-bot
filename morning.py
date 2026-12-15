@@ -4,30 +4,31 @@ import os
 import time
 from publishing_slot import IST, current_slot
 
-EARLY = {"13 22 * * *", "43 23 * * *", "12 1 * * *", "2 2 * * *"}
-
-
-def resolve(now, slot, cron):
+def batch_time(now, day=""):
     local = now.astimezone(IST)
-    if slot == "next-morning" and not cron:
-        if local.hour*60+local.minute < 1170:
-            raise ValueError("Next morning preparation is available from 19:30 IST")
-        return f"{(local + timedelta(days=1)).date()} morning"
-    if slot == "next-evening" and not cron:
-        if not 480 <= local.hour*60+local.minute < 1170:
-            raise ValueError("Evening preparation requires the current morning window")
-        return f"{local.date()} evening"
-    if cron in EARLY:
-        if local.hour >= 19 or local.hour < 3:
-            return ""
-        return f"{local.date()} morning"
+    date = local.date()
+    if day:
+        date = datetime.strptime(day, "%Y-%m-%d").date()
+    elif local.hour >= 20:
+        date += timedelta(days=1)
+    start = datetime(date.year, date.month, date.day, 5, tzinfo=IST)
+    if -3600 < (start-local).total_seconds() <= 86400:
+        return start
+
+
+def resolve(now, slot, day):
+    local = now.astimezone(IST)
+    if day:
+        if day != str(local.date()) or not 5 <= local.hour < 7 or slot not in ("morning", "evening"):
+            raise ValueError("Batch renders must start between 05:00 and 06:59 IST on the intended date")
+        return f"{day} {slot}"
     return current_slot(now)
 
 
 def target(tag):
     day, slot = tag.rsplit("-", 1)
     dt = datetime.strptime(day, "reels-slots/%Y-%m-%d")
-    hour, minute = {"morning": (8, 0), "evening": (19, 30)}[slot]
+    hour, minute = {"morning": (7, 45), "evening": (19, 30)}[slot]
     return dt.replace(hour=hour, minute=minute, tzinfo=IST).astimezone(timezone.utc)
 
 
@@ -50,4 +51,4 @@ def wait_until(epoch):
 
 
 if __name__ == "__main__":
-    print(resolve(datetime.now(IST), os.getenv("SLOT", ""), os.getenv("CRON", "")))
+    print(resolve(datetime.now(IST), os.getenv("SLOT", ""), os.getenv("BATCH_DAY", "")))

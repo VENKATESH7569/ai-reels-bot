@@ -47,7 +47,7 @@ def release():
     tag = os.environ["PUBLISH_TAG"]
     deadline = target(tag)
     epoch = deadline.timestamp()
-    if epoch - time.time() > 5*3600 or time.time() >= epoch + (11.5 if tag.endswith("-morning") else 4.5)*3600:
+    if epoch - time.time() > 5*3600 or time.time() >= epoch + (11.75 if tag.endswith("-morning") else 4.5)*3600:
         raise RuntimeError("Outside the allowed release period")
     if released(tag):
         print("Instagram request already reserved. No repost.")

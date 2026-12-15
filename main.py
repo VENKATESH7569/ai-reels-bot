@@ -88,6 +88,12 @@ def main():
         print("DRY_RUN=1: skipping upload and state update"); return
     # Claim the slot only after the reel passes rendering and before any remote upload.
     tag = os.environ.get("PUBLISH_TAG")
+    early = os.environ.get("STAGE_RELEASE") == "1"
+    if early:
+        from morning import target
+        when = target(tag)
+        if time.time() >= when.timestamp():
+            raise RuntimeError("Missed staging deadline. Refusing an immediate upload.")
     if tag:
         repo = os.environ["GITHUB_REPOSITORY"]
         claim = subprocess.run(["gh", "api", "-X", "POST", f"repos/{repo}/git/refs", "-f",
@@ -98,12 +104,6 @@ def main():
             return
     done = []
     pending = {}
-    early = os.environ.get("STAGE_RELEASE") == "1"
-    if early:
-        from morning import target
-        when = target(tag)
-        if time.time() >= when.timestamp():
-            early = False
     if YT_REFRESH_TOKEN:
         try:
             publish_at = when.strftime("%Y-%m-%dT%H:%M:%SZ") if early else None

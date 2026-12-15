@@ -110,7 +110,7 @@ function library(){
 }
 function schedule(){
  let now=Date.now()
- return `<div class="subhead"><h2>Daily publishing windows</h2><span>India Standard Time</span></div><div class="slots">${['08:00','19:30'].sort((a,b)=>Number(Date.parse(day(now)+'T'+a+':00+05:30')<now)-Number(Date.parse(day(now)+'T'+b+':00+05:30')<now)).map(t=>{
+ return `<div class="subhead"><h2>Daily publishing windows</h2><span>India Standard Time</span></div><div class="slots">${['07:45','19:30'].sort((a,b)=>Number(Date.parse(day(now)+'T'+a+':00+05:30')<now)-Number(Date.parse(day(now)+'T'+b+':00+05:30')<now)).map(t=>{
  let i=t==='19:30',first=day(now)+'T'+t+':00+05:30',next=Date.parse(first)+(Date.parse(first)<now?86400000:0)
  let r=(data.upcoming||[]).find(r=>r&&r.slot===day(next)+(i?'-evening':'-morning'))
  return `<article class="card slot ${r?.poster?'illustrated':''}">

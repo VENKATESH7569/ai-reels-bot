@@ -342,6 +342,20 @@ def write_standalone(category, episode, recent):
     )}.get(episode["title"])
     if repeat:
         fixed_art = None
+    if LANGUAGE == "te" and not repeat:
+        from illustrated import STORIES
+        story = STORIES.get(episode["title"])
+        if story:
+            shots = story["shots"]
+            return _finish({
+                **{k:v for k,v in story.items() if k != "shots"},
+                "category": category, "topic_title": episode["title"],
+                "voice_gender": "male", "instagram_hook": shots[0][0],
+                "scenes": [dict(narration=line, image_prompt=shot, characters=cast,
+                                art_id=i+1, camera=("zoom_in","zoom_out","pan_right")[i%3])
+                           for i,(line,shot,cast) in enumerate(shots)]
+            }, {})
+
     if LANGUAGE == "te" and episode["title"] == "Varaha raises the earth" and not repeat:
         shots = [
             ("భూమిని మోసిన వరాహం ఎంత చిన్నదో తెలుసా?", "Earth reflected in Varaha's eye", ["Varaha"]),

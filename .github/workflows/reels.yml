@@ -1,19 +1,12 @@
 name: Auto AI Reels
 on:
-  schedule:
-    - cron: "13 22 * * *"    # 03:43 IST prepare for 08:00
-    - cron: "43 23 * * *"    # 05:13 IST preparation backup
-    - cron: "12 1 * * *"     # 06:42 IST preparation backup
-    - cron: "2 2 * * *"      # 07:32 IST final readiness check
-    - cron: "30 2 * * *"     # 08:00 IST catch-up only
-    - cron: "0 14 * * *"     # 19:30 IST  (evening post)
-    - cron: "55 2 * * *"     # 08:25 IST fallback, same reservation
-    - cron: "25 14 * * *"    # 19:55 IST fallback, same reservation
-    - cron: "17 3-12,15-17 * * *" # Hourly catch-up checks during eligible IST slots
   workflow_dispatch:
     inputs:
       slot:
-        description: "morning, evening, next-morning or next-evening. Blank uses current window"
+        description: "morning or evening. Blank uses current window"
+        default: ""
+      batch_day:
+        description: "Internal 05:00 IST batch date (leave blank for manual use)"
         default: ""
       mode:
         description: "auto (normal, one complete story per video)"
@@ -23,7 +16,7 @@ on:
         default: "te"
       dry_run:
         description: "true = build the video but do not upload or change the series state"
-        default: "false"
+        default: "true"
 permissions:
   contents: write
   actions: read
@@ -31,7 +24,6 @@ jobs:
   make-and-post:
     concurrency: reels
     outputs:
-      claimed: ${{ steps.slot.outputs.claimed }}
       tag: ${{ steps.queue.outputs.tag }}
       timer: ${{ steps.queue.outputs.timer }}
     runs-on: ubuntu-latest
@@ -56,7 +48,7 @@ jobs:
           SLOT: ${{ inputs.slot }}
           PREPARED_SLOT: ${{ vars.PREPARED_SLOT }}
           ARTIFACT_RUN: ${{ vars.PREPARED_REEL_RUN }}
-          CRON: ${{ github.event.schedule }}
+          BATCH_DAY: ${{ inputs.batch_day }}
         run: |
           window=$(python3 morning.py)
           if [[ -z "$window" ]]; then
@@ -65,12 +57,6 @@ jobs:
             exit 0
           fi
           read -r day active_slot <<< "$window"
-          SLOT=${SLOT#next-}
-          case "$CRON" in
-            "13 22 * * *"|"43 23 * * *"|"12 1 * * *"|"2 2 * * *") SLOT=morning ;;
-            "30 2 * * *"|"55 2 * * *") SLOT=morning ;;
-            "0 14 * * *"|"25 14 * * *") SLOT=evening ;;
-          esac
           SLOT=${SLOT:-$active_slot}
           if [[ "$SLOT" != "$active_slot" ]]; then
             echo "Requested $SLOT during the $active_slot window. Skipping."
@@ -80,7 +66,7 @@ jobs:
           tag="reels-slots/$day-$SLOT"
           echo "PUBLISH_TAG=$tag" >> "$GITHUB_ENV"
           stage=false
-          release=08:00
+          release=07:45
           if [[ "$SLOT" == evening ]]; then release=19:30; fi
           if [[ "$(date +%s)" -lt "$(TZ=Asia/Kolkata date -d "$day $release" +%s)" ]]; then
             stage=true
@@ -92,8 +78,7 @@ jobs:
             if [[ "$stage" == true ]]; then
               echo "Already staged. Skipping another upload."
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              # Leave one independent pre-deadline check in case the first runner failed.
-              if [[ "$CRON" != "2 2 * * *" ]]; then echo "STAGE_RELEASE=0" >> "$GITHUB_ENV"; fi
+              echo "STAGE_RELEASE=0" >> "$GITHUB_ENV"
               exit 0
             fi
             resume=$(jq -r --arg tag "$tag" '.[] | select(.slot_tag == $tag and .platforms == ["youtube"]) | .run_id // empty' posted.json)
@@ -106,7 +91,6 @@ jobs:
               echo "skip=true" >> "$GITHUB_OUTPUT"
             fi
           fi
-          if ! grep -q '^skip=true' "$GITHUB_OUTPUT"; then echo "claimed=$tag" >> "$GITHUB_OUTPUT"; fi
           if [[ "$PREPARED_SLOT" == "$day-$SLOT" && "$ARTIFACT_RUN" =~ ^[0-9]+$ ]]; then
             echo "PREPARED_RUN=$ARTIFACT_RUN" >> "$GITHUB_ENV"
           fi
@@ -216,24 +200,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run dashboard.yml --ref main -R "$GITHUB_REPOSITORY"
 
-  prepare-next:
-    needs: [make-and-post, morning-release]
+  prepare-evening:
+    needs: make-and-post
     if: >-
-      always() && github.ref == 'refs/heads/main' && vars.AUTO_PREPARE_NEXT == 'true' &&
-      inputs.dry_run != 'true' && needs.make-and-post.outputs.claimed != '' &&
-      (needs.morning-release.result == 'success' || needs.morning-release.result == 'skipped')
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      inputs.batch_day != '' && inputs.slot == 'morning' &&
+      inputs.dry_run == 'false' && vars.DAILY_BATCH_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     permissions:
-      contents: read
       actions: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Prepare the following slot only after confirmed publication
+      - name: Start evening render using updated story history
         env:
+          DAY: ${{ inputs.batch_day }}
           GH_TOKEN: ${{ github.token }}
-          PUBLISHED_TAG: ${{ needs.make-and-post.outputs.claimed }}
-        run: python3 next_slot.py
+        run: |
+          export TZ=Asia/Kolkata
+          [[ "$DAY" == "$(date +%F)" && "$(date +%H)" =~ ^0[56]$ ]] || exit 1
+          gh workflow run reels.yml --ref main -R "$GITHUB_REPOSITORY" -f batch_day="$DAY" -f slot=evening -f dry_run=false

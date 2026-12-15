@@ -2,8 +2,14 @@
 
 [Set up the mobile ReelScope dashboard, automatic metrics and Google profiles](dashboard/README.md). Forks must set their own IG_EXPECTED_USERNAME variable before publishing.
 
+## Advance scheduling
+
+Daily video batch wakes at 05:00 IST. It starts the morning build first, then starts the evening build as soon as the first build finishes so the story history stays consistent. The evening build does not wait for publication. YouTube receives private scheduled uploads. Instagram containers are prepared early and released at 07:45 and 19:30 IST. Service delays can affect actual publication.
+
+For a fork, configure GitHub environment wait timers in minutes for ist-batch-{23,20,16,7}h, ist-release-{12,11,10}h and ist-morning-{8,5,2}h (hours times 60), with no wait on ist-morning-ready. Set DAILY_BATCH_ENABLED=true and dispatch Daily video batch with the next IST date within 24 hours. Each batch arms the following date. A 05:00 cron backup shares the date claim. New batches close at 06:00, and individual renders must start before 07:00. Manual Auto AI Reels runs default to preview only.
+
 ## v4: one complete story per video (no parts)
-- **Two posts a day** (08:00 and 19:30 IST) on YouTube and Instagram. Each video is ONE complete story, about 90 to 120 seconds, with a real ending.
+- **Two posts a day** (07:45 and 19:30 IST) on YouTube and Instagram. Each video is ONE complete story, about 90 to 120 seconds, with a real ending.
 - **Content:** Every reel retells a Hindu deity story from an assigned episode in the Bhagavata Purana or Valmiki Ramayana. The bot rotates through the episode list using posted history.
 - **Visuals:** Each narration line gets its own 2D devotional illustration. Cloudflare, Pollinations and the local model can fill missing scenes. If all three miss a scene, the reel stops before upload.
 - **Voice:** Google Gemini voices with acting directions (backup: Microsoft voices). **Edit:** camera moves, colour grade, shaped Telugu captions, generated music and sound effects.
