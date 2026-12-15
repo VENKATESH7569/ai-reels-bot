@@ -1,4 +1,4 @@
-"""Release only a reserved, processed Instagram Reel at its morning deadline."""
+"""Release only a reserved, processed Instagram Reel at its reserved IST deadline."""
 import json
 import os
 from pathlib import Path
@@ -18,7 +18,7 @@ def record(tag):
 
 def queue():
     tag = os.getenv("PUBLISH_TAG", "")
-    if not tag.endswith("-morning") or os.getenv("STAGE_MORNING") != "1":
+    if not tag.endswith(("-morning","-evening")) or os.getenv("STAGE_RELEASE") != "1":
         return
     _, row = record(tag)
     if not row or "instagram" in row["platforms"]:
@@ -47,8 +47,8 @@ def release():
     tag = os.environ["PUBLISH_TAG"]
     deadline = target(tag)
     epoch = deadline.timestamp()
-    if epoch - time.time() > 5*3600 or time.time() >= epoch + 11.5*3600:
-        raise RuntimeError("Outside the allowed morning release period")
+    if epoch - time.time() > 5*3600 or time.time() >= epoch + (11.5 if tag.endswith("-morning") else 4.5)*3600:
+        raise RuntimeError("Outside the allowed release period")
     if released(tag):
         print("Instagram request already reserved. No repost.")
         return

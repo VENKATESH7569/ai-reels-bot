@@ -98,7 +98,7 @@ def main():
             return
     done = []
     pending = {}
-    early = os.environ.get("STAGE_MORNING") == "1"
+    early = os.environ.get("STAGE_RELEASE") == "1"
     if early:
         from morning import target
         when = target(tag)
@@ -121,7 +121,7 @@ def main():
             if early:
                 _, _, _, cid = uploaders.prepare_instagram(path, script)
                 pending["instagram_container"] = cid
-                print("[instagram] FINISHED. Container ready for 08:00 IST.")
+                print("[instagram] FINISHED. Container ready for scheduled release.")
             else:
                 pending["instagram_media_id"] = uploaders.upload_instagram(path, script)
                 done.append("instagram")

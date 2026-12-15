@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       slot:
-        description: "morning, evening or next-morning (after 20:00 IST). Blank uses current window"
+        description: "morning, evening, next-morning or next-evening. Blank uses current window"
         default: ""
       mode:
         description: "auto (normal, one complete story per video)"
@@ -31,6 +31,7 @@ jobs:
   make-and-post:
     concurrency: reels
     outputs:
+      claimed: ${{ steps.slot.outputs.claimed }}
       tag: ${{ steps.queue.outputs.tag }}
       timer: ${{ steps.queue.outputs.timer }}
     runs-on: ubuntu-latest
@@ -64,7 +65,7 @@ jobs:
             exit 0
           fi
           read -r day active_slot <<< "$window"
-          if [[ "$SLOT" == "next-morning" ]]; then SLOT=morning; fi
+          SLOT=${SLOT#next-}
           case "$CRON" in
             "13 22 * * *"|"43 23 * * *"|"12 1 * * *"|"2 2 * * *") SLOT=morning ;;
             "30 2 * * *"|"55 2 * * *") SLOT=morning ;;
@@ -79,10 +80,12 @@ jobs:
           tag="reels-slots/$day-$SLOT"
           echo "PUBLISH_TAG=$tag" >> "$GITHUB_ENV"
           stage=false
-          if [[ "$SLOT" == morning && "$(date +%s)" -lt "$(TZ=Asia/Kolkata date -d "$day 08:00" +%s)" ]]; then
+          release=08:00
+          if [[ "$SLOT" == evening ]]; then release=19:30; fi
+          if [[ "$(date +%s)" -lt "$(TZ=Asia/Kolkata date -d "$day $release" +%s)" ]]; then
             stage=true
-            echo "STAGE_MORNING=1" >> "$GITHUB_ENV"
-            echo "Preparing $day for 08:00 IST. No early public release."
+            echo "STAGE_RELEASE=1" >> "$GITHUB_ENV"
+            echo "Preparing $day for $release IST. No early public release."
           fi
           matches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
           if grep -Fxq "refs/tags/$tag" <<< "$matches"; then
@@ -90,7 +93,7 @@ jobs:
               echo "Already staged. Skipping another upload."
               echo "skip=true" >> "$GITHUB_OUTPUT"
               # Leave one independent pre-deadline check in case the first runner failed.
-              if [[ "$CRON" != "2 2 * * *" ]]; then echo "STAGE_MORNING=0" >> "$GITHUB_ENV"; fi
+              if [[ "$CRON" != "2 2 * * *" ]]; then echo "STAGE_RELEASE=0" >> "$GITHUB_ENV"; fi
               exit 0
             fi
             resume=$(jq -r --arg tag "$tag" '.[] | select(.slot_tag == $tag and .platforms == ["youtube"]) | .run_id // empty' posted.json)
@@ -103,6 +106,7 @@ jobs:
               echo "skip=true" >> "$GITHUB_OUTPUT"
             fi
           fi
+          if ! grep -q '^skip=true' "$GITHUB_OUTPUT"; then echo "claimed=$tag" >> "$GITHUB_OUTPUT"; fi
           if [[ "$PREPARED_SLOT" == "$day-$SLOT" && "$ARTIFACT_RUN" =~ ^[0-9]+$ ]]; then
             echo "PREPARED_RUN=$ARTIFACT_RUN" >> "$GITHUB_ENV"
           fi
@@ -154,7 +158,7 @@ jobs:
           git add posted.json
           [ -f series.json ] && git add series.json || true
           git diff --cached --quiet || (git commit -m "update posted history and series state" && git pull --rebase -q && git push)
-      - name: Queue any processed morning Reel
+      - name: Queue any processed Reel
         id: queue
         if: always() && inputs.dry_run != 'true'
         run: python3 release_morning.py queue
@@ -185,7 +189,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: python -m pip install requests
-      - name: Release processed Instagram Reel at 08:00 IST
+      - name: Release processed Instagram Reel at its IST deadline
         env:
           PUBLISH_TAG: ${{ needs.make-and-post.outputs.tag }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -199,4 +203,37 @@ jobs:
           git config user.name "reels-bot"
           git config user.email "bot@users.noreply.github.com"
           git add posted.json
-          git diff --cached --quiet || (git commit -m "Record morning Instagram publication" && git pull --rebase -q && git push)
+          git diff --cached --quiet || (git commit -m "Record scheduled Instagram publication" && git pull --rebase -q && git push)
+
+  update-preview:
+    needs: make-and-post
+    if: needs.make-and-post.outputs.tag != '' && github.ref == 'refs/heads/main' && vars.DASHBOARD_REPOSITORY == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run dashboard.yml --ref main -R "$GITHUB_REPOSITORY"
+
+  prepare-next:
+    needs: [make-and-post, morning-release]
+    if: >-
+      always() && github.ref == 'refs/heads/main' && vars.AUTO_PREPARE_NEXT == 'true' &&
+      inputs.dry_run != 'true' && needs.make-and-post.outputs.claimed != '' &&
+      (needs.morning-release.result == 'success' || needs.morning-release.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Prepare the following slot only after confirmed publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_TAG: ${{ needs.make-and-post.outputs.claimed }}
+        run: python3 next_slot.py

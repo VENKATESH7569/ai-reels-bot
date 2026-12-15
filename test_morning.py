@@ -3,6 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch, MagicMock
 import morning
+from next_slot import following
 import release_morning
 import uploaders
 
@@ -21,10 +22,27 @@ class MorningTests(unittest.TestCase):
             self.assertEqual(morning.resolve(now,"","13 22 * * *"),"2026-12-15 morning")
             self.assertEqual(morning.resolve(now,"",""),"")
 
+    def test_handoff(self):
+        row=dict(slot_tag=self.tag,platforms=['youtube','instagram'],youtube_video_id='a',instagram_media_id='b')
+        now=datetime(2026,12,15,8,1,tzinfo=morning.IST)
+        self.assertEqual(following([row],self.tag,now),'next-evening')
+        self.assertEqual(morning.resolve(now,'next-evening',''),'2026-12-15 evening')
+        evening=self.tag.replace('morning','evening')
+        self.assertEqual(morning.target(evening),datetime(2026,12,15,14,tzinfo=timezone.utc))
+        second=dict(row,slot_tag=evening)
+        self.assertIsNone(following([row,second],self.tag,now))
+        self.assertIsNone(following([dict(row,platforms=['youtube'])],self.tag,now))
+        now=now.replace(hour=19,minute=30)
+        self.assertIsNone(following([row],self.tag,now))
+        self.assertEqual(following([second],evening,now),'next-morning')
+        self.assertEqual(morning.resolve(now,'next-morning',''),'2026-12-16 morning')
+        with self.assertRaises(ValueError):
+            morning.resolve(now,'next-evening','')
+
     def test_timer_margin(self):
-        for minute in range(1,721):
+        for minute in range(1,751):
             name=morning.timer(minute*60)
-            delay={"ist-morning-ready":0,"ist-morning-8h":480,"ist-morning-5h":300,"ist-morning-2h":120}[name]
+            delay={"ist-release-12h":720,"ist-release-11h":660,"ist-release-10h":600,"ist-morning-ready":0,"ist-morning-8h":480,"ist-morning-5h":300,"ist-morning-2h":120}[name]
             self.assertTrue(0 < minute-delay < 300)
             if delay:
                 self.assertGreaterEqual(minute-delay,30)
