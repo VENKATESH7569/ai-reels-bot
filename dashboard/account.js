@@ -4,7 +4,7 @@ const prefKey=()=> 'reelscope:'+data.repo+':'+user.sub
 function paintUser(){
  const btn=$('profile')
  if(!user){
-   btn.innerHTML='<i>'+icon('grid')+'</i><span>Sign in<small>Google account</small></span>'+icon('down')
+   btn.innerHTML='<i>'+icon('account')+'</i><span>Sign in<small>Google account</small></span>'+icon('down')
    btn.setAttribute('aria-label','Sign in with Google')
    return
  }

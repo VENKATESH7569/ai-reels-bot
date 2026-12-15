@@ -1,5 +1,7 @@
 # Auto AI Reels & Shorts Bot (100% free, fully automatic)
 
+[Set up the mobile ReelScope dashboard, automatic metrics and Google profiles](dashboard/README.md). Forks must set their own IG_EXPECTED_USERNAME variable before publishing.
+
 ## v4: one complete story per video (no parts)
 - **Two posts a day** (08:00 and 19:30 IST) on YouTube and Instagram. Each video is ONE complete story, about 90 to 120 seconds, with a real ending.
 - **Content:** Every reel retells a Hindu deity story from an assigned episode in the Bhagavata Purana or Valmiki Ramayana. The bot rotates through the episode list using posted history.

@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id), names=['YouTube','Instagram'], platforms=['youtube','instagram']
 const paths={
+ account:'M20 21v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
  grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  library:'M3 7h18v14H3z M6 3h12 M10 11l5 3-5 3z',
  calendar:'M4 5h16v16H4z M8 3v4m8-4v4M4 10h16',
@@ -58,15 +59,16 @@ function graph(){
  let el=$('graph');if(!el)return
  let ds=dates(),W=el.clientWidth-65,H=el.clientHeight-40
  if(!ds.length){el.textContent='Waiting for metrics for these uploads.';el.onpointermove=el.onpointerdown=el.onpointerleave=null;return}
- let series=platforms.map((_,i)=>ds.map(d=>sum(bucket(d),metric,i)))
+ let series=platforms.map((_,i)=>ds.map(d=>bucket(d).some(r=>has(r,metric,i))?sum(bucket(d),metric,i):null))
  let peak=Math.max(1,...series.flat()),unit=10**Math.floor(Math.log10(peak/4))
  let step=Math.ceil(peak/4/unit)*unit
  if(peak<4)step=1
  let X=i=>ds.length===1?W/2:W*i/(ds.length-1),Y=v=>H-v*H/(4*step)
  el.innerHTML=`<svg width="100%" height="100%" role="img" aria-label="${keys[metric]} per publishing date"><g transform="translate(44 10)">${Array.from({length:5},(_,i)=>`<text x="-12" y="${Y(i*step)+4}" text-anchor="end">${fmt(i*step)}</text><path d="M0 ${Y(i*step)}h${W}" stroke="#343441" stroke-dasharray="4 5"/>`).join('')}
  ${series.map((vs,k)=>{if(!active[k])return ''
- let pts=vs.map((v,i)=>[X(i),Y(v)]),l=path(pts)
- return `<g style="color:${colors[k]}"><defs><linearGradient id="shade${k}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".29"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/></linearGradient></defs><path d="${l} L${X(ds.length-1)} ${H} L${X(0)} ${H} Z" fill="url(#shade${k})"/><path class="line" pathLength="1" d="${l}" fill="none" stroke="currentColor" stroke-width="3"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4" stroke="currentColor" stroke-width="2.5" fill="#181821"/>`).join('')}</g>`}).join('')}
+ let pts=vs.flatMap((v,i)=>v==null?[]:[[X(i),Y(v)]]),l=path(pts)
+ if(!pts.length)return ''
+ return `<g style="color:${colors[k]}"><defs><linearGradient id="shade${k}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".29"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/></linearGradient></defs><path d="${l} L${pts.at(-1)[0]} ${H} L${pts[0][0]} ${H} Z" fill="url(#shade${k})"/><path class="line" pathLength="1" d="${l}" fill="none" stroke="currentColor" stroke-width="3"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4" stroke="currentColor" stroke-width="2.5" fill="#181821"/>`).join('')}</g>`}).join('')}
  ${ds.map((d,i)=>i%Math.max(1,Math.ceil(ds.length*60/W))?'':`<text x="${X(i)}" y="${H+25}" text-anchor="middle">${time(d)}</text>`).join('')}</g></svg><div id="tip" hidden></div>`
  el.onpointermove=el.onpointerdown=e=>{
  let i=Math.min(ds.length-1,Math.max(0,Math.round((e.clientX-el.getBoundingClientRect().left-44)/W*(ds.length-1))))
@@ -128,6 +130,8 @@ function render(){
  }
  }
  graph()
+ const stale=rows.some(r=>r.platforms.some(p=>[0,1].some(k=>!r.updated?.[p+k]||Date.parse(r.updated[p+k])<data.sync*1000-120000)))
+ if(stale&&page==='overview')$('status').insertAdjacentHTML('beforeend','<span class="cached">Saved counts</span>')
  $('foot').textContent=(data.asof?'Latest metrics · '+time(data.asof)+' at '+hour(data.asof)+' IST. ':'Metrics pending. ')+'Platform view counts use different definitions. Totals exclude unavailable metrics. Open a video for source and update times.'
 }
 async function sync(force=false){
