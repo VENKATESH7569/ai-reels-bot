@@ -28,7 +28,7 @@ def main():
         if "cover_frame_ms" not in script:
             video.add_cover("recovery/reel.mp4", script)
             video.check_picture("recovery/reel.mp4")
-        uploaders.upload_instagram("recovery/reel.mp4", script)
+        record["instagram_media_id"] = uploaders.upload_instagram("recovery/reel.mp4", script)
         record["platforms"].append("instagram")
         with open(POSTED, "w", encoding="utf-8") as dest:
             json.dump(posted, dest, indent=1, ensure_ascii=False)
@@ -108,10 +108,10 @@ def main():
         try:
             publish_at = when.strftime("%Y-%m-%dT%H:%M:%SZ") if early else None
             reply = uploaders.upload_youtube(path, script, publish_at)
+            pending["youtube_video_id"] = reply["id"]
             done.append("youtube")
             if early:
                 pending["youtube_publish_at"] = reply.get("status", {}).get("publishAt")
-                pending["youtube_video_id"] = reply["id"]
                 if not pending["youtube_publish_at"]:
                     print("::warning::Verify YouTube scheduling in Studio. No second upload will be attempted.")
 
@@ -123,7 +123,7 @@ def main():
                 pending["instagram_container"] = cid
                 print("[instagram] FINISHED. Container ready for 08:00 IST.")
             else:
-                uploaders.upload_instagram(path, script)
+                pending["instagram_media_id"] = uploaders.upload_instagram(path, script)
                 done.append("instagram")
         except Exception as e: print("[instagram] FAILED:", e)
     if not done and not pending.get("instagram_container"):

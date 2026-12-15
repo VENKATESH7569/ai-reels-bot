@@ -1,0 +1,154 @@
+"""Build a public counters-only site. Do not copy raw responses or working files."""
+import json, os, re, shutil, time
+from datetime import datetime, timezone
+from pathlib import Path
+import requests
+from server import ART, IST
+
+env = os.getenv
+repo = env('GITHUB_REPOSITORY','')
+site = Path('_site')
+now = datetime.now(timezone.utc)
+stamp = now.isoformat()
+channels = ('youtube','instagram')
+def get(url, params=None, token=None):
+    # Never log exception strings, URLs or response bodies containing credentials.
+    try:
+        r=requests.get(url,params=params,headers={'Authorization':'Bearer '+token} if token else {},timeout=18)
+        if r.ok:
+            return r.json()
+        print('Read unavailable, HTTP',r.status_code)
+    except (requests.RequestException,ValueError):
+        print('Read timed out or returned invalid data')
+    return {}
+
+def numbers(*vals):
+    return [int(v) if isinstance(v,(int,float,str)) and str(v).split('.')[0].isdigit() and str(v).replace('.','',1).isdigit() else None for v in vals]
+
+def update(row,p,values,source):
+    if values[0] is None and values[1] is None: return
+    row.setdefault(p,[None]*3)
+    for i,v in enumerate(values):
+        if v is not None:
+            row[p][i]=v
+            row.setdefault('updated',{})[p+str(i)]=stamp
+    row.setdefault('sources',{})[p]=source
+
+def windsor(rows,p):
+    key=env('WINDSOR_API_KEY')
+    if not key: return
+    yt=p=='youtube'
+    fields='video,video_view_count,video_like_count,video_comment_count' if yt else 'media_shortcode,media_views,media_like_count,media_comments_count'
+    params=dict(api_key=key,fields=fields,date_preset='last_30dT')
+    account=env('WINDSOR_'+p.upper()+'_ACCOUNT')
+    if account: params['accounts']=account
+    lookup={r['yt' if yt else 'ig']:r for r in rows if r.get('yt' if yt else 'ig')}
+    for v in get('https://connectors.windsor.ai/'+p,params).get('data') or []:
+        r=lookup.get(v.get('video' if yt else 'media_shortcode'))
+        if r:
+            update(r,p,numbers(*(v.get(k) for k in fields.split(',')[1:])),'Windsor.ai')
+
+def needs(r,p):
+    return any(r.get('updated',{}).get(p+str(i))!=stamp for i in (0,1))
+
+def fill(r,p,values,source):
+    update(r,p,[v if r.get('updated',{}).get(p+str(i))!=stamp else None for i,v in enumerate(values)],source)
+
+def youtube(rows):
+    ids={r['yt']:r for r in rows if r.get('yt') and needs(r,'youtube')}
+    if not ids:return
+    api='https://www.googleapis.com/youtube/v3/videos'
+    key=env('YT_DATA_API_KEY')
+    token=None
+    if not key and env('YT_REFRESH_TOKEN'):
+        response=requests.post('https://oauth2.googleapis.com/token',timeout=15,data={
+            'refresh_token':env('YT_REFRESH_TOKEN'),'client_id':env('YT_CLIENT_ID'),
+            'client_secret':env('YT_CLIENT_SECRET'),'grant_type':'refresh_token'})
+        token=response.json().get('access_token')
+    if not (token or key):return
+    for offset in range(0,len(ids),50):
+        params=dict(id=','.join(list(ids)[offset:offset+50]),part='statistics,status')
+        if key:params['key']=key
+        for v in get(api,params,token).get('items',[]):
+            if v['status']['privacyStatus']!='public':continue
+            s=v['statistics']
+            fill(ids[v['id']],'youtube',numbers(s.get('viewCount'),s.get('likeCount'),s.get('commentCount')),'YouTube')
+
+def instagram(rows,media):
+    token=env('IG_DIRECT_TOKEN') or env('IG_ACCESS_TOKEN')
+    if not token:return
+    root='https://graph.instagram.com/v24.0/' if env('IG_DIRECT_TOKEN') else 'https://graph.facebook.com/v24.0/'
+    uid='me' if env('IG_DIRECT_TOKEN') else env('IG_USER_ID')
+    if not uid:return
+    profile=get(root+uid,{'fields':'username'},token)
+    if not profile.get('username') or profile['username'].lower()!=env('IG_EXPECTED_USERNAME','').lower():return
+    posts=get(root+uid+'/media',{'fields':'id,shortcode,like_count,comments_count,media_product_type','limit':100},token)
+    lookup={str(v['id']):v for v in posts.get('data',[]) if v.get('media_product_type')=='REELS'}
+    codes={v.get('shortcode'):v for v in lookup.values() if v.get('shortcode')}
+    for r in reversed(rows):
+        v=lookup.get(str(media.get(r['title']))) or codes.get(r.get('ig'))
+        if not v:continue
+        r['ig']=v['shortcode']
+        if not needs(r,'instagram'):continue
+        views=None
+        if r.get('updated',{}).get('instagram0')!=stamp:
+            insight=get(root+v['id']+'/insights',{'metric':'views'},token)
+            for stat in insight.get('data',[]):
+                if stat.get('name')=='views' and stat.get('values'):views=stat['values'][0]['value']
+        fill(r,'instagram',numbers(views,v.get('like_count'),v.get('comments_count')),'Instagram')
+
+def build():
+    assert re.fullmatch(r'[\w.-]+/[\w.-]+',repo)
+    start=env('DASHBOARD_START') or now.date().isoformat()
+    previous=get('https://'+repo.split('/')[0].lower()+'.github.io/'+repo.split('/')[1]+'/feed.json')
+    if previous.get('repo')!=repo:previous={}
+    seed=json.loads(env('REPORT_SEED') or '{}')
+    cache={r['title']:r for r in seed.get('rows',[])+previous.get('rows',[])}
+    rows=[]
+    media={}
+    for raw in json.loads(Path('posted.json').read_text(encoding='utf8')):
+        date=datetime.fromtimestamp(raw['time'],IST)
+        m=cache.get(raw['title'],{})
+        if raw.get('youtube_video_id') and m.get('yt')!=raw['youtube_video_id']:m={}
+        when=raw.get('youtube_publish_at') or m.get('date') or date.isoformat()
+        dt=datetime.fromisoformat(when)
+        if dt>now or dt.astimezone(IST).date().isoformat()<start:continue
+        if not raw['platforms']:continue
+        row={k:m[k] for k in ('yt','ig','length','youtube','instagram','sources','updated') if k in m}
+        if raw.get('youtube_video_id'):row['yt']=raw['youtube_video_id']
+        if raw.get('instagram_media_id'):media[raw['title']]=raw['instagram_media_id']
+        row.update(topic=raw['topic'].capitalize() if raw['topic'][0].islower() else raw['topic'],title=raw['title'],
+                   run=raw.get('run_id'),slot=(raw.get('slot_tag') or '').split('/')[-1],date=when,
+                   platforms=[p for p in channels if p in raw['platforms'] or m.get(p)])
+        if raw['topic'] in ART:row['art']=ART[raw['topic']]+'.jpg'
+        for p in channels:
+            if row.get(p) and not row.get('sources',{}).get(p):
+                row.setdefault('sources',{})[p]='Windsor.ai'
+                for i in range(3):row.setdefault('updated',{})[p+str(i)]=seed.get('asof')
+        rows.append(row)
+    for label,fn in [('Windsor YouTube',lambda:windsor(rows,'youtube')),('Windsor Instagram',lambda:windsor(rows,'instagram')),
+                     ('YouTube',lambda:youtube(rows)),('Instagram',lambda:instagram(rows,media))]:
+        try:fn()
+        except Exception as e:print(label,'unavailable',type(e).__name__)
+    for p in channels:
+        print(p,'fresh views / likes',*[sum(r.get('updated',{}).get(p+str(i))==stamp for r in rows) for i in (0,1)])
+    site.mkdir(exist_ok=False)
+    for file in ['index.html','app.js','account.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
+        shutil.copy(Path('dashboard')/file,site/file)
+    for art in ART.values():
+        out=site/(art+'.jpg')
+        out.parent.mkdir(exist_ok=True)
+        shutil.copy(Path('assets')/(art+'.jpg'),out)
+    prepared=None
+    slot=env('PREPARED_SLOT','')
+    if re.fullmatch(r'\d{4}-\d{2}-\d{2}-(morning|evening)',slot) and not any(r['slot']==slot for r in rows):
+        when=slot[:10]+('T08:00:00' if slot.endswith('morning') else 'T19:30:00')+'+05:30'
+        if datetime.fromisoformat(when)>now:
+            prepared=dict(topic='Prepared video',date=when,slot=slot,platforms=[],run=env('PREPARED_REEL_RUN'))
+    dates=[d for r in rows for d in r.get('updated',{}).values() if d]
+    output=dict(rows=rows,repo=repo,channel=env('CHANNEL_NAME') or repo.split('/')[0],handle=env('IG_EXPECTED_USERNAME'),
+                client=env('GOOGLE_WEB_CLIENT_ID'),owner=env('DASHBOARD_OWNER_HASH'),prepared=prepared,
+                sync=time.time(),online=True,asof=max(dates,default=None))
+    (site/'feed.json').write_text(json.dumps(output,ensure_ascii=False),encoding='utf8')
+
+if __name__=='__main__':build()

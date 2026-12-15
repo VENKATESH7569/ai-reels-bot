@@ -136,7 +136,7 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
-          IG_EXPECTED_USERNAME: the_unseen_realm09
+          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -191,7 +191,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
-          IG_EXPECTED_USERNAME: the_unseen_realm09
+          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: python -u release_morning.py release
       - name: Save Instagram receipt

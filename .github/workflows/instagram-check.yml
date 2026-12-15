@@ -13,5 +13,5 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          IG_EXPECTED_USERNAME: the_unseen_realm09
+          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
         run: python instagram_check.py

@@ -1,0 +1,62 @@
+name: ReelScope dashboard
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '38 */3 * * *'
+    - cron: '48 2,14 * * *'
+  push:
+    branches: [main]
+    paths: ['dashboard/**', '.github/workflows/dashboard.yml']
+concurrency:
+  group: reelscope-pages
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: vars.DASHBOARD_REPOSITORY == github.repository && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - run: python dashboard/build.py
+        env:
+          REPORT_SEED: ${{ secrets.REPORT_SEED }}
+          DASHBOARD_START: ${{ vars.DASHBOARD_START }}
+          DASHBOARD_OWNER_HASH: ${{ vars.DASHBOARD_OWNER_HASH }}
+          CHANNEL_NAME: ${{ vars.CHANNEL_NAME }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
+          PREPARED_SLOT: ${{ vars.PREPARED_SLOT }}
+          PREPARED_REEL_RUN: ${{ vars.PREPARED_REEL_RUN }}
+          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
+          WINDSOR_INSTAGRAM_ACCOUNT: ${{ vars.WINDSOR_INSTAGRAM_ACCOUNT }}
+          WINDSOR_YOUTUBE_ACCOUNT: ${{ vars.WINDSOR_YOUTUBE_ACCOUNT }}
+          YT_DATA_API_KEY: ${{ secrets.YT_DATA_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -161,7 +161,7 @@ def upload_instagram(path, script):
             slot = current_slot(datetime.fromisoformat(item["timestamp"]))
             if item.get("media_product_type") == "REELS" and "reels-slots/" + slot.replace(" ", "-") == os.environ["PUBLISH_TAG"]:
                 raise RuntimeError("Another Reel is already visible in this slot. Verify it before retrying.")
-    publish_instagram(api, user_id, headers, cid)
+    return publish_instagram(api, user_id, headers, cid)
 
 
 def publish_instagram(api, user_id, headers, cid, release_at=None):
