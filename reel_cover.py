@@ -11,7 +11,7 @@ from devotional import ART_DIRS, EPISODES
 
 COVER_MS = 600
 HOLD_SECONDS = 0.75
-FEATURED_ART = {"govardhana": 8, "neelakantha": 11, "gajendra": 9, "hanuman": 4}
+FEATURED_ART = {"govardhana": 8, "neelakantha": 11, "gajendra": 9, "hanuman": 4, "varaha": 1}
 
 
 def cover_scene(script):
@@ -41,6 +41,8 @@ def add_cover(video, script, artwork=None, ffmpeg="ffmpeg"):
             bg = ImageOps.fit(rgb, (270, 480)).filter(ImageFilter.GaussianBlur(15)).resize((1080, 1920))
             art = ImageOps.contain(rgb, (1080, 1300), method=Image.Resampling.LANCZOS)
             bg.paste(art, ((1080-art.width)//2, max(0, 690-art.height//2)))
+            if abs(rgb.width / rgb.height - 9/16) < .04:
+                bg = ImageOps.fit(rgb, (1080, 1920), method=Image.Resampling.LANCZOS)
             # Fade continuously into a dark title area while keeping the subject prominent.
             mask = Image.new("L", (1, 1920))
             mask.putdata([round(225 * min(1, max(0, (y-920)/480))) for y in range(1920)])

@@ -256,15 +256,20 @@ def pick_bed(script, starts, secs):
             return licensed
     p = f"{WORK}/bed.wav"
     if mood == "devotional":
-        script["music_selection"] = {"track":"original", "mode":"soft instrumental"}
+        dramatic = script.get("topic_title") in music.REVEALS
+        script["music_selection"] = {"track":"original", "mode":"cinematic" if dramatic else "soft instrumental"}
         script.pop("music_credit", None)
-        music.compose(script, starts, secs, p, gentle=True)
+        music.compose(script, starts, secs, p, gentle=not dramatic)
     else:
         make_bed(mood, secs, p)
     return p
 
 # ------------------------------------------------------------------ build
 def check_picture(path, ffmpeg="ffmpeg"):
+    loudness, peak = audio_mix.measure(path, ffmpeg)
+    print(f"[master] {loudness} LUFS, {peak} dBTP")
+    if not -21 <= loudness <= -12 or peak >= 0:
+        raise RuntimeError("Finished audio outside narration or peak limits")
     # Measure the illustration above the captions, which can hide a blank frame.
     proc = subprocess.run([ffmpeg, "-hide_banner", "-nostats", "-i", str(path), "-an", "-vf",
                            "crop=iw:ih/2:0:ih/8,scale=120:120,blackdetect=d=0.35:pix_th=0.13:pic_th=0.96",
@@ -290,6 +295,8 @@ def build_video(script, out_path="output/reel.mp4"):
         if i and imgs[i] and imgs[i] == imgs[i - 1]:       # same picture twice in a row: change the camera move
             sc = dict(sc, camera=random.choice([m for m in moves if m != scenes[i - 1].get("camera")]))
         print(f"[video] scene {i + 1}/{n} image={'ok' if imgs[i] else 'NONE'}")
+        if audio_mix.measure(audios[i], "ffmpeg")[0] < -50:
+            raise RuntimeError(f"Missing speech in scene {i+1}")
         clips.append(make_clip(i, n, script, sc, imgs[i], audios[i]))
         starts.append(t); t += duration(clips[-1])
     lst = f"{WORK}/list.txt"

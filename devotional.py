@@ -45,11 +45,12 @@ def select_episode(posted):
     return {"title": title, "deity": deity, "source": source, "beats": beats,
             "appearances": appearances}
 
-ART_DIRS = {"Krishna lifts Govardhana": "govardhana", "Shiva drinks the poison": "neelakantha", "Vishnu frees Gajendra": "gajendra", "Hanuman crosses the ocean": "hanuman"}
+ART_DIRS = {"Krishna lifts Govardhana": "govardhana", "Shiva drinks the poison": "neelakantha", "Vishnu frees Gajendra": "gajendra", "Hanuman crosses the ocean": "hanuman", "Varaha raises the earth": "varaha"}
 
 # Ten dramatic episodes per sixteen-story rotation. Scene numbers are 1-based.
 # For generated artwork the script places the reveal at the specified scene.
 REVEALS = {
+    "Varaha raises the earth": (5, "The tiny boar grows enormous and roars"),
     "Hanuman meets Surasa": (7, "Hanuman suddenly shrinks and passes through Surasa's mouth"),
     "Rama lifts the bow at Mithila": (7, "The bow breaks as Rama draws it"),
     "Krishna shows Yashoda the universe": (6, "Yashoda sees the universe inside Krishna's mouth"),

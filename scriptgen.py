@@ -342,6 +342,32 @@ def write_standalone(category, episode, recent):
     )}.get(episode["title"])
     if repeat:
         fixed_art = None
+    if LANGUAGE == "te" and episode["title"] == "Varaha raises the earth" and not repeat:
+        shots = [
+            ("భూమినే మోసిన వరాహం మొదట ఎంత చిన్నదో తెలుసా?", "Earth reflected in Varaha's eye", ["Varaha"]),
+            ("భూమి సముద్రపు అడుగున మునిగిపోయింది.", "Earth underwater", []),
+            ("భూమిని ఎలా పైకి తేవాలా అని బ్రహ్మ ఆలోచిస్తుండగా...", "Brahma on a lotus", ["Brahma"]),
+            ("ఆయన ముక్కు నుంచి ఓ వరాహం బయటకొచ్చింది. బొటనవేలి కొనంత!", "A thumbtip for scale", ["Varaha"]),
+            ("చూస్తుండగానే ఏనుగంత పెరిగి గర్జించింది!", "Varaha towers above the clouds", ["Varaha"]),
+            ("సముద్రంలోకి దూకి, వాసనతో భూమి జాడ పట్టింది.", "Varaha dives", ["Varaha"]),
+            ("తన కోరలపై భూమిని మెల్లగా ఎత్తుకుంది.", "Earth rests on ivory tusks", ["Varaha"]),
+            ("మొదట వేలి కొనంత. ఇప్పుడు ఆయన కోరల కొనపై భూమంతా! ఆయనే శ్రీమహావిష్ణువు.", "Varaha emerges with Earth", ["Varaha"]),
+        ]
+        return _finish({
+            "title": "వరాహావతారం | వేలి కొన నుంచి భూమి దాకా",
+            "cover_title": "వరాహం ఎంత చిన్నది?", "instagram_hook": shots[0][0],
+            "source": "Bhagavata Purana 3.13.17–33", "category": category,
+            "topic_title": episode["title"],
+            "description": "బ్రహ్మ చూస్తుండగానే బొటనవేలి కొనంత వరాహం ఏనుగంత పెరిగింది. సముద్రపు అడుగున భూమి జాడ ఎలా పట్టిందో భాగవతం చెబుతుంది.",
+            "discussion_question": "ఈ కథలో మిమ్మల్ని ఆశ్చర్యపరిచిన విషయం ఏది?",
+            "hashtags": ["#Varaha", "#TeluguBhakti", "#Bhagavatam"],
+            "characters": {"Varaha": "Indigo divine boar", "Brahma": "Creator on a lotus"},
+            "voice_gender": "male",
+            "scenes": [dict(narration=line, image_prompt=shot, characters=cast,
+                            art_id=i+1, camera=("zoom_in", "zoom_out")[i%2])
+                       for i,(line,shot,cast) in enumerate(shots)]
+        }, {})
+
     # Keep this illustrated Telugu episode available during script API outages.
     if LANGUAGE == "te" and episode["title"] == "Hanuman crosses the ocean" and not repeat:
         lines = (
