@@ -36,6 +36,15 @@ def mix(joined, bed, out, ffmpeg="ffmpeg"):
         subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(joined), *args], check=True)
     run(["-i", str(bed), "-filter_complex", filters, "-map", "[quiet]", "-ar", "44100", str(quiet)])
     quiet_i, quiet_peak = measure(quiet, ffmpeg)
+    # Restore audibility after ducking without letting short percussion peaks dominate.
+    if quiet_i < VOICE_TARGET - MUSIC_GAP - 1:
+        lift = min(12, VOICE_TARGET - MUSIC_GAP - quiet_i)
+        balanced = quiet.with_name("balanced.wav")
+        subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(quiet), "-af",
+                        f"volume={lift:.3f}dB,alimiter=limit=0.05:level=false:latency=1",
+                        str(balanced)], check=True)
+        quiet = balanced
+        quiet_i, quiet_peak = measure(quiet, ffmpeg)
     if quiet_i > VOICE_TARGET - MUSIC_GAP + 0.5 or quiet_peak > -24:
         raise ValueError("Background exceeds speech mix limits")
     filters = (f"[0:a]volume={voice_gain:.3f}dB[voice];"

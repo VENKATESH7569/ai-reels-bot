@@ -344,8 +344,8 @@ def write_standalone(category, episode, recent):
         fixed_art = None
     if LANGUAGE == "te" and episode["title"] == "Varaha raises the earth" and not repeat:
         shots = [
-            ("భూమినే మోసిన వరాహం మొదట ఎంత చిన్నదో తెలుసా?", "Earth reflected in Varaha's eye", ["Varaha"]),
-            ("భూమి సముద్రపు అడుగున మునిగిపోయింది.", "Earth underwater", []),
+            ("భూమిని మోసిన వరాహం ఎంత చిన్నదో తెలుసా?", "Earth reflected in Varaha's eye", ["Varaha"]),
+            ("సముద్రంలో భూమి మునిగిపోయింది.", "Earth underwater", []),
             ("భూమిని ఎలా పైకి తేవాలా అని బ్రహ్మ ఆలోచిస్తుండగా...", "Brahma on a lotus", ["Brahma"]),
             ("ఆయన ముక్కు నుంచి ఓ వరాహం బయటకొచ్చింది. బొటనవేలి కొనంత!", "A thumbtip for scale", ["Varaha"]),
             ("చూస్తుండగానే ఏనుగంత పెరిగి గర్జించింది!", "Varaha towers above the clouds", ["Varaha"]),
