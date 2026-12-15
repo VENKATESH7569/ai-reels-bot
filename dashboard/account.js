@@ -1,68 +1,99 @@
-// Optional Google profiles. Public data never depends on a browser-side access check.
-let user=null, expire, authPending=false
-const prefKey=()=> 'reelscope:'+data.repo+':'+user.sub
-function paintUser(){
- const btn=$('profile')
- if(!user){
-   btn.innerHTML='<i>'+icon('account')+'</i><span>Sign in<small>Google account</small></span>'+icon('down')
-   btn.setAttribute('aria-label','Sign in with Google')
-   return
- }
- btn.setAttribute('aria-label','Google account '+user.name)
- btn.innerHTML='<span>'+esc(user.name)+'<small>'+(user.owner?'Channel owner':'Viewer')+'</small></span>'+icon('down')
- if(/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//.test(user.picture)){
-   const photo=new Image();photo.alt='';photo.referrerPolicy='no-referrer';photo.src=user.picture;btn.prepend(photo)
- }else btn.insertAdjacentHTML('afterbegin','<b>'+esc(user.name[0])+'</b>')
+// The Google credential stays in this page's memory only.
+let credential='', user, isOwner=false, timer, busy=false
+function startLogin(){
+  const js=document.createElement('script')
+  js.src='https://accounts.google.com/gsi/client'
+  js.onerror=()=>{ $('notice').textContent='Google sign-in unavailable. Reload to retry.' }
+  js.onload=()=>{
+    google.accounts.id.initialize({client_id:config.client,auto_select:false,callback:result=>{
+      if(busy||data)return
+      credential=result.credential
+      sync()
+    }})
+    $('notice').textContent=''
+    google.accounts.id.renderButton($('google'),{theme:'filled_black',size:'large',shape:'pill'})
+  }
+  document.head.append(js)
 }
-function signOut(){
- clearTimeout(expire);user=null
- $('range').value='30';metric=0;active=[true,true];network=search='';sort='new'
- paintUser();$('detail').close();render()
+function lock(){
+  clearTimeout(timer)
+  credential=''
+  user=data=null
+  rows=[]
+  document.body.className='locked'
+  $('detail').close()
+  for(const id of ['detail','body','connections','status','profile','foot'])$(id).replaceChildren()
 }
-function savePrefs(){
- if(user)try{localStorage.setItem(prefKey(),JSON.stringify({range:$('range').value,metric}))}catch{}
+function logout(){
+  lock()
+  window.google?.accounts.id.disableAutoSelect()
+  location.replace(location.pathname+'?signedout='+Date.now())
 }
-async function login(result){
- try{
-   if(!result.access_token||result.error)throw Error()
-   const res=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+result.access_token},cache:'no-store'})
-   if(!res.ok)throw Error()
-   const p=await res.json()
-   if(!p.sub||!p.email_verified||!p.email)throw Error()
-   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p.email.toLowerCase()))
-   const owner=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===data.owner
-   user={name:p.name||p.email,sub:p.sub,picture:p.picture,owner}
-   let prefs={}
-   try{prefs=JSON.parse(localStorage.getItem(prefKey())||'{}')}catch{}
-   $('range').value=['0','1','7','30'].includes(prefs.range)?prefs.range:'30'
-   metric=[0,1,2].includes(prefs.metric)?prefs.metric:0
-   clearTimeout(expire);expire=setTimeout(signOut,Math.min(3600,Number(result.expires_in)||3600)*1000)
-   paintUser();$('detail').close();render();savePrefs()
- }catch{if($('notice'))$('notice').textContent='Google sign-in did not complete. Please try again.'}
- finally{authPending=false}
-}
+window.addEventListener('pagehide',lock)
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+document.addEventListener('visibilitychange',()=>{if(user&&Date.now()>=user.exp*1000)logout()})
+
 function accounts(){
- const ready=Boolean(data?.client)
- const note=ready?'Your first sign-in creates a Google-linked profile. Chart preferences stay in this browser.':'Google sign-in needs a Web client ID from the site owner. Public metrics are available now.'
- modal('<div class="info"><h2>'+esc(data?.channel||'ReelScope')+'</h2><p id="notice">'+(user?'Signed in as '+esc(user.name):note)+'</p>'+
- (ready?'<button class="control" id="google">'+(user?'Switch Google account':'Continue with Google')+'</button>':'')+
- (user?' <button class="control" id="logout">Sign out</button>':'')+
- '<p>This site shows public post counts. Sign-in cannot grant publishing access.</p>'+
- (data?.handle?action('https://www.instagram.com/'+encodeURIComponent(data.handle)+'/',logo(1)+' Instagram'):'')+' '+action('https://studio.youtube.com/',logo(0)+' YouTube Studio')+'</div>')
- if($('logout'))$('logout').onclick=signOut
- if($('google'))$('google').onclick=()=>{
-   if(authPending)return
-   if(!window.google?.accounts?.oauth2){$('notice').textContent='Google is unavailable. Try a regular browser window.';return}
-   authPending=true
-   google.accounts.oauth2.initTokenClient({client_id:data.client,scope:'openid email profile',include_granted_scopes:false,
-    callback:login,error_callback:()=>{authPending=false}}).requestAccessToken({prompt:'select_account'})
- }
+  modal('<section class="identity"><h2>'+esc(user.name)+'</h2><p>'+esc(user.email)+'</p><button class="control" id="out">Sign out</button></section>')
+  $('out').onclick=logout
 }
-function setupProfile(){
- if(!data.repo)return
- document.title='ReelScope · '+data.channel
- if(data.client&&!document.getElementById('gis')){
-   const script=document.createElement('script');script.id='gis';script.src='https://accounts.google.com/gsi/client';document.head.append(script)
- }
- paintUser();$('profile').onclick=accounts
+function connections({connected,failed}){
+  const el=$('connections')
+  el.hidden=isOwner
+  if(isOwner)return
+  el.innerHTML='<h2>'+(connected.length?'Connected channels':'Connect your first channel')+'</h2>'+
+    '<p>'+(connected.length?connected.map(esc).join(' · ')+' · Last 30 days':'Only channels you authorize will appear here.')+'</p>'+
+    (failed.length?'<p>Refresh unavailable for '+failed.map(esc).join(', ')+'. Reconnect or try again later.</p>':'')+
+    '<details '+(!connected.length?'open':'')+'><summary>Manage connections</summary>'+
+    '<p>Authorize your own <a href="https://onboard.windsor.ai?datasource=instagram" target="_blank" rel="noopener">Instagram</a> or <a href="https://onboard.windsor.ai?datasource=youtube" target="_blank" rel="noopener">YouTube</a> in Windsor. Select one source, then enter your personal Windsor API key. Use a dedicated read-only key where available.</p>'+
+    '<p>ReelScope saves this key encrypted for your Google account to refresh metrics. Windsor plan limits apply.</p>'+
+    '<form id="connect"><select class="control" aria-label="Platform"><option value="instagram">Instagram</option><option value="youtube">YouTube</option></select><input class="control" type="password" required autocomplete="off" aria-label="Windsor API key" placeholder="Windsor API key"><button class="control">Connect</button></form>'+
+    (connected.length?'<button class="control" id="disconnect">Remove saved connections</button>':'')+'</details>'
+  $('connect').onsubmit=e=>{
+    e.preventDefault()
+    const [platform,key]=e.target.elements
+    sync({action:'connect',platform:platform.value,key:key.value.trim()})
+    key.value=''
+  }
+  if($('disconnect'))$('disconnect').onclick=async()=>{
+    if(confirm('Remove your saved Windsor keys for both channels?'))await sync({action:'disconnect'})
+  }
+}
+async function sync(payload={}){
+  if(!credential||busy)return
+  busy=true
+  $('refresh').disabled=true
+  $('notice').textContent=$('status').textContent='Checking your workspace…'
+  const current=credential
+  try{
+    const res=await fetch(config.api+'/me',{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
+      headers:{Authorization:'Bearer '+current,'Content-Type':'application/json'},body:JSON.stringify(payload===true?{}:payload)})
+    if(res.status===401){lock();$('notice').textContent='Sign in again to continue.';return}
+    if(!res.ok)throw Error('Connection failed')
+    const result=await res.json()
+    if(credential!==current)return
+    if(payload.action==='disconnect'){logout();return}
+    user=result.user
+    clearTimeout(timer)
+    timer=setTimeout(logout,Math.max(0,user.exp*1000-Date.now()))
+    isOwner=result.role==='owner'
+    data=result.report
+    data.rows.sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach((r,i)=>r.id=i)
+    if(data.prepared)data.prepared.id=-1
+    document.querySelector('a[href="#schedule"]').hidden=!isOwner
+    $('profile').innerHTML='<span>'+esc(user.name)+'</span>'
+    if(user.picture&&/^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(user.picture)){
+      const pic=new Image(32,32)
+      pic.alt=''
+      pic.referrerPolicy='no-referrer'
+      pic.src=user.picture
+      $('profile').prepend(pic)
+    }
+    connections(result)
+    document.body.className=''
+    render()
+  }catch{
+    $('notice').textContent=$('status').textContent=payload.action==='connect'?
+      'No eligible uploads found. Check your key, selected accounts and last 30 days of uploads.':'Unable to refresh. Please retry.'
+  }finally{busy=false;$('refresh').disabled=false}
 }

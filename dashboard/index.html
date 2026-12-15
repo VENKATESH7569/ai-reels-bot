@@ -1,7 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReelScope • Creator dashboard</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=4"><script defer src="./account.js?v=4"></script><script defer src="./app.js?v=4"></script></head>
-<body>
+<title>ReelScope • Creator dashboard</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=private1"><script defer src="./config.js"></script><script defer src="./account.js?v=private1"></script><script defer src="./app.js?v=private1"></script></head>
+<body class="locked">
+<section id="gate" class="card">
+<img src="./icon.svg" width="54" alt="">
+<h1>ReelScope</h1><p>Your private creator dashboard</p>
+<div id="google"></div><p id="notice" role="status">Loading Google sign-in…</p>
+<small>New here? Sign in to create your own workspace, then connect your channels.</small>
+</section>
 <header><div class="wrap bar">
 <a href="#overview" class="brand"><img src="./icon.svg" alt="" width="34" height="34">ReelScope</a>
 <nav><a href="#overview" data-icon="grid">Overview</a><a href="#uploads" data-icon="library">Uploads</a><a href="#schedule" data-icon="calendar">Schedule</a></nav>
@@ -10,7 +16,7 @@
 <main class="wrap"><div class="heading"><div><h1 id="title">Channel overview</h1><div id="status" role="status">Checking uploads…</div></div>
 <div class="actions"><label id="dates" class="control"><i data-icon="calendar"></i><select id="range" aria-label="Date range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="1">Today</option><option value="0">All uploads</option></select><i data-icon="down"></i></label>
 <button class="control" id="refresh" title="Refresh upload history" aria-label="Refresh upload history" data-icon="refresh"></button></div></div>
-<div id="body"></div>
+<section id="connections" hidden class="card"></section><div id="body"></div>
 <footer id="foot"></footer></main>
 <dialog id="detail"></dialog>
 </body></html>

@@ -1,4 +1,4 @@
-"""Build a public counters-only site. Do not copy raw responses or working files."""
+"""Publish private counters and build a static sign-in shell. Do not copy raw responses or working files."""
 import json, os, re, shutil, time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -132,7 +132,14 @@ def instagram(rows,media):
 def build():
     assert re.fullmatch(r'[\w.-]+/[\w.-]+',repo)
     start=env('DASHBOARD_START') or now.date().isoformat()
-    previous=get('https://'+repo.split('/')[0].lower()+'.github.io/'+repo.split('/')[1]+'/feed.json')
+    api=env('REELSCOPE_API','')
+    assert re.fullmatch(r'https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev',api)
+    headers={'Authorization':'Bearer '+os.environ['REELSCOPE_PUBLISH_KEY']}
+    def report(method,**kwargs):
+        response=requests.request(method,api+'/report',headers=headers,allow_redirects=False,timeout=30,**kwargs)
+        if response.status_code!=200:raise RuntimeError('Private sync failed',response.status_code)
+        return response.json()
+    previous=report('GET')
     if previous.get('repo')!=repo:previous={}
     seed=json.loads(env('REPORT_SEED') or '{}')
     cache={r['title']:r for r in seed.get('rows',[])+previous.get('rows',[])}
@@ -190,8 +197,10 @@ def build():
             prepared=dict(topic='Prepared video',date=when,slot=slot,platforms=[],run=env('PREPARED_REEL_RUN'))
     dates=[d for r in rows for d in r.get('updated',{}).values() if d]
     output=dict(rows=rows,repo=repo,channel=env('CHANNEL_NAME') or repo.split('/')[0],handle=env('IG_EXPECTED_USERNAME'),
-                client=env('GOOGLE_WEB_CLIENT_ID'),owner=env('DASHBOARD_OWNER_HASH'),prepared=prepared,
+                prepared=prepared,
                 sync=time.time(),online=True,asof=max(dates,default=None))
-    (site/'feed.json').write_text(json.dumps(output,ensure_ascii=False),encoding='utf8')
+    report('PUT',json=output)
+    config=dict(client=os.environ['GOOGLE_WEB_CLIENT_ID'],api=api)
+    (site/'config.js').write_text('const config='+json.dumps(config),encoding='utf8')
 
 if __name__=='__main__':build()

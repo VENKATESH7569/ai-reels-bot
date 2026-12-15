@@ -31,7 +31,7 @@ const badges=r=>platforms.map((p,i)=>r.platforms.includes(p)?logo(i):'').join(''
 const has=(r,m,i)=>platforms.some((p,k)=>(i==null||k===i)&&count(r,p,m)!=null)
 const dates=(m=metric)=>[...new Set(rows.filter(r=>has(r,m)).map(r=>day(r.date)))].sort()
 const bucket=d=>rows.filter(r=>day(r.date)===d)
-const status=r=>new Date(r.date)>new Date()?'Scheduled':r.platforms.length===2?'Published':r.platforms.length?'Partial':'Pending'
+const status=r=>new Date(r.date)>new Date()?'Scheduled':r.platforms.length===2?'Published':r.platforms.length?(isOwner?'Partial':'Published'):'Pending'
 const link=(r,i)=>i?r.ig?'https://www.instagram.com/reel/'+encodeURIComponent(r.ig)+'/':'':r.yt?'https://youtube.com/shorts/'+encodeURIComponent(r.yt):''
 const action=(url,label)=>`<a class="control" href="${url}" target="_blank" rel="noopener noreferrer">${label} ${icon('arrow')}</a>`
 function path(points){
@@ -112,14 +112,14 @@ function details(r,play){
 function render(){
  if(!data)return
  if(typeof savePrefs==='function')savePrefs()
- page=['uploads','schedule'].includes(location.hash.slice(1))?location.hash.slice(1):'overview'
+ page=(isOwner?['uploads','schedule']:['uploads']).includes(location.hash.slice(1))?location.hash.slice(1):'overview'
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('selected',a.hash==='#'+page))
  $('title').textContent={overview:'Channel overview',uploads:'Uploads',schedule:'Schedule'}[page]
  $('dates').hidden=page==='schedule'
  let days=+$('range').value,from=day(Date.now()-86400000*(days-1))
  rows=data.rows.filter(r=>new Date(r.date)<=new Date()&&(!days||day(r.date)>=from))
  $('status').innerHTML=`<b class="dot ${data.online?'':'offline'}"></b>${data.online?'Uploads synced':'Cached history'} · ${hour(data.sync*1000)} IST <em>/</em> ${esc(data.channel||'ReelScope')}`
- $('body').innerHTML=page==='schedule'?schedule():page==='uploads'?library():rows.length?overview():'<p class="card empty">No uploads in this period. Try All uploads.</p>'
+ $('body').innerHTML=page==='schedule'?schedule():page==='uploads'?library():rows.length?overview():!isOwner&&!data.rows.length?'':'<p class="card empty">No uploads in this period. Try All uploads.</p>'
  if(page==='uploads'){
  $('sort').value=sort;$('network').value=network
  $('search').oninput=$('network').onchange=$('sort').onchange=()=>{search=$('search').value;sort=$('sort').value;network=$('network').value;$('list').innerHTML=table(filtered())}
@@ -133,19 +133,6 @@ function render(){
  const stale=rows.some(r=>r.platforms.some(p=>[0,1].some(k=>!r.updated?.[p+k]||Date.parse(r.updated[p+k])<data.sync*1000-120000)))
  if(stale&&page==='overview')$('status').insertAdjacentHTML('beforeend','<span class="cached">Saved counts</span>')
  $('foot').textContent=(data.asof?'Latest metrics · '+time(data.asof)+' at '+hour(data.asof)+' IST. ':'Metrics pending. ')+'Platform view counts use different definitions. Totals exclude unavailable metrics. Open a video for source and update times.'
-}
-async function sync(force=false){
- $('refresh').disabled=true
- try{
- let res=await fetch(location.protocol==='https:'?'./feed.json':('./api'+(force?'?refresh':'')),{cache:'no-store'})
- if(!res.ok)throw Error()
- data=await res.json()
- if(typeof setupProfile==='function')setupProfile()
- data.rows.sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach((r,i)=>r.id=i)
- if(data.prepared)data.prepared.id=-1
- render()
- }catch{$('status').textContent='Unable to refresh. Check your connection and retry.'}
- finally{$('refresh').disabled=false}
 }
 $('refresh').onclick=()=>sync(true)
 $('range').onchange=render
@@ -162,4 +149,4 @@ document.addEventListener('click',e=>{
 })
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)})
 window.addEventListener('resize',graph)
-sync();setInterval(()=>{if(!document.hidden&&!$('detail').open&&!document.activeElement.matches('input,select'))sync()},300000)
+startLogin();setInterval(()=>{if(data&&!document.hidden&&!$('detail').open&&!document.activeElement.matches('input,select'))sync()},300000)
