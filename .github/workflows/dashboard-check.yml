@@ -13,6 +13,8 @@ jobs:
       - run: pip install requests
       - run: python dashboard/deploy.py
         env:
+          META_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          META_USER: ${{ secrets.IG_USER_ID }}
           VIDEO_KEY: ${{ secrets.YT_DATA_API_KEY }}
           REEL_KEY: ${{ secrets.WINDSOR_API_KEY }}
           TOKEN: ${{ secrets.REELSCOPE_SETUP_TOKEN }}

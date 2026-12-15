@@ -88,11 +88,11 @@ async function metrics(platform,key,env){
 }
 
 // Run only for the authenticated owner. Refresh known posts, never arbitrary IDs.
-async function source(url){
+async function source(url,headers={}){
   const controller=new AbortController()
   const timer=setTimeout(()=>controller.abort(),8500)
   try{
-    const response=await fetch(url,{redirect:'manual',cache:'no-store',signal:controller.signal})
+    const response=await fetch(url,{headers,redirect:'manual',cache:'no-store',signal:controller.signal})
     if(!response.ok)throw Error()
     return await response.json()
   }finally{clearTimeout(timer)}
@@ -132,14 +132,38 @@ async function refreshReelCounts(report,env,stamp){
     applyCounts(r,'instagram',[item.media_views,r.sources?.instagram1==='Instagram'?null:item.media_like_count,r.sources?.instagram2==='Instagram'?null:item.media_comments_count],'Windsor.ai',stamp)
   }
 }
+// Read likes from Meta. No request parameters, URLs or account IDs come from the browser.
+async function directLikes(report,env,stamp){
+  if(!env.META_TOKEN||!/^\d+$/.test(env.META_USER))return
+  const url='https://graph.facebook.com/v24.0/'+env.META_USER+'/media?fields=shortcode,like_count,comments_count,media_product_type&limit=100'
+  const result=await source(url,{Authorization:'Bearer '+env.META_TOKEN})
+  const codes=new Map(report.rows.filter(r=>r.ig&&r.platforms.includes('instagram')).map(r=>[r.ig,r]))
+  for(const item of result.data||[]){
+    const row=codes.get(item.shortcode)
+    if(!row||item.media_product_type!=='REELS')continue
+    applyCounts(row,'instagram',[null,item.like_count,item.comments_count],'Instagram',stamp)
+  }
+}
 let recentReport
 async function currentReport(env,manual){
   const report=await env.REPORTS.get('report','json')
   if(!report||!env.VIDEO_KEY||!env.REEL_KEY)return report
   if(recentReport?.historySync===report.sync&&Date.now()-recentReport.sync*1000<(manual?5000:29000))return recentReport
   const stamp=new Date().toISOString()
-  const sources=[refreshVideoCounts(report,env,stamp),refreshReelCounts(report,env,stamp)]
+  const sources=[refreshVideoCounts(report,env,stamp),refreshReelCounts(report,env,stamp),directLikes(report,env,stamp)]
   await Promise.allSettled(sources)
+  // A transient source error should never revert a fresher measurement.
+  if(recentReport?.historySync===report.sync){
+    for(const [i,r] of report.rows.entries()){
+      const old=recentReport.rows[i]
+      for(const p of r.platforms)for(const j of [0,1,2]){
+        const key=p+j
+        if(old?.updated?.[key]&&(!r.updated?.[key]||old.updated[key]>r.updated[key])){
+          applyCounts(r,p,Array(j).fill(null).concat(old[p][j]),old.sources[key],old.updated[key])
+        }
+      }
+    }
+  }
   report.coverage={}
   for(const p of ['youtube','instagram']){
     const posts=report.rows.filter(r=>r.platforms.includes(p))
