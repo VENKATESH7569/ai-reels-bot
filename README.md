@@ -1,4 +1,6 @@
-# Auto AI Reels & Shorts Bot (100% free, fully automatic)
+# Auto AI Reels & Shorts Bot
+
+**New installation** — [Create a clean copy for your channel](RECREATE.md). Use this guide for the protected-branch setup. The older Windows wizard below predates the separate publishing-state branch.
 
 [Set up the mobile ReelScope dashboard, automatic metrics and Google profiles](dashboard/README.md). Forks must set their own IG_EXPECTED_USERNAME variable before publishing.
 
