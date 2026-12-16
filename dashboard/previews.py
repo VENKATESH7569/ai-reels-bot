@@ -23,7 +23,7 @@ def artifact(repo, run):
         return subprocess.check_output(['gh','api',path],timeout=70,stderr=subprocess.DEVNULL)
     meta = json.loads(read(root))
     if (meta['head_repository']['full_name'] != repo or meta['head_branch'] != 'main'
-        or meta['path'] != '.github/workflows/reels.yml'
+        or meta['path'] not in ('.github/workflows/reels.yml','.github/workflows/replace-review.yml')
         or meta['event'] not in ('schedule','workflow_dispatch')):
         raise ValueError('Unexpected source')
     files = json.loads(read(root+'/artifacts'))['artifacts']
@@ -99,7 +99,13 @@ def schedule(repo,history,rows,previous,now,build_site):
             item={**old,**{k:v for k,v in item.items() if k!='topic'}}
         elif re.fullmatch(r'[0-9]+',run or ''):
             try:
-                item.update(prepare(artifact(repo,run),old,assets))
+                files=artifact(repo,run)
+                receipt=next((r for r in history if str(r.get('run_id'))==run and
+                              (r.get('slot_tag') or '').split('/')[-1]==slot),{})
+                expected=receipt.get('video_sha256')
+                if expected and hashlib.sha256(files['reel.mp4']).hexdigest()!=expected:
+                    raise ValueError('Preview does not match the queued video')
+                item.update(prepare(files,old,assets))
                 if not old.get('video'):build_site=True
             except Exception as exc:
                 print('::warning::Preview unavailable',type(exc).__name__)
