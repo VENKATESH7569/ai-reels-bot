@@ -1,0 +1,51 @@
+name: Verify replacement media
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: payload
+          ref: be30baf1097bab7174f422bc6d486dc5c2f058fe
+          persist-credentials: false
+      - run: |
+          python3 -m pip install cryptography requests
+          command -v ffmpeg || bash .github/install-media.sh ffmpeg
+      - env:
+          REVIEW_KEY: ${{ secrets.REVIEW_B7B000E83306 }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, hashlib, zipfile, io
+          from pathlib import Path
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          from release_morning import record, target
+          import time
+          sha="b7b000e8330648527c56b12b45a5d52e8a3cd78f364f34439633803abf93aa44"
+          data=Path("payload/media.enc").read_bytes()
+          raw=AESGCM(base64.b64decode(os.environ["REVIEW_KEY"])).decrypt(data[:12],data[12:],sha.encode())
+          with zipfile.ZipFile(io.BytesIO(raw)) as src:
+              for name in ("reel.mp4","script.json"):
+                  Path(name).write_bytes(src.read(name))
+          script=json.loads(Path("script.json").read_text())
+          row=record(script["review_slot"])[1]
+          assert row["instagram_queued"] and target(row["slot_tag"]).timestamp()>time.time()
+          assert row["youtube_video_id"]=="-YcQ431AFMc" and row["title"]==script["display_title"]
+          assert hashlib.sha256(Path("reel.mp4").read_bytes()).hexdigest()==sha
+          print("Verified MP4, title and scheduled slot",sha)
+          PY
+          ffmpeg -loglevel error -ss 0.4 -i reel.mp4 -frames:v 1 -q:v 2 cover.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: |
+            reel.mp4
+            script.json
+            cover.jpg
+          retention-days: 3
