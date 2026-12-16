@@ -103,8 +103,32 @@ class GenerationTests(unittest.TestCase):
         parts=[]
         for i in (3,8):
             parts.extend([{"text":f"Scene {i}: narrated action"},{"inlineData":{"data":"test"}}])
-        ask.side_effect=[{"match":False},{"match":True}]
+        ok=dict(visible="boy leaps into river",cast=True,composition=True,action=True)
+        ask.side_effect=[dict(ok,action=False),ok]
         self.assertEqual(runner_ai.generate("review",lambda r: True,0,parts),{"approved":[8]})
+        ask.side_effect=[dict(ok,cast=False),dict(ok,composition=False)]
+        self.assertEqual(runner_ai.generate("review",lambda r: True,0,parts),{"approved":[]})
+
+    def test_portrait_dimensions(self):
+        from PIL import Image
+        import images, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"art.jpg"
+            for size in [(512,896),(1024,1024),(512,640)]:
+                Image.linear_gradient("L").resize(size).save(path)
+                self.assertEqual(images.portrait_candidate(path),size[1]>=700)
+                with Image.open(path) as art:
+                    if size[1]>=700:
+                        self.assertAlmostEqual(art.width/art.height,9/16,places=3)
+
+    def test_child_krishna_only_in_childhood_episode(self):
+        import images
+        scene=dict(characters=["Krishna","Kaliya"],image_prompt="Krishna dances on Kaliya")
+        prompt=images.short_prompt(dict(topic_title="Krishna subdues Kaliya"),scene)
+        self.assertIn("peacock feather",prompt)
+        self.assertIn("cobra",prompt)
+        self.assertNotIn("young blue-skinned boy",images.short_prompt(dict(topic_title="Krishna welcomes Sudama"),scene))
 
     @patch.object(backup_ai,"exhausted",False)
     @patch.object(backup_ai,"CF_ACCOUNT_ID","test")

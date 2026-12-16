@@ -47,12 +47,15 @@ def generate(prompt, validator, temperature=0.5, image_parts=()):
         for i in range(0,len(image_parts),2):
             desc=image_parts[i]["text"]
             number=int(re.match(r"Scene (\d+):",desc).group(1))
-            schema={"type":"object","required":["match"],"properties":{"match":{"type":"boolean"}}}
-            result=ask("Judge this illustrated scene against the expected action and cast. "
-                       "Set match to true only if the central action, location, deity form, age and attributes "
-                       "match. Reject incorrect anatomy, blank images, words and generic substitutes. "
+            keys=("action","cast","composition")
+            schema={"type":"object","required":["visible",*keys],"properties":{
+                "visible":{"type":"string"},**{key:{"type":"boolean"} for key in keys}}}
+            result=ask("First describe the visible pose and subjects in under 12 words in visible. "
+                       "action: is the exact narrated action happening in the correct setting? A static portrait cannot depict motion. "
+                       "cast: are all required characters, ages, deity forms and attributes correct? "
+                       "composition: are heads and bodies intact, no unintended duplicates, no lettering or blank areas? "
                        "If uncertain, return false. Expected: "+desc,schema,0,image_parts[i+1]["inlineData"]["data"])
-            if result.get("match") is True:
+            if result.get("visible") and all(result.get(key) is True for key in keys):
                 accepted.append(number)
         data={"approved":accepted}
     else:

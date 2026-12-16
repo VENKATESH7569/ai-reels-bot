@@ -8,7 +8,7 @@ from textutil import clean_text
 
 W, H = 1080, 1920
 WORK = "work"
-ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-maxrate", "5M", "-bufsize", "10M"]
+ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-maxrate", "8M", "-bufsize", "16M"]
 
 def run(cmd):
     p = subprocess.run(cmd, capture_output=True, text=True)

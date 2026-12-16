@@ -1,5 +1,5 @@
 """Generate one illustration per narrated scene, with per-scene provider fallback."""
-import base64, io, os, time, urllib.parse
+import base64, io, os, re, time, urllib.parse
 import requests
 from config import *
 from devotional import STYLE, ART_DIRS
@@ -36,7 +36,18 @@ def full_prompt(script, scene):
 def short_prompt(script, scene):
     """Place cast, action and art direction inside the model's short prompt budget."""
     shot = scene["image_prompt"]
-    return f"{shot} {cast_details(script,scene)}. Indian devotional illustration, rich jewel colours, fine brushwork, luminous rim lighting, single scene"
+    # Repeating the names in a second cast list often creates an extra figure.
+    if script.get("topic_title")=="Krishna subdues Kaliya":
+        shot=re.sub(r"(?i)(?:young )?(?:lord )?krishna\b","one small blue child Krishna in yellow dhoti with peacock feather",shot)
+        shot=re.sub(r"(?i)(?:giant )?(?:multi-hooded )?(?:serpent )?kaliya\b","giant black multi-hooded cobra",shot)
+        if "dancing" in shot.lower() and "hood" in shot.lower():
+            shot="Dynamic side view, one small blue child Krishna dancing barefoot atop raised black cobra hoods, one knee raised, yellow dhoti, peacock feather, splashing Yamuna river"
+    else:
+        for entry in cast_details(script,scene).split("; "):
+            name,sep,detail=entry.partition(": ")
+            if sep:
+                shot=re.sub(r"\b"+re.escape(name)+r"\b",lambda _:name+" ("+detail[:85]+")",shot,count=1,flags=re.I)
+    return f"{shot}. Indian devotional illustration, rich jewel colours, fine brushwork, luminous rim lighting, single scene"
 
 
 def _save(data, path):
@@ -44,9 +55,12 @@ def _save(data, path):
     return True
 
 # ---------------------------------------------------------------- tier 1: Cloudflare
+flux_limited=False
+
 def cloudflare(script, paths, seed):
+    global flux_limited
     import backup_ai
-    if backup_ai.exhausted or not (CF_ACCOUNT_ID and CF_API_TOKEN):
+    if flux_limited or backup_ai.exhausted or not (CF_ACCOUNT_ID and CF_API_TOKEN):
         return
     url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     hdr = {"Authorization": f"Bearer {CF_API_TOKEN}"}
@@ -57,12 +71,14 @@ def cloudflare(script, paths, seed):
             prompt = full_prompt(script, sc)
             if "flux_" in Path(paths[i]).name:
                 prompt = sc["image_prompt"] + ". " + prompt
-            body = {"prompt": prompt, "steps": 6, "width":832, "height":1472}
+            body = {"prompt": "Center all subjects in the middle half of the canvas. "+prompt,
+                    "steps": 6, "seed":(int(seed)+i)%2147483647}
             r = requests.post(url, headers=hdr, json=body, timeout=(15, 90))
             if r.ok and r.json().get("result", {}).get("image"):
                 got = _save(base64.b64decode(r.json()["result"]["image"]), paths[i])
             elif r.status_code == 429:
                 print("[img] Cloudflare rate or quota limit; trying fallback")
+                flux_limited=True
                 return
             else:
                 print(f"[img] cloudflare scene {i + 1}: HTTP {r.status_code}")
@@ -123,12 +139,12 @@ def local_sd(script, paths, seed):
             for attempt in range(3):
                 g = torch.Generator("cpu").manual_seed(seed + i + attempt * len(paths))
                 img = pipe(prompt=short_prompt(script, sc), num_inference_steps=6, guidance_scale=8.0,
-                           width=512, height=896, generator=g).images[0]
+                           width=512, height=768, generator=g).images[0]
                 grey = np.asarray(img.convert("L"))
                 if cast and len(faces.detectMultiScale(grey, 1.12, 6, minSize=(50, 50))) > len(cast):
                     print(f"[img] scene {i + 1}: extra visible faces, retrying")
                     continue
-                img.save(paths[i], quality=95)
+                img.save(paths[i], quality=97,subsampling=0)
                 print(f"[img] local scene {i + 1}/{len(paths)} done")
                 break
         except Exception as e:
@@ -146,6 +162,23 @@ def usable(path):
             return sum(levels[30:]) > pixels * 0.10 and max(levels) < pixels * 0.95
     except (OSError, ValueError):
         return False
+
+
+def portrait_candidate(path):
+    """Review the actual composition that will fill the phone screen."""
+    if not usable(path):
+        return False
+    with Image.open(path) as original:
+        rgb=ImageOps.exif_transpose(original).convert("RGB")
+        width=min(rgb.width,round(rgb.height*9/16))
+        height=min(rgb.height,round(width*16/9))
+        if width<400 or height<700:
+            return False
+        if rgb.size==(width,height):
+            return True
+        frame=ImageOps.fit(rgb,(width,height),method=Image.Resampling.LANCZOS)
+    frame.save(path,quality=97,subsampling=0)
+    return usable(path)
 
 
 def reviewed(script, indexes, paths):
@@ -166,7 +199,8 @@ def reviewed(script, indexes, paths):
                   "Accept only if visible action and setting match, and any depicted Hindu deity is "
                   "recognizable in the correct form, with appropriate age, features and attributes. "
                   "Reject dark blanks, placeholder cards, incorrect anatomy, generic people substituted "
-                  "for gods, or mismatched props. Return JSON with approved as a list of accepted scene numbers.")
+                  "for gods, mismatched props, cropped heads, doubled bodies and unrelated seated portraits. "
+                  "Reject a missing interaction even if the art is beautiful. Return JSON with approved as a list of accepted scene numbers.")
         prompt += ' Return exactly one JSON object like {"approved":[]} with only the accepted integer IDs. No explanation.'
         res = gemini_json(prompt, lambda r: isinstance(r.get("approved"), list) and
                           all(type(n) is int and n in [i+1 for i in group] for n in r["approved"]),
@@ -206,7 +240,7 @@ def generate_all(script, seed, workdir):
             offset=int(os.getenv("GITHUB_RUN_ID","0"))%1000003 + 10007*int(os.getenv("GITHUB_RUN_ATTEMPT","1"))
             offset+=dict(local=0,local_retry=10007,repair_one=20014,repair_two=30021)[name]
         provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), seed + offset)
-        candidates = [i for i in pending if usable(paths[i])]
+        candidates = [i for i in pending if portrait_candidate(paths[i])]
         print(f"[img] {name}: reviewing {len(candidates)} usable images")
         for start in range(0,len(candidates),2):
             for i in reviewed(script, candidates[start:start+2], paths):

@@ -9,7 +9,10 @@ ids = list(range(part,len(script["scenes"]),4))
 Path("options").mkdir(exist_ok=True)
 if os.getenv("SAMPLE")=="true":
     i=[1,2,5,6][part] % len(script["scenes"])
-    images.local_sd(dict(script,scenes=[script["scenes"][i]]),[f"options/{i:02}-0.jpg"],int(os.environ["GITHUB_RUN_ID"])%100000+part)
+    path=f"options/{i:02}-0.jpg"
+    images.local_sd(dict(script,scenes=[script["scenes"][i]]),[path],int(os.environ["GITHUB_RUN_ID"])%100000+part)
+    if not images.portrait_candidate(path):
+        raise RuntimeError("No usable portrait")
     sys.exit()
 for variant in range(3):
     selection = [dict(script["scenes"][i]) for i in ids]
@@ -27,3 +30,6 @@ for variant in range(3):
         images.STYLE="Detailed Hindu mythology calendar art, traditional Indian painting, golden light"
     paths=[f"options/{i:02}-{variant}.jpg" for i in ids]
     images.local_sd(item,paths,int(os.getenv("GITHUB_RUN_ID","1000"))%100000+100*variant+part*10)
+    for path in paths:
+        if not images.portrait_candidate(path):
+            Path(path).unlink(missing_ok=True)
