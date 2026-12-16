@@ -736,10 +736,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-16-morning",
   "run_id": "49702487184",
-  "time": 1797388427
+  "time": 1797388427,
+  "instagram_media_id": "17920671636500747",
+  "instagram_provider": "windsor"
  }
 ]
