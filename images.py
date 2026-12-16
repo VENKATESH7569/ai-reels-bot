@@ -9,21 +9,34 @@ from scriptgen import gemini_json
 
 W, H = 864, 1536
 
+IDENTITY = {
+    "Kaliya": "giant black cobra with many raised cobra hoods, serpent body",
+    "Hanuman": "divine monkey face, long curved tail, saffron dhoti, gold ornaments",
+    "Shiva": "ash-blue skin, crescent moon in matted topknot, third eye",
+    "Varaha": "boar head with white tusks, divine human torso",
+    "Narasimha": "lion head with full mane on divine human torso",
+}
+
+def cast_details(script,scene):
+    chars=script.get("characters") or {}
+    details=[]
+    for name in scene.get("characters") or []:
+        desc=IDENTITY.get(name) or chars.get(name,"")
+        if name=="Krishna" and any(x in script.get("topic_title","") for x in ("Kaliya","Govardhana","Yashoda")):
+            desc="young blue-skinned boy, black curls, peacock feather, yellow silk dhoti"
+        if desc:
+            details.append(f"{name}: {desc}")
+    return "; ".join(details)
+
 def full_prompt(script, scene):
-    chars = script.get("characters") or {}
-    names = scene.get("characters", [])
-    cdesc = "; ".join(f"{n}: {chars[n]}" for n in names if n in chars)
-    return (f"{STYLE}. {scene['image_prompt']}. Characters: {cdesc}. "
+    cdesc = cast_details(script,scene)
+    return (f"{scene['image_prompt']}. Characters: {cdesc}. {STYLE}. Single continuous scene, edge-to-edge portrait, clear silhouette, painted rim light. "
             "Masterpiece, sharp focus, rich detail, professional composition, vertical 9:16, no text, no letters, no watermark")[:1500]
 
 def short_prompt(script, scene):
     """Place cast, action and art direction inside the model's short prompt budget."""
-    chars = script.get("characters") or {}
     shot = scene["image_prompt"]
-    for name in scene.get("characters") or []:
-        if name in chars and name in shot:
-            shot = shot.replace(name, f"{name} ({chars[name].split(',')[0]})", 1)
-    return f"{STYLE}. {shot}"
+    return f"{shot} {cast_details(script,scene)}. Indian devotional illustration, rich jewel colours, fine brushwork, luminous rim lighting, single scene"
 
 
 def _save(data, path):
@@ -44,7 +57,7 @@ def cloudflare(script, paths, seed):
             prompt = full_prompt(script, sc)
             if "flux_" in Path(paths[i]).name:
                 prompt = sc["image_prompt"] + ". " + prompt
-            body = {"prompt": prompt, "steps": 6}
+            body = {"prompt": prompt, "steps": 6, "width":832, "height":1472}
             r = requests.post(url, headers=hdr, json=body, timeout=(15, 90))
             if r.ok and r.json().get("result", {}).get("image"):
                 got = _save(base64.b64decode(r.json()["result"]["image"]), paths[i])
@@ -109,8 +122,8 @@ def local_sd(script, paths, seed):
             cast = sc.get("characters", [])
             for attempt in range(3):
                 g = torch.Generator("cpu").manual_seed(seed + i + attempt * len(paths))
-                img = pipe(prompt=short_prompt(script, sc), num_inference_steps=5, guidance_scale=8.0,
-                           width=512, height=640, generator=g).images[0]
+                img = pipe(prompt=short_prompt(script, sc), num_inference_steps=6, guidance_scale=8.0,
+                           width=512, height=896, generator=g).images[0]
                 grey = np.asarray(img.convert("L"))
                 if cast and len(faces.detectMultiScale(grey, 1.12, 6, minSize=(50, 50))) > len(cast):
                     print(f"[img] scene {i + 1}: extra visible faces, retrying")

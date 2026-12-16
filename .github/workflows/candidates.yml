@@ -2,6 +2,10 @@ name: Generate replacement illustrations
 on:
   workflow_dispatch:
     inputs:
+      sample:
+        description: Test one portrait per worker
+        type: boolean
+        default: false
       source:
         description: Saved artwork inspection run
         required: true
@@ -36,6 +40,8 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
       - run: python -u candidates.py ${{ matrix.part }}
+        env:
+          SAMPLE: ${{ inputs.sample }}
       - uses: actions/upload-artifact@v4
         with:
           name: options-${{ matrix.part }}

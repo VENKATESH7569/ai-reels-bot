@@ -7,6 +7,10 @@ part = int(sys.argv[1])
 script=json.loads(Path("saved/story.json").read_text(encoding="utf8"))["story"]
 ids = list(range(part,len(script["scenes"]),4))
 Path("options").mkdir(exist_ok=True)
+if os.getenv("SAMPLE")=="true":
+    i=[1,2,5,6][part] % len(script["scenes"])
+    images.local_sd(dict(script,scenes=[script["scenes"][i]]),[f"options/{i:02}-0.jpg"],int(os.environ["GITHUB_RUN_ID"])%100000+part)
+    sys.exit()
 for variant in range(3):
     selection = [dict(script["scenes"][i]) for i in ids]
     item = dict(script,scenes=selection)
