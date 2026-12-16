@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: python3 publishing_state.py load
       - run: pip install requests cryptography
       - name: Read YouTube status and verify ReelScope media
         env:

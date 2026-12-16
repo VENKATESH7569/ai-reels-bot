@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: python3 publishing_state.py load
       - run: python3 -m pip install requests
       - name: Verify local fallback with no cloud credentials or publishing access
         run: |

@@ -82,7 +82,8 @@ def wake(repo,day,at):
         return
     try:
         # A waiting job's checkout can predate an earlier attempt by hours.
-        content = gh("api",f"repos/{repo}/contents/posted.json?ref=main","-H","Accept: application/vnd.github.raw+json")
+        from publishing_state import branch
+        content = gh("api",f"repos/{repo}/contents/posted.json?ref={branch(repo)}","-H","Accept: application/vnd.github.raw+json")
         missing, problems = check(day,json.loads(content))
         if at == TIMES[-1]:
             if problems:

@@ -35,6 +35,7 @@ jobs:
         with:
           ref: refs/heads/main
           persist-credentials: false
+      - run: python3 publishing_state.py load
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

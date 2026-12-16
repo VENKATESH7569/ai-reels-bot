@@ -31,6 +31,9 @@ def queue():
 
 
 def refresh():
+    import publishing_state
+    if publishing_state.enabled():
+        return publishing_state.load()
     subprocess.run(["git", "pull", "--ff-only", "origin", "main"], check=True)
 
 
@@ -42,6 +45,8 @@ def released(tag):
 
 
 def release():
+    import publishing_state
+    publishing_state.load()
     import requests
     import uploaders
     tag = os.environ["PUBLISH_TAG"]
@@ -132,6 +137,11 @@ def save_receipt(tag,media_id,provider):
     row.pop("instagram_container", None)
     row["instagram_media_id"] = media_id
     Path("posted.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf8")
+    import publishing_state
+    if publishing_state.enabled():
+        publishing_state.save()
+        # Previously dispatched runners still have a final git-add step on main.
+        subprocess.run(["git","restore","--","posted.json","series.json"],check=True)
 
 
 if __name__ == "__main__":

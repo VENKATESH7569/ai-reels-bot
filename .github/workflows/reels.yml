@@ -48,6 +48,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.batch_day != '' && 'main' || github.ref }}
+      - id: history
+        run: python3 publishing_state.py load
       - name: Preview the prepared reel for the requested slot
         if: inputs.dry_run == 'true' && inputs.slot != ''
         env:
@@ -202,8 +204,12 @@ jobs:
           path: render-progress
           key: scenes-v1-${{ env.PUBLISH_TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save posted history and series state
-        if: always()
+        if: always() && steps.history.outcome == 'success' && inputs.dry_run != 'true' && github.ref == 'refs/heads/main'
         run: |
+          if [[ "${{ github.repository }}" == "VENKATESH7569/ai-reels-bot" ]]; then
+            python3 publishing_state.py save
+            exit 0
+          fi
           git config user.name "reels-bot"; git config user.email "bot@users.noreply.github.com"
           git add posted.json
           [ -f series.json ] && git add series.json || true
@@ -257,6 +263,7 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: python -u release_morning.py release
       - name: Save Instagram receipt
+        if: github.repository != 'VENKATESH7569/ai-reels-bot'
         run: |
           git config user.name "reels-bot"
           git config user.email "bot@users.noreply.github.com"
