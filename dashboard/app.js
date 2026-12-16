@@ -125,6 +125,9 @@ function modal(html){
  $('detail').showModal()
 }
 let openReceipt
+function receiptKey(r){
+ return r.ig?'ig:'+r.ig:r.igMediaId||(r.yt?'yt:'+r.yt:null)
+}
 function platformDetails(r){
  return names.map((n,i)=>{let a=r[platforms[i]],url=link(r,i)
  return `<section><div class="badges">${logo(i)} ${n} ${url?action(url,'Open'):''}</div>${r.sources?`<small>${[0,1].map(j=>{let d=r.updated?.[platforms[i]+j];return keys[j]+' '+(d?esc(r.sources[platforms[i]+j]==='Windsor.ai'?'Windsor snapshot':r.sources[platforms[i]+j]||r.sources[platforms[i]]||'')+' · '+time(d)+', '+hour(d)+' IST':'pending')}).join(' · ')}</small>`:''}${a?`<div class="numbers">${a.map((v,j)=>`<div>${fmt(v)}<small>${['Views','Likes','Comments'][j]}</small></div>`).join('')}</div>`:`<p>${r.platforms.includes(platforms[i])?'Published · Waiting for platform counts':'No confirmed upload'}</p>`}${i===1&&r.saves!=null&&r.shares!=null?`<small>${fmt(r.saves)} saves · ${fmt(r.shares)} shares</small>`:''}</section>`}).join('')
@@ -132,14 +135,14 @@ function platformDetails(r){
 function refreshDetails(){
  if(!openReceipt||!$('detail').open)return
  const target=$('liveCounts')
- const row=data.rows.find(r=>r.igMediaId===openReceipt)
+ const row=data.rows.find(r=>receiptKey(r)===openReceipt)
  if(row&&target){
    const html=platformDetails(row)
    if(target.innerHTML!==html)target.innerHTML=html
  }
 }
 function details(r,play){
- openReceipt=r.igMediaId
+ openReceipt=receiptKey(r)
  let upcoming=r===data.prepared
  modal(`<div class="details"><div class="media">${r.movie?`<video controls playsinline ${play?'autoplay':''} poster="${img(r)}" src="${r.movie}"></video>`:photo(r)}</div><div class="info"><small>${upcoming?'Prepared':status(r)} · ${time(r.date)} · ${hour(r.date)} IST</small><h2>${esc(r.topic)}</h2><p>${esc(r.title)}</p>
  ${upcoming?'<p>Queued for both platforms. Publication has not been confirmed.</p>':'<div id="liveCounts">'+platformDetails(r)+'</div>'}
@@ -168,7 +171,8 @@ function render(){
      return names[i]+' · '+views+'/'+n+' views and '+likes+'/'+n+' likes checked'
    })
    $('sources').hidden=false
-   $('sources').textContent=descriptions.join('   /   ')+'. Instagram views may be cached by Windsor.'
+   const cached=data.rows.some(r=>r.sources?.instagram0==='Windsor.ai')
+   $('sources').textContent=descriptions.join('   /   ')+(cached?'. Some Instagram views come from Windsor.':'.')
  }
  $('body').innerHTML=page==='schedule'?schedule():page==='uploads'?library():allRows.length?overview(allRows):!isOwner&&!data.rows.length?'':'<p class="card empty">No uploads in this period. Try All uploads.</p>'
  if(page==='schedule')showPosters()
@@ -225,6 +229,6 @@ function checkReport(){
  if(Date.now()-lastCheck>=(isOwner?30000:300000))sync({background:true})
 }
 startLogin()
-setInterval(checkReport,15000)
+setInterval(checkReport,5000)
 document.addEventListener('visibilitychange',checkReport)
 window.addEventListener('focus',checkReport)

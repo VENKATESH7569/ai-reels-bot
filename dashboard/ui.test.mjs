@@ -113,3 +113,21 @@ test('failed video links to its workflow without a fake preview',async()=>{
  assert.ok(html.includes('Generation or upload failed')&&html.includes('/actions/runs/123'))
  assert.ok(!html.includes('Awaiting preparation'))
 })
+
+test('older Reels keep refreshing by shortcode when media IDs are missing',async()=>{
+ const t=tab(new Map())
+ await t.run("credential='demo';sync()")
+ t.el('detail').open=true
+ t.run("data.rows[0].ig='abc';openReceipt=receiptKey(data.rows[0]);data.rows.reverse()")
+ t.run("Object.assign(data.rows.find(r=>r.ig==='abc'),{igMediaId:'123',instagram:[78,7,0]});refreshDetails()")
+ assert.match(t.el('liveCounts').innerHTML,/78<small>Views/)
+ assert.match(t.el('liveCounts').innerHTML,/7<small>Likes/)
+ t.run("document.activeElement={matches:()=>false};lastCheck=Date.now()-31000;checkReport()")
+ await tick()
+ assert.equal(t.requests.length,2)
+})
+test('direct Instagram readings take precedence over cached views',()=>{
+ const t=tab(new Map())
+ const r=t.run("(()=>{const r={instagram:[12,0,0],sources:{instagram0:'Instagram'},updated:{},igSnapshot:{instagram0:{value:102,at:'earlier'}}};reconcileInstagram(r);return r})()")
+ assert.equal(r.instagram[0],12)
+})
