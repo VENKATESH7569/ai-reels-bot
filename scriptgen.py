@@ -103,9 +103,15 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=(), backup=None)
         _cooldown = time.monotonic()+300
     from backup_ai import generate
     print("[backup] switching to Workers AI")
-    if backup:
-        return backup(generate)
-    return generate(prompt, validator, temperature, image_parts)
+    try:
+        if backup:
+            return backup(generate)
+        return generate(prompt, validator, temperature, image_parts)
+    except RuntimeError:
+        if os.getenv("RUNNER_ENVIRONMENT")!="github-hosted":
+            raise
+        from runner_ai import generate as local
+        return backup(local) if backup else local(prompt,validator,temperature,image_parts)
 
 # ---------------------------------------------------------------- shared rules
 RULES = """
