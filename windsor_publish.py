@@ -72,6 +72,12 @@ class Windsor:
             raise RuntimeError("Unexpected Instagram publishing schema")
         print("Verified Windsor Instagram account and Reel action")
 
+    def publish(self,params):
+        # Exactly one network attempt. Never repeat on timeout or ambiguous reply.
+        result=self.tool("execute_action",connector="instagram",account=self.account,
+                         action="create_video_post",params=params)
+        return media_id(result,self.account)
+
     def recent(self,day):
         data=self.tool("get_data",connector="instagram",accounts=[self.account],
                        fields=["date","media_id","media_permalink","media_caption"],
@@ -81,6 +87,64 @@ class Windsor:
         if data.get("total_rows",len(data["data"]))!=len(data["data"]):
             raise RuntimeError("Incomplete media history")
         return data["data"]
+
+
+def media_id(reply,account):
+    if isinstance(reply,dict):
+        if reply.get("error") or reply.get("success") is False:
+            raise RuntimeError("Windsor reported an error, reconcile before retrying")
+        if "result" in reply:
+            return media_id(reply["result"],account)
+        value=str(reply.get("media_id",""))
+        if value.isdigit() and value!=account:
+            return value
+    if isinstance(reply,str):
+        match=re.search(r"Published video post.*?account (\d+)\. Media id: (\d+)",reply,re.I|re.S)
+        if match and match[1]==account and match[2]!=account:
+            return match[2]
+    raise RuntimeError("Missing publication receipt, reconcile with Instagram before retrying")
+
+
+def check_recent(items,history,tag,caption):
+    day=tag.split("/")[-1][:10]
+    other={str(r["instagram_media_id"]) for r in history if r.get("instagram_media_id")
+           and r.get("slot_tag")!=tag}
+    for item in items:
+        if str(item.get("media_id")) in other:
+            continue
+        if item.get("date")==day and ("/reel/" in str(item.get("media_permalink",""))
+                                      or item.get("media_caption")==caption):
+            raise RuntimeError("Unmatched Reel already on Instagram for this day. Check manually.")
+
+
+def deliver(path,script,tag,history,epoch):
+    import time
+    import uploaders
+    from morning import wait_until
+    if not tag or any(r.get("slot_tag")==tag and ("instagram" in r.get("platforms",[]) or r.get("instagram_media_id"))
+                      for r in history):
+        raise RuntimeError("Missing slot or existing Instagram receipt")
+    client=Windsor()
+    client.verify()
+    url=uploaders.host_video(path)
+    for delay in (0,4,8,15):
+        time.sleep(delay)
+        with requests.get(url,headers={"Range":"bytes=0-127"},stream=True,timeout=20) as probe:
+            if probe.ok and b"ftyp" in next(probe.iter_content(128),b""):
+                break
+    else:
+        raise RuntimeError("Public video URL unavailable")
+    wait_until(epoch-90)
+    client=Windsor()
+    client.verify()
+    text=uploaders.caption(script,"instagram")
+    check_recent(client.recent(tag.split("/")[-1][:10]),history,tag,text)
+    params=dict(video_url=url,caption=text,thumb_offset=int(script.get("cover_frame_ms",600)),
+                share_to_feed=True,is_ai_generated=True)
+    wait_until(epoch-8)
+    uploaders.reserve_instagram(tag)
+    wait_until(epoch)
+    return client.publish(params)
 
 
 if __name__=="__main__":

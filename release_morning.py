@@ -52,8 +52,19 @@ def release():
     if released(tag):
         print("Instagram request already reserved. No repost.")
         return
-    _, row = record(tag)
-    if not row or "instagram" in row["platforms"]:
+    rows, row = record(tag)
+    if not row or "instagram" in row["platforms"] or row.get("instagram_media_id"):
+        return
+    if os.getenv("IG_PROVIDER")=="windsor" or row.get("instagram_provider")=="windsor":
+        from windsor_publish import deliver
+        wait_until(epoch-600)
+        refresh()
+        rows,row=record(tag)
+        if released(tag) or row.get("instagram_media_id"):
+            return
+        script=download_reviewed(row,tag)
+        media_id=deliver("recovery/reel.mp4",script,tag,rows,epoch)
+        save_receipt(tag,media_id,"windsor")
         return
     # Check the existing container ahead of time, leaving room to rebuild if expired.
     print("Waiting for final checks for", deadline.astimezone(IST).isoformat())
@@ -92,8 +103,30 @@ def release():
     wait_until(epoch-8)
     # The existing GitHub tag is claimed atomically before this single irreversible call.
     media_id = uploaders.publish_instagram(api, user_id, headers, cid, release_at=epoch)
+    save_receipt(tag,media_id,"meta")
+
+
+def download_reviewed(row,tag):
+    from hashlib import sha256
+    if row.get("slot_tag")!=tag or not str(row["run_id"]).isdigit():
+        raise RuntimeError("Unexpected slot for scheduled video")
+    subprocess.run(["gh","run","download",str(row["run_id"]),"-n","reel","-D","recovery"],check=True,timeout=160)
+    script=json.loads(Path("recovery/script.json").read_text(encoding="utf8"))
+    if script["display_title"]!=row["title"] or script.get("topic_title")!=row.get("topic"):
+        raise RuntimeError("Saved story changed")
+    digest=sha256(Path("recovery/reel.mp4").read_bytes()).hexdigest()
+    if digest!=row.get("video_sha256"):
+        raise RuntimeError("Scheduled MP4 checksum mismatch")
+    return script
+
+
+def save_receipt(tag,media_id,provider):
     refresh()
     rows, row = record(tag)
+    if row.get("instagram_media_id") and str(row["instagram_media_id"])!=str(media_id):
+        raise RuntimeError("Existing receipt differs, reconcile without reposting")
+    row["instagram_provider"]=provider
+    row.pop("instagram_queued",None)
     if "instagram" not in row["platforms"]:
         row["platforms"].append("instagram")
     row.pop("instagram_container", None)

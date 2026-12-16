@@ -171,13 +171,17 @@ def reservation_sha():
                                     "--jq",".object.sha"],text=True,timeout=12).strip()
 
 
-def publish_instagram(api, user_id, headers, cid, release_at=None):
-    tag = os.environ.get("PUBLISH_TAG")
+def reserve_instagram(tag):
     if tag:
         # Reserve the irreversible request separately so a lost response cannot cause a repost.
         subprocess.run(["gh", "api", "-X", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/git/refs",
                         "-f", f"ref=refs/tags/instagram-publish/{tag}", "-f",
                         f"sha={reservation_sha()}", "--silent"], check=True)
+
+
+def publish_instagram(api, user_id, headers, cid, release_at=None):
+    tag = os.environ.get("PUBLISH_TAG")
+    reserve_instagram(tag)
     if release_at is not None:
         from morning import wait_until
         wait_until(release_at)
@@ -204,7 +208,7 @@ def check_empty_slot(tag):
         when=datetime.fromisoformat(stamp.replace("Z","+00:00"))
         return "reels-slots/"+current_slot(when).replace(" ","-")==tag
     channel=os.environ["YT_CHANNEL_ID"]
-    if os.getenv("YOUTUBE_ONLY")!="true":
+    if os.getenv("YOUTUBE_ONLY")!="true" and os.getenv("IG_PROVIDER")!="windsor":
         check_instagram_history(same_slot)
     return check_youtube_history(channel,same_slot)
 

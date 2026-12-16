@@ -28,7 +28,12 @@ def main():
         if "cover_frame_ms" not in script:
             video.add_cover("recovery/reel.mp4", script)
             video.check_picture("recovery/reel.mp4")
-        record["instagram_media_id"] = uploaders.upload_instagram("recovery/reel.mp4", script)
+        if os.getenv("IG_PROVIDER")=="windsor":
+            from windsor_publish import deliver
+            record["instagram_media_id"]=deliver("recovery/reel.mp4",script,os.environ["PUBLISH_TAG"],posted,time.time())
+            record["instagram_provider"]="windsor"
+        else:
+            record["instagram_media_id"] = uploaders.upload_instagram("recovery/reel.mp4", script)
         record["platforms"].append("instagram")
         with open(POSTED, "w", encoding="utf-8") as dest:
             json.dump(posted, dest, indent=1, ensure_ascii=False)
@@ -127,7 +132,25 @@ def main():
 
         except Exception as e: print("[youtube] FAILED:", e)
     solo = os.getenv("YOUTUBE_ONLY")=="true" and bool(os.getenv("REVIEW_SHA"))
-    if not solo and (IG_DIRECT_TOKEN or (IG_ACCESS_TOKEN and IG_USER_ID)):
+    if not solo and os.getenv("IG_PROVIDER")=="windsor":
+        from windsor_publish import Windsor, deliver
+        from hashlib import sha256
+        from pathlib import Path
+        pending["instagram_provider"]="windsor"
+        pending["video_sha256"]=sha256(Path(path).read_bytes()).hexdigest()
+        if early:
+            pending["instagram_queued"]=True
+            try:
+                Windsor().verify()
+            except Exception as exc:
+                print("::warning::Windsor preflight unavailable, release will recheck",type(exc).__name__)
+        else:
+            try:
+                pending["instagram_media_id"]=deliver(path,script,tag,posted,time.time())
+                done.append("instagram")
+            except Exception as exc:
+                print("::error::Windsor delivery unconfirmed",type(exc).__name__)
+    elif not solo and (IG_DIRECT_TOKEN or (IG_ACCESS_TOKEN and IG_USER_ID)):
         try:
             if early:
                 _, _, _, cid = uploaders.prepare_instagram(path, script)
@@ -137,7 +160,7 @@ def main():
                 pending["instagram_media_id"] = uploaders.upload_instagram(path, script)
                 done.append("instagram")
         except Exception as e: print("[instagram] FAILED:", e)
-    if not done and not pending.get("instagram_container"):
+    if not done and not (pending.get("instagram_container") or pending.get("instagram_queued")):
         sys.exit("nothing was uploaded")
     series.after_post(state, plan, script)
     series.save(state)
@@ -148,7 +171,7 @@ def main():
     json.dump(posted[-300:], open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("PUBLISH_SLOT"):
         missing = {"youtube", "instagram"} - set(done)
-        if solo or pending.get("instagram_container"):
+        if solo or pending.get("instagram_container") or pending.get("instagram_queued"):
             missing.discard("instagram")
         if missing:
             sys.exit("Scheduled upload incomplete. Missing: " + ", ".join(sorted(missing)))

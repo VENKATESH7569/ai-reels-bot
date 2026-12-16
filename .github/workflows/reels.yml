@@ -162,6 +162,9 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          IG_PROVIDER: ${{ vars.IG_PROVIDER }}
+          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
+          WINDSOR_INSTAGRAM_ACCOUNT: ${{ vars.WINDSOR_INSTAGRAM_ACCOUNT }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
           IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
@@ -224,6 +227,9 @@ jobs:
         env:
           PUBLISH_TAG: ${{ needs.make-and-post.outputs.tag }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IG_PROVIDER: ${{ vars.IG_PROVIDER }}
+          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
+          WINDSOR_INSTAGRAM_ACCOUNT: ${{ vars.WINDSOR_INSTAGRAM_ACCOUNT }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_DIRECT_TOKEN: ${{ secrets.IG_DIRECT_TOKEN }}
           IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}

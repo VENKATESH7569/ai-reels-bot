@@ -63,7 +63,7 @@ def check(day, rows):
         when = row.get("youtube_publish_at")
         if not row.get("youtube_video_id") or not when or datetime.fromisoformat(when.replace("Z","+00:00")) != target(tag):
             problems.append(slot+" YouTube schedule unconfirmed")
-        if not (row.get("instagram_container") or row.get("instagram_media_id")):
+        if not (row.get("instagram_container") or row.get("instagram_media_id") or (row.get("instagram_queued") and row.get("video_sha256"))):
             problems.append(slot+" Instagram preparation unconfirmed")
     return missing, problems
 
