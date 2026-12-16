@@ -19,6 +19,20 @@ jobs:
         with:
           path: ~/.cache/story-motion
           key: story-motion-v1
+      - if: github.ref == 'refs/heads/main'
+        env:
+          KALIYA_RIG_KEY: ${{ secrets.KALIYA_RIG_KEY }}
+        run: python restore_rig.py
+      - if: hashFiles('private-art/kaliya/0.png') != ''
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from kaliya_pipeline import stage
+          actor = stage(Path("private-art/kaliya"))
+          for action in ("dance", "jump", "mercy"):
+              assert (actor.frame(action, .2, 3) != actor.frame(action, .6, 3)).any(), action
+          print("Custom rig motion verified")
+          PY
       - run: python -u motion_trial.py
         env:
           AUTO_CHARACTER_MOTION: '1'

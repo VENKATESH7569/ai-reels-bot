@@ -138,6 +138,12 @@ jobs:
         with:
           path: ~/.cache/story-motion
           key: story-motion-v1
+      - name: Restore optional custom character layers
+        if: github.ref == 'refs/heads/main' && steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
+        continue-on-error: true
+        env:
+          KALIYA_RIG_KEY: ${{ secrets.KALIYA_RIG_KEY }}
+        run: python restore_rig.py
       - name: Restore reviewed scenes for the same batch slot
         if: env.STAGE_RELEASE == '1' && steps.slot.outputs.skip != 'true'
         uses: actions/cache/restore@v4
