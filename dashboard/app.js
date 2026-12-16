@@ -117,7 +117,7 @@ function schedule(){
  ${r?.poster?'<img hidden id="poster'+r.id+'" alt="Scheduled cover">':''}
  <div>${i?'Evening':'Morning'} · ${time(next)}<h2>${hour(next)}</h2>
  <div class="badges">${logo(0)} YouTube ${logo(1)} Instagram</div>
- ${upcomingCard(r)}</div></article>`
+ ${upcomingCard(r,isOwner&&data.generation?.[day(next)+(i?'-evening':'-morning')])}</div></article>`
  }).join('')}</div><div class="subhead"><h2>Recent publishing slots</h2>${action('https://github.com/'+data.repo+'/actions','Workflow runs')}</div>${table(data.rows.filter(r=>r.slot).slice(0,8))}`
 }
 function modal(html){

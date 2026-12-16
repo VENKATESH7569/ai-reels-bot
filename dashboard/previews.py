@@ -107,3 +107,26 @@ def schedule(repo,history,rows,previous,now,build_site):
                     raise RuntimeError('Keep previous working deployment') from None
         upcoming.append(item)
     return upcoming,assets,build_site
+
+def generation_status(repo, previous):
+    if not os.getenv("GH_TOKEN"):
+        return {}
+    try:
+        raw = subprocess.check_output(["gh","api",f"repos/{repo}/actions/workflows/reels.yml/runs?branch=main&per_page=30"],
+                                      timeout=15,stderr=subprocess.DEVNULL)
+        state = {}
+        legacy = json.loads(os.getenv("LEGACY_BATCH_RUNS") or "{}")
+        for run in json.loads(raw)["workflow_runs"]:
+            match = re.fullmatch(r"Reel (\d{4}-\d\d-\d\d) (morning|evening) (?:0[456]:00|manual) publish",run["display_title"])
+            slot = "-".join(match.groups()) if match else legacy.get(str(run["id"]))
+            if not slot:
+                continue
+            if slot in state:
+                continue
+            status = run["status"]
+            if status=="completed":
+                status = run["conclusion"]
+            state[slot] = {"state":status,"run":str(run["id"])}
+        return state
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return previous.get("generation",{})

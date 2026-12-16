@@ -1,4 +1,5 @@
 name: Auto AI Reels
+run-name: "Reel ${{ inputs.batch_day }} ${{ inputs.slot }} ${{ inputs.attempt || 'manual' }} ${{ inputs.dry_run == 'true' && 'preview' || 'publish' }}"
 on:
   workflow_dispatch:
     inputs:
@@ -7,6 +8,9 @@ on:
         default: ""
       batch_day:
         description: "Internal 04/05/06 IST batch date (leave blank for manual use)"
+        default: ""
+      attempt:
+        description: "Internal attempt time in IST"
         default: ""
       follow_evening:
         description: "Internal batch continuation"
@@ -218,11 +222,12 @@ jobs:
       - name: Start evening render using updated story history
         env:
           DAY: ${{ inputs.batch_day }}
+          ATTEMPT: ${{ inputs.attempt }}
           GH_TOKEN: ${{ github.token }}
         run: |
           export TZ=Asia/Kolkata
-          [[ "$DAY" == "$(date +%F)" && "$(date +%H)" =~ ^0[456]$ ]] || exit 1
-          gh workflow run reels.yml --ref main -R "$GITHUB_REPOSITORY" -f batch_day="$DAY" -f slot=evening -f dry_run=false
+          [[ "$DAY" == "$(date +%F)" && "$(date +%H)" =~ ^0[4567]$ ]] || exit 1
+          gh workflow run reels.yml --ref main -R "$GITHUB_REPOSITORY" -f batch_day="$DAY" -f slot=evening -f attempt="$ATTEMPT" -f dry_run=false
 
   alert-release:
     needs: [make-and-post, morning-release]
@@ -239,3 +244,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.make-and-post.outputs.tag }}
         run: python3 batch.py alert
+
+  alert-generation:
+    needs: make-and-post
+    if: >-
+      always() && github.ref == 'refs/heads/main' && inputs.dry_run == 'false' &&
+      inputs.attempt == '06:00' && needs.make-and-post.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Notify owner when the last attempt fails
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAY: ${{ inputs.batch_day }}
+          SLOT: ${{ inputs.slot }}
+        run: python3 batch.py generation-failed

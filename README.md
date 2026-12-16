@@ -4,7 +4,7 @@
 
 ## Advance scheduling
 
-The daily video batch checks the latest saved upload records at 04:00, 05:00 and 06:00 IST. It starts the morning build first when both are missing, then the evening build using fresh story history. Once both videos are staged, later checks skip generation. The 07:25 check only audits preparation. It opens a GitHub issue assigned to the repository owner if any video, YouTube schedule or Instagram container is unconfirmed. A failed Instagram release also raises an issue. Notifications follow GitHub settings. Public issues include only the affected slot, check result and links.
+The daily video batch checks the latest saved upload records at 04:00, 05:00 and 06:00 IST. It starts the morning build first when both are missing, then the evening build using fresh story history. Once both videos are staged, later checks skip generation. A failed 06:00 build immediately opens an assigned GitHub issue for that slot. The 07:25 check separately audits preparation. It opens a GitHub issue assigned to the repository owner if any video, YouTube schedule or Instagram container is unconfirmed. A failed Instagram release also raises an issue. Notifications follow GitHub settings. Public issues include only the affected slot, check result and links.
 
 The project uses Gemini for scripts and image review, with Cloudflare Workers AI Gemma as backup. Both must pass the same checks. FLUX or a local model generates images. Speech uses Gemini TTS with Edge TTS as backup. YouTube receives private scheduled uploads. Instagram containers are released at 07:45 and 19:30 IST. A partial upload never authorizes a second upload of the whole video. Platform delays, outages and free quotas can affect publication.
 

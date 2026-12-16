@@ -51,6 +51,7 @@ jobs:
           CHANNEL_NAME: ${{ vars.CHANNEL_NAME }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
           IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
+          LEGACY_BATCH_RUNS: ${{ vars.LEGACY_BATCH_RUNS }}
           PREPARED_SLOT: ${{ vars.PREPARED_SLOT }}
           PREPARED_REEL_RUN: ${{ vars.PREPARED_REEL_RUN }}
           WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}

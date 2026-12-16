@@ -35,7 +35,11 @@ async function showPosters(){
     }catch{image.hidden=true}
   }
 }
-function upcomingCard(r){
+function upcomingCard(r,job){
+  if(!r&&job&&/^\d+$/.test(job.run)){
+    const label=({failure:'Generation or upload failed',cancelled:'Generation cancelled',timed_out:'Generation timed out',in_progress:'Preparing video',waiting:'Checking release status',success:'Waiting for upload confirmation'})[job.state]||'Generation queued'
+    return `<p>${esc(label)}</p>${action('https://github.com/'+data.repo+'/actions/runs/'+job.run,'View workflow')}`
+  }
   if(!r)return '<p>Awaiting preparation</p><small>The preview will appear after rendering.</small>'
   return `<div class="story"><h3>${esc(r.topic)}</h3>
   ${r.title&&r.title!==r.topic?'<p>'+esc(r.title)+'</p>':''}

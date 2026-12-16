@@ -82,3 +82,11 @@ test('owner can open the scheduled story with both captions',async()=>{
  await t.run('previewDetails(data.upcoming[0])')
  for(const part of ['<video controls','Shorts description','IG caption','00:33','8 scenes'])assert.ok(t.el('detail').innerHTML.includes(part))
 })
+
+test('failed video links to its workflow without a fake preview',async()=>{
+ const t=tab(new Map())
+ await t.run("credential='demo';sync()")
+ const html=t.run("upcomingCard(null,{run:'123',state:'failure'})")
+ assert.ok(html.includes('Generation or upload failed')&&html.includes('/actions/runs/123'))
+ assert.ok(!html.includes('Awaiting preparation'))
+})

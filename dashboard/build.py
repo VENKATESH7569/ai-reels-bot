@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import requests
 from server import ART, IST
-from previews import schedule
+from previews import schedule, generation_status
 
 env = os.getenv
 repo = env('GITHUB_REPOSITORY','')
@@ -215,7 +215,7 @@ def build():
         with open(env('GITHUB_OUTPUT'),'a') as out:print('deploy='+str(build_site).lower(),file=out)
     dates=[d for r in rows for d in r.get('updated',{}).values() if d]
     output=dict(rows=rows,repo=repo,channel=env('CHANNEL_NAME') or repo.split('/')[0],handle=env('IG_EXPECTED_USERNAME'),
-                upcoming=upcoming,prepared=None,
+                upcoming=upcoming,prepared=None,generation=generation_status(repo,previous),
                 sync=time.time(),online=True,asof=max(dates,default=None))
     # A short-lived signing key fallback needs far fewer refreshes than the counters.
     key_sync=previous.get('key_sync',0)

@@ -86,7 +86,7 @@ def wake(repo,day,at):
             print("Prepare",missing)
             print(gh("workflow","run","reels.yml","--ref","main","-R",repo,
                      "-f","batch_day="+day,"-f","slot="+missing[0],"-f","dry_run=false",
-                     "-f","follow_evening="+str(len(missing)==2).lower()))
+                     "-f","attempt="+at,"-f","follow_evening="+str(len(missing)==2).lower()))
         else:
             print("Both videos already rendered. No generation.")
     finally:
