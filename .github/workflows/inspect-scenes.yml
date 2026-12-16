@@ -1,0 +1,28 @@
+name: Review saved artwork
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        required: true
+        description: IST date and slot
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: render-progress
+          key: scenes-v1-reels-slots/${{ inputs.slot }}-
+          restore-keys: |
+            scenes-v1-reels-slots/${{ inputs.slot }}-
+          fail-on-cache-miss: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: progress
+          path: |
+            render-progress/story.json
+            render-progress/*/*.jpg
+          retention-days: 1
+          if-no-files-found: error
