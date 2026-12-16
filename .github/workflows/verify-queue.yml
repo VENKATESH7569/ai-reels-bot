@@ -1,0 +1,57 @@
+name: Check scheduled videos and live owner previews
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main' && vars.DASHBOARD_REPOSITORY == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install requests cryptography
+      - name: Read YouTube status and verify ReelScope media
+        env:
+          API: ${{ vars.REELSCOPE_API }}
+          KEY: ${{ secrets.REELSCOPE_PUBLISH_KEY }}
+          CLIENT: ${{ secrets.YT_CLIENT_ID }}
+          SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          REFRESH: ${{ secrets.YT_REFRESH_TOKEN }}
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          python - <<'PY'
+          import requests,os,base64,json,re,hashlib
+          from datetime import datetime,timezone
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          e=os.environ
+          rows=[r for r in json.load(open("posted.json")) if r.get("youtube_publish_at") and datetime.fromisoformat(r["youtube_publish_at"])>datetime.now(timezone.utc)]
+          if not rows:raise SystemExit("No upcoming release")
+          token=requests.post("https://oauth2.googleapis.com/token",data=dict(client_id=e["CLIENT"],client_secret=e["SECRET"],refresh_token=e["REFRESH"],grant_type="refresh_token"),timeout=20).json()["access_token"]
+          report=requests.get(e["API"]+"/report",headers={"Authorization":"Bearer "+e["KEY"]},allow_redirects=False,timeout=25).json()
+          assert report["repo"]==e["GITHUB_REPOSITORY"]
+          ok=True
+          for r in rows:
+              ids=[r["youtube_video_id"]]
+              if r.get("superseded_private_id"):ids.append(r["superseded_private_id"])
+              result=requests.get("https://www.googleapis.com/youtube/v3/videos",params=dict(id=",".join(ids),part="status"),headers={"Authorization":"Bearer "+token},timeout=20)
+              print("YouTube response",result.status_code,flush=True)
+              statuses={v["id"]:v["status"] for v in result.json().get("items",[])}
+              for i,v in enumerate(ids):
+                  s=statuses.get(v,{})
+                  print("Original" if i else "Scheduled",s.get("privacyStatus"),s.get("publishAt"),s.get("uploadStatus"),flush=True)
+                  ok &= s.get("privacyStatus")=="private" and s.get("publishAt")== (None if i else r["youtube_publish_at"])
+              item=next(a for a in report["upcoming"] if a["run"]==str(r["run_id"]) and a["slot"]==r["slot_tag"].split("/")[-1])
+              assert datetime.fromisoformat(item["date"])==datetime.fromisoformat(r["youtube_publish_at"])
+              for name in ("video","poster"):
+                  a=item[name]
+                  assert re.fullmatch("[0-9a-f]{64}[.]bin",a["file"])
+                  b=requests.get(e["SITE"]+a["file"],timeout=40)
+                  print("Live preview",name,b.status_code,flush=True)
+                  b.raise_for_status()
+                  raw=AESGCM(base64.b64decode(a["key"])).decrypt(base64.b64decode(a["iv"]),b.content,None)
+                  assert hashlib.sha256(raw).hexdigest()==a["digest"]
+                  if name=="video":assert a["digest"]==r["video_sha256"]
+              print("Verified scheduled date, video checksum and cover",flush=True)
+          assert ok,"Check YouTube permissions or schedule"
+          PY
