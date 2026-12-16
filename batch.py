@@ -29,10 +29,11 @@ def run(action):
     repo = os.environ["GITHUB_REPOSITORY"]
     if action=="generation-failed":
         slot = os.environ["SLOT"]
-        alert(repo,f"{day} IST {slot} video failed on the final attempt",
-              "The 06:00 generation or staging job failed. Check platform receipts before retrying.")
+        from failure_notice import notify
+        notify(repo,f"{day or datetime.now(IST).date()} {slot or 'automatic'}")
     elif action=="alert":
-        alert(repo,"Instagram release failed for "+os.environ["TAG"],"Check the platform and release logs before retrying.")
+        from failure_notice import notify
+        notify(repo,os.environ["TAG"].split("/")[-1],True)
     elif action=="wake":
         wake(repo,day,os.environ["AT"])
 

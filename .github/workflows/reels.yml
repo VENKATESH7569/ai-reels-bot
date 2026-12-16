@@ -284,6 +284,7 @@ jobs:
     if: always() && needs.morning-release.result == 'failure' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       issues: write
     steps:
@@ -299,9 +300,10 @@ jobs:
     needs: make-and-post
     if: >-
       always() && github.ref == 'refs/heads/main' && inputs.dry_run == 'false' &&
-      inputs.attempt == '06:00' && needs.make-and-post.result != 'success'
+      (inputs.attempt != '04:00' && inputs.attempt != '05:00') && needs.make-and-post.result == 'failure'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       issues: write
     steps:

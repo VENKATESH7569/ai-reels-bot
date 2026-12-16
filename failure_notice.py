@@ -1,0 +1,45 @@
+"""Only fixed descriptions and numeric scene IDs may leave the job logs."""
+import os
+import re
+import json
+import subprocess
+from checks import gh, alert
+
+
+def reason(log):
+    match=re.search(r"Could not verify illustrations for scenes ([0-9, ]+)",log)
+    if match:
+        return "Illustration review failed for scene(s) "+match[1][:40].strip()+". Rendering stopped before upload."
+    for pattern,message in [
+        ("slot already reserved","The slot is already reserved. Check existing posts before retrying."),
+        ("5258005|Meta API access blocked","Meta blocked Instagram API access."),
+        ("Scheduled upload incomplete. Missing: youtube","YouTube did not confirm the upload. Instagram may still be scheduled."),
+        ("Unmatched Reel","Another Reel was found on Instagram. The duplicate check stopped publication."),
+        ("connection does not match","Windsor did not confirm the expected Instagram profile."),
+        ("checksum mismatch|Saved story changed","The saved video failed its integrity check."),
+        ("Public video URL unavailable|could not push video","Instagram could not be given a working video URL."),
+        ("Missing publication receipt|execute_action|ReadTimeout","Delivery was not confirmed. Check for an existing post before retrying."),
+        ("Windsor","Windsor access or the Instagram history check failed."),
+        ("RESOURCE_EXHAUSTED|quota exceeded","The provider reported a quota limit."),
+        ("overloaded|UNAVAILABLE","The provider reported a service outage or overload."),
+        ("black frame|black screen","The video failed the black frame check."),
+    ]:
+        if re.search(pattern,log[-3500:],re.I):
+            return message
+    return "The job stopped without a recognized error. Open the linked run to inspect the failed step."
+
+
+def notify(repo,slot,instagram=False):
+    job="morning-release" if instagram else "make-and-post"
+    detail="The Instagram release job failed." if instagram else "The video preparation or upload job failed."
+    try:
+        base=f"repos/{repo}/actions"
+        jobs=json.loads(gh("api",f"{base}/runs/{os.environ['GITHUB_RUN_ID']}/jobs"))["jobs"]
+        failed=next(j for j in jobs if j["name"]==job and j["conclusion"]=="failure")
+        # Some runner logs contain ANSI color sequences. Capture only, never print or forward raw logs.
+        detail=reason(gh("api",f"{base}/jobs/{failed['id']}/logs","--allow-escape-sequences"))
+    except (ValueError,KeyError,StopIteration,subprocess.SubprocessError):
+        detail+=" GitHub has no error details available yet."
+    platform="Instagram" if instagram else "YouTube and Instagram workflow"
+    title=f"Posting failed | {platform} | {slot} IST"
+    alert(repo,title,"**Reason** — "+detail+"\n\nCheck platform receipts before rerunning. A partial upload may already be live.")

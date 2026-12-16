@@ -86,7 +86,7 @@ def wake(repo,day,at):
         missing, problems = check(day,json.loads(content))
         if at == TIMES[-1]:
             if problems:
-                alert(repo, f"Video preparation incomplete for {day} IST", ". ".join(problems)+". Check before reposting.")
+                alert(repo, f"Posting at risk | {day} IST | Preparation incomplete", "**Reason** — "+". ".join(problems)+". Check before reposting.")
                 raise RuntimeError("Final preparation check failed")
             print("Both releases prepared")
         elif missing:
