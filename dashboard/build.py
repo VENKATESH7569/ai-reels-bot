@@ -204,6 +204,10 @@ def build():
         return response.json()
     previous=report('GET')
     if previous.get('repo')!=repo:previous={}
+    stored=[r for r in previous.get('rows',[]) if 'instagram' in r['platforms']]
+    print('Dashboard readback with link, views and likes',
+          sum(bool(r.get('ig')) and len(r.get('instagram') or [])>=2 and
+              all(x is not None for x in r['instagram'][:2]) for r in stored),'of',len(stored))
     seed=json.loads(env('REPORT_SEED') or '{}')
     saved=seed.get('rows',[])+previous.get('rows',[])
     cache={r['title']:r for r in saved}
@@ -277,6 +281,7 @@ def build():
             key_sync=now.timestamp()
     output['key_sync']=key_sync
     report('PUT',json=output)
+    output.pop('googleKeys',None)
     if env('GITHUB_EVENT_NAME')=='workflow_run' and missing_recent(rows):
         for delay in (30,60,90):
             time.sleep(delay)

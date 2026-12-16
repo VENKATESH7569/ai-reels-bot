@@ -1,8 +1,25 @@
 import os, unittest
-from unittest.mock import patch
+from unittest.mock import patch,Mock
 import build
 
 class PublicReport(unittest.TestCase):
+    def test_new_receipt_before_rolling_report_and_partial_likes(self):
+        row=dict(platforms=['youtube','instagram'],date=build.stamp,igMediaId='12345678901234567')
+        client=Mock(account='owner')
+        item=dict(media_id=row['igMediaId'],media_permalink='https://www.instagram.com/reel/example/',
+                  media_views=4,media_like_count=None)
+        client.tool.return_value=dict(status='done',data=[dict(item,media_id='other',media_views=900),item])
+        build.recent_reels([row],client)
+        self.assertEqual(row['ig'],'example')
+        self.assertEqual(row['instagram'],[4,None,None])
+        self.assertTrue(build.missing_recent([row]))
+        item.update(media_views=None,media_like_count=0)
+        build.recent_reels([row],client)
+        self.assertEqual(row['instagram'],[4,0,None])
+        self.assertFalse(build.missing_recent([row]))
+        self.assertEqual(client.tool.call_args.args,('get_data',))
+        self.assertEqual(client.tool.call_args.kwargs['date_from'],str(build.now.astimezone(build.IST).date()))
+
     @patch.dict(os.environ, {'WINDSOR_API_KEY':'test'})
     def test_repeat_titles_and_cached_zero(self):
         rows=[dict(title='Same',igMediaId=i) for i in ('1','2')]

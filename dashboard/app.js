@@ -124,16 +124,31 @@ function modal(html){
  $('detail').innerHTML=`<button id="close" aria-label="Close">${icon('close')}</button>`+html
  $('detail').showModal()
 }
+let openReceipt
+function platformDetails(r){
+ return names.map((n,i)=>{let a=r[platforms[i]],url=link(r,i)
+ return `<section><div class="badges">${logo(i)} ${n} ${url?action(url,'Open'):''}</div>${r.sources?`<small>${[0,1].map(j=>{let d=r.updated?.[platforms[i]+j];return keys[j]+' '+(d?esc(r.sources[platforms[i]+j]||r.sources[platforms[i]]||'')+' · '+time(d)+', '+hour(d)+' IST':'pending')}).join(' · ')}</small>`:''}${a?`<div class="numbers">${a.map((v,j)=>`<div>${fmt(v)}<small>${['Views','Likes','Comments'][j]}</small></div>`).join('')}</div>`:`<p>${r.platforms.includes(platforms[i])?'Published · Waiting for platform counts':'No confirmed upload'}</p>`}</section>`}).join('')
+}
+function refreshDetails(){
+ if(!openReceipt||!$('detail').open)return
+ const target=$('liveCounts')
+ const row=data.rows.find(r=>r.igMediaId===openReceipt)
+ if(row&&target){
+   const html=platformDetails(row)
+   if(target.innerHTML!==html)target.innerHTML=html
+ }
+}
 function details(r,play){
+ openReceipt=r.igMediaId
  let upcoming=r===data.prepared
  modal(`<div class="details"><div class="media">${r.movie?`<video controls playsinline ${play?'autoplay':''} poster="${img(r)}" src="${r.movie}"></video>`:photo(r)}</div><div class="info"><small>${upcoming?'Prepared':status(r)} · ${time(r.date)} · ${hour(r.date)} IST</small><h2>${esc(r.topic)}</h2><p>${esc(r.title)}</p>
- ${upcoming?'<p>Queued for both platforms. Publication has not been confirmed.</p>':names.map((n,i)=>{let a=r[platforms[i]],url=link(r,i)
- return `<section><div class="badges">${logo(i)} ${n} ${url?action(url,'Open'):''}</div>${r.sources?`<small>${[0,1].map(j=>{let d=r.updated?.[platforms[i]+j];return keys[j]+' '+(d?esc(r.sources[platforms[i]+j]||r.sources[platforms[i]]||'')+' · '+time(d)+', '+hour(d):'pending')}).join(' · ')} IST</small>`:''}${a?`<div class="numbers">${a.map((v,j)=>`<div>${fmt(v)}<small>${['Views','Likes','Comments'][j]}</small></div>`).join('')}</div>`:`<p>${r.platforms.includes(platforms[i])?'Recorded by bot · metrics unavailable':'No confirmed upload'}</p>`}</section>`}).join('')}
+ ${upcoming?'<p>Queued for both platforms. Publication has not been confirmed.</p>':'<div id="liveCounts">'+platformDetails(r)+'</div>'}
  ${r.watch!=null?`<small>Reel average watch · ${(r.watch/1000).toFixed(1)}s<br>Skip rate · ${r.skip==null?'—':(100*r.skip).toFixed(1)+'%'} &nbsp; Saves · ${fmt(r.saves)}</small>`:''}
  ${r.run?action('https://github.com/'+data.repo+'/actions/runs/'+encodeURIComponent(r.run),'Workflow run'):''}</div></div>`)
 }
 function render(){
  if(!data)return
+ refreshDetails()
  remember()
  page=(isOwner?['uploads','schedule']:['uploads']).includes(location.hash.slice(1))?location.hash.slice(1):'overview'
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('selected',a.hash==='#'+page))
@@ -176,6 +191,7 @@ $('refresh').onclick=()=>sync(true)
 $('range').onchange=render
 $('profile').onclick=()=>{if(typeof accounts==='function')accounts()}
 $('detail').onclose=()=>{
+ openReceipt=null
  $('detail').replaceChildren()
  if(movieUrl)URL.revokeObjectURL(movieUrl)
  movieUrl=null
@@ -204,7 +220,7 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)})
 window.addEventListener('resize',graph)
 let lastCheck=0
 function checkReport(){
- if(!data||document.hidden||$('detail').open||document.activeElement.matches('input,select')||
+ if(!data||document.hidden||($('detail').open&&!openReceipt)||document.activeElement.matches('input,select')||
     $('connections').querySelector('details[open]')||busy)return
  if(Date.now()-lastCheck>=(isOwner?30000:300000))sync({background:true})
 }

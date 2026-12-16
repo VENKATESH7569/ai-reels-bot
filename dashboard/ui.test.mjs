@@ -29,6 +29,16 @@ function tab(storage,ok=true){
  return {run,el,handlers,requests}
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
+test('details follow the same Instagram receipt when a refresh reorders posts',async()=>{
+ const t=tab(new Map())
+ await t.run("credential='demo';sync()")
+ t.el('detail').open=true
+ t.run("openReceipt='receipt';data.rows[0].igMediaId=openReceipt;data.rows.reverse();refreshDetails()")
+ assert.match(t.el('liveCounts').innerHTML,/40<small>Views/)
+ t.run('data.rows.find(r=>r.igMediaId===openReceipt).instagram=[55,0,0];refreshDetails()')
+ assert.match(t.el('liveCounts').innerHTML,/55<small>Views/)
+ assert.match(t.el('liveCounts').innerHTML,/0<small>Likes/)
+})
 test('overview keeps Instagram in the platform controls without a duplicate banner',async()=>{
  const t=tab(new Map())
  await t.run("credential='demo';sync()")
