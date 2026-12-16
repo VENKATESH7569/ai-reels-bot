@@ -195,10 +195,17 @@ def make_clip(i, n_scenes, script, scene, img, audio):
     import depth_camera
     move=scene.get("camera") or random.choice(["zoom_in","zoom_out","pan_left","pan_right"])
     moving=f"{WORK}/depth_{i}.mp4"
-    depth=depth_camera.render(portrait,moving,move,frames,FPS)
-    scene["camera_renderer"]="depth" if depth else "standard"
-    inp, n_pic = ["-i", moving if depth else portrait], 2
-    base = grade(mood) if depth else camera(move,frames,mood)+","+grade(mood)
+    if os.path.normpath(img)==os.path.normpath(f"{WORK}/pose-{i}.png"):
+        import kaliya_pipeline
+        kaliya_pipeline.animate(script,i,moving,frames,FPS)
+        scene["camera_renderer"]="articulated"
+        inp, n_pic=["-i",moving],2
+        base="scale=1080:1920:flags=lanczos,setsar=1"
+    else:
+        depth=depth_camera.render(portrait,moving,move,frames,FPS)
+        scene["camera_renderer"]="depth" if depth else "standard"
+        inp, n_pic = ["-i", moving if depth else portrait], 2
+        base = grade(mood) if depth else camera(move,frames,mood)+","+grade(mood)
     for p, *_ in plan:
         inp += ["-i", p]
     chain = [f"[0:v]{base}[v0]"]
@@ -303,7 +310,10 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     n = len(scenes)
     print(f"[video] mood={mood} scenes={n} seed={seed}")
     audios = voice.make_voice(script, WORK)
-    imgs = images.generate_all(script, seed, WORK) if reviewed_frames is None else reviewed_frames
+    import kaliya_pipeline
+    imgs = reviewed_frames
+    if imgs is None:
+        imgs = kaliya_pipeline.artwork(script,WORK) or images.generate_all(script,seed,WORK)
     if len(imgs)!=n or not all(images.usable(path) for path in imgs):
         raise ValueError("Expected a usable illustration for each narration line")
     script["frame_hashes"] = publication.frames(imgs)

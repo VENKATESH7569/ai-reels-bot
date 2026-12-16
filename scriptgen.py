@@ -101,6 +101,10 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=(), backup=None)
             print(f"[gemini] {model} bad output: {e}")
     if models:
         _cooldown = time.monotonic()+300
+    if os.getenv("RUNNER_ENVIRONMENT")=="github-hosted" and os.getenv("SAVE_IMAGE_QUOTA")=="1":
+        from runner_ai import generate as local
+        print("[backup] using runner for text and review to reserve Workers AI for art")
+        return backup(local) if backup else local(prompt,validator,temperature,image_parts)
     from backup_ai import generate
     print("[backup] switching to Workers AI")
     try:

@@ -171,6 +171,7 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          SAVE_IMAGE_QUOTA: "1"
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           LANGUAGE: ${{ github.event.inputs.language || 'te' }}
           MODE: ${{ github.event.inputs.mode || 'auto' }}

@@ -59,6 +59,7 @@ flux_limited=False
 
 def cloudflare(script, paths, seed):
     global flux_limited
+    import workers_budget
     import backup_ai
     if flux_limited or backup_ai.exhausted or not (CF_ACCOUNT_ID and CF_API_TOKEN):
         return
@@ -73,11 +74,13 @@ def cloudflare(script, paths, seed):
                 prompt = sc["image_prompt"] + ". " + prompt
             body = {"prompt": "Center all subjects in the middle half of the canvas. "+prompt,
                     "steps": 6, "seed":(int(seed)+i)%2147483647}
+            if not workers_budget.reserve():
+                return
             r = requests.post(url, headers=hdr, json=body, timeout=(15, 90))
             if r.ok and r.json().get("result", {}).get("image"):
                 got = _save(base64.b64decode(r.json()["result"]["image"]), paths[i])
             elif r.status_code == 429:
-                print("[img] Cloudflare rate or quota limit; trying fallback")
+                workers_budget.quota_response(r)
                 flux_limited=True
                 return
             else:

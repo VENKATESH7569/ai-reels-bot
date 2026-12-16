@@ -1,3 +1,5 @@
 work/
 output/
+private-art/
+render-progress/
 __pycache__/

@@ -4,6 +4,7 @@ import io
 import os
 from pathlib import Path
 import requests
+import workers_budget
 from PIL import Image
 
 
@@ -28,6 +29,9 @@ class PortraitModel:
     def draw(self,scene,prompt,path,seed):
         if self.left<=0 or self.failures>=2:
             return False
+        if not workers_budget.reserve():
+            self.left=0
+            return False
         self.left-=1
         cast=set(scene.get("characters") or [])
         key=max((k for k in self.references if k<=cast),key=len,default=None)
@@ -43,6 +47,8 @@ class PortraitModel:
             r=requests.post(self.url,headers=self.headers,files=fields,timeout=(10,60),allow_redirects=False)
             status=r.status_code
             if r.status_code!=200:
+                if status==429:
+                    workers_budget.quota_response(r)
                 if r.status_code in (400,401,402,403,404,429):
                     self.left=0
                 raise ValueError(f"HTTP {r.status_code}")
