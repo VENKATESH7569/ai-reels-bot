@@ -21,7 +21,7 @@ bindings=[dict(type='kv_namespace',name='REPORTS',namespace_id=ns['id'])]
 for k in ('PUBLISH','VAULT','CLIENT','OWNER_HASH','IG','YT','ORIGIN','VIDEO_KEY','REEL_KEY'):
     assert env[k], k
     bindings.append(dict(type='secret_text',name=k,text=env[k].lower() if k=='ORIGIN' else env[k]))
-for k in ('META_TOKEN','META_USER'):
+for k in ('META_TOKEN','META_USER','IG_DIRECT_TOKEN'):
     if env.get(k):bindings.append(dict(type='secret_text',name=k,text=env[k]))
 script='workers/scripts/'+name
 metadata=dict(main_module='worker.mjs',compatibility_date='2025-09-01',bindings=bindings)

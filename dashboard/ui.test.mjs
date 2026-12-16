@@ -29,6 +29,12 @@ function tab(storage,ok=true){
  return {run,el,handlers,requests}
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
+test('a stale rolling count cannot replace a newer daily insight',()=>{
+ const t=tab(new Map())
+ const r=t.run("(()=>{const r={instagram:[4,3,0],sources:{instagram0:'Windsor.ai'},updated:{},igSnapshot:{instagram0:{value:102,at:'earlier'}}};reconcileInstagram(r);return r})()")
+ assert.equal(r.instagram[0],102)
+ assert.equal(r.updated.instagram0,'earlier')
+})
 test('details follow the same Instagram receipt when a refresh reorders posts',async()=>{
  const t=tab(new Map())
  await t.run("credential='demo';sync()")

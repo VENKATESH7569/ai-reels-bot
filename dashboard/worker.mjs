@@ -122,6 +122,7 @@ async function refreshVideoCounts(report,env,stamp){
   }
 }
 async function refreshReelCounts(report,env,stamp){
+  if(!env.REEL_KEY)return
   const codes=new Map(report.rows.filter(r=>r.ig&&r.platforms.includes('instagram')).map(r=>[r.ig,r]))
   if(!codes.size)return
   const params=new URLSearchParams({api_key:env.REEL_KEY,date_preset:'last_30dT',
@@ -129,28 +130,48 @@ async function refreshReelCounts(report,env,stamp){
   for(const item of (await source('https://connectors.windsor.ai/instagram?'+params)).data||[]){
     const r=codes.get(item.media_shortcode)
     if(!r)continue
-    applyCounts(r,'instagram',[item.media_views,r.sources?.instagram1==='Instagram'?null:item.media_like_count,r.sources?.instagram2==='Instagram'?null:item.media_comments_count],'Windsor.ai',stamp)
+    const values=[item.media_views,item.media_like_count,item.media_comments_count]
+    applyCounts(r,'instagram',values.map((v,i)=>{
+      if(r.sources?.['instagram'+i]==='Instagram')return null
+      if(i===0&&r.instagram?.[0]!=null&&+v<r.instagram[0])return null
+      return v
+    }),'Windsor.ai',stamp)
   }
 }
-// Read likes from Meta. No request parameters, URLs or account IDs come from the browser.
-async function directLikes(report,env,stamp){
-  if(!env.META_TOKEN||!/^\d+$/.test(env.META_USER))return
-  const url='https://graph.facebook.com/v24.0/'+env.META_USER+'/media?fields=shortcode,like_count,comments_count,media_product_type&limit=100'
-  const result=await source(url,{Authorization:'Bearer '+env.META_TOKEN})
+// One expanded request per refresh. Never let the browser choose an account.
+async function directInsights(report,env,stamp){
+  const direct=!!env.IG_DIRECT_TOKEN
+  if(!direct&&(!env.META_TOKEN||!/^\d+$/.test(env.META_USER)))return
+  const base=direct?'https://graph.instagram.com/v24.0/me':'https://graph.facebook.com/v24.0/'+env.META_USER
+  const headers={Authorization:'Bearer '+(direct?env.IG_DIRECT_TOKEN:env.META_TOKEN)}
+  const fields='id,shortcode,like_count,comments_count,media_product_type'
+  const url=base+'/media?limit=50&fields='+fields
+  let result
+  try{
+    result=await source(url+encodeURIComponent(',insights.metric(views){name,values}'),headers)
+  }catch{
+    result=await source(url,headers)
+  }
   const codes=new Map(report.rows.filter(r=>r.ig&&r.platforms.includes('instagram')).map(r=>[r.ig,r]))
+  const media=new Map(report.rows.filter(r=>r.igMediaId&&r.platforms.includes('instagram')).map(r=>[r.igMediaId,r]))
   for(const item of result.data||[]){
-    const row=codes.get(item.shortcode)
+    const row=media.get(item.id)||codes.get(item.shortcode)
     if(!row||item.media_product_type!=='REELS')continue
-    applyCounts(row,'instagram',[null,item.like_count,item.comments_count],'Instagram',stamp)
+    if(row.igMediaId&&item.id&&row.igMediaId!==item.id)continue
+    if(row.ig&&item.shortcode&&row.ig!==item.shortcode)continue
+    if(!row.ig&&/^[\w-]+$/.test(item.shortcode||''))row.ig=item.shortcode
+    const views=item.insights?.data?.find(v=>v.name==='views')?.values?.[0]?.value
+    applyCounts(row,'instagram',[views,item.like_count,item.comments_count],'Instagram',stamp)
   }
 }
 let recentReport
 async function currentReport(env,manual){
   const report=await env.REPORTS.get('report','json')
-  if(!report||!env.VIDEO_KEY||!env.REEL_KEY)return report
+  if(!report||(!env.VIDEO_KEY&&!env.REEL_KEY&&!env.META_TOKEN&&!env.IG_DIRECT_TOKEN))return report
   if(recentReport?.historySync===report.sync&&Date.now()-recentReport.sync*1000<(manual?5000:29000))return recentReport
   const stamp=new Date().toISOString()
-  const sources=[refreshVideoCounts(report,env,stamp),refreshReelCounts(report,env,stamp),directLikes(report,env,stamp)]
+  const sources=[refreshReelCounts(report,env,stamp),directInsights(report,env,stamp)]
+  if(env.VIDEO_KEY)sources.push(refreshVideoCounts(report,env,stamp))
   await Promise.allSettled(sources)
   // A transient source error should never revert a fresher measurement.
   if(recentReport?.historySync===report.sync){

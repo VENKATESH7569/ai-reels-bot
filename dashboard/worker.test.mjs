@@ -80,4 +80,22 @@ test('owner reads known posts directly and failed sources keep saved counts',asy
   const fallback=(await request(jwt())).report
   assert.deepEqual(fallback.coverage.youtube,[0,0,1])
   assert.deepEqual(fallback.rows[0].instagram,[3,2,null])
+  config.IG_DIRECT_TOKEN='test'
+  record.sync=3
+  record.rows[0].igMediaId='123'
+  db.set('report',JSON.stringify(record))
+  globalThis.fetch=async url=>{
+    const u=new URL(url)
+    if(u.hostname==='graph.instagram.com'&&u.searchParams.get('fields').includes('insights.metric(views)')){
+      return Response.json({data:[
+        {id:'123',shortcode:'code',media_product_type:'REELS',like_count:7,insights:{data:[{name:'views',values:[{value:102}]}]}},
+        {id:'456',shortcode:'code',media_product_type:'REELS',like_count:500}
+      ]})
+    }
+    if(u.hostname==='connectors.windsor.ai')return Response.json({data:[{media_shortcode:'code',media_views:4,media_like_count:3}]})
+    throw Error('unavailable')
+  }
+  const direct=(await request(jwt())).report
+  assert.deepEqual(direct.rows[0].instagram,[102,7,null])
+  assert.equal(direct.rows[0].sources.instagram0,'Instagram')
 })

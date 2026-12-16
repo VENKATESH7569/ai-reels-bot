@@ -3,6 +3,13 @@ from unittest.mock import patch,Mock
 import build
 
 class PublicReport(unittest.TestCase):
+    def test_older_report_cannot_reset_daily_insights(self):
+        row={}
+        build.merge_insights(row,[102,7,0],{'cache_age':{'instagram':60}})
+        build.merge_insights(row,[4,3,0],{'cache_age':{'instagram':1800}})
+        self.assertEqual(row['instagram'],[102,7,0])
+        self.assertEqual(row['igSnapshot']['instagram0']['at'],(build.now-build.timedelta(seconds=60)).isoformat())
+
     def test_new_receipt_before_rolling_report_and_partial_likes(self):
         row=dict(platforms=['youtube','instagram'],date=build.stamp,igMediaId='12345678901234567')
         client=Mock(account='owner')

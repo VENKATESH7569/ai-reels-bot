@@ -1,5 +1,5 @@
 """Publish private counters and build a static sign-in shell. Do not copy raw responses or working files."""
-import json, os, re, shutil, time
+import copy, json, os, re, shutil, time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import requests
@@ -231,7 +231,7 @@ def build():
           sum(bool(r.get('ig')) and len(r.get('instagram') or [])>=2 and
               all(x is not None for x in r['instagram'][:2]) for r in stored),'of',len(stored))
     seed=json.loads(env('REPORT_SEED') or '{}')
-    saved=seed.get('rows',[])+previous.get('rows',[])
+    saved=seed.get('rows',[])+copy.deepcopy(previous.get('rows',[]))
     cache={r['title']:r for r in saved}
     by_receipt={r['igMediaId']:r for r in saved if r.get('igMediaId')}
     rows=[]
