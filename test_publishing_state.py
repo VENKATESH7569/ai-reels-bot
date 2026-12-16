@@ -8,7 +8,9 @@ import publishing_state as state
 
 
 class StateTest(unittest.TestCase):
-    @patch.dict(os.environ, {"GITHUB_REPOSITORY":state.OWNER_REPO,"GITHUB_REF":"refs/heads/main"})
+    @patch.dict(os.environ, {"GITHUB_REPOSITORY":state.OWNER_REPO,"GITHUB_REF":"refs/heads/main",
+                             "GIT_CONFIG_COUNT":"0","GIT_CONFIG_NOSYSTEM":"1",
+                             "GIT_CONFIG_GLOBAL":os.devnull})
     def test_isolated_receipt(self):
         def git(*args):
             return subprocess.check_output(["git",*args],text=True).strip()
