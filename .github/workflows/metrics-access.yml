@@ -13,6 +13,7 @@ jobs:
           IG: ${{ secrets.IG_DIRECT_TOKEN || secrets.IG_ACCESS_TOKEN }}
           DIRECT: ${{ secrets.IG_DIRECT_TOKEN != '' }}
           USER_ID: ${{ secrets.IG_USER_ID }}
+          EXPECTED: ${{ vars.IG_EXPECTED_USERNAME }}
         run: |
           python3 - <<'PY'
           import os,json,urllib.request as req,urllib.error
@@ -24,6 +25,7 @@ jobs:
               try:
                   with req.urlopen(req.Request(url,headers={"Authorization":"Bearer "+token}),timeout=15) as r:
                       print(name,r.status)
+                      if name.startswith("Instagram"):return json.load(r)
               except urllib.error.HTTPError as exc:
                   data=json.loads(exc.read())
                   error=data.get("error") or (data.get("errors") or [{}])[0]
@@ -32,5 +34,14 @@ jobs:
           check("Worker settings",base+"workers/scripts/"+e["API"].split(".")[0][8:]+"/settings",e["CF_TOKEN"])
           check("Worker KV",base+"storage/kv/namespaces",e["CF_TOKEN"])
           url="https://graph.instagram.com/v24.0/me" if e["DIRECT"]=="true" else "https://graph.facebook.com/v24.0/"+e["USER_ID"]
-          check("Instagram account",url+"?fields=username",e["IG"])
+          profile=check("Instagram account",url+"?fields=username",e["IG"])
+          if not profile or profile.get("username","").lower()!=e["EXPECTED"].lstrip("@").lower():
+              raise SystemExit("Instagram account unavailable or mismatched")
+          posts=check("Instagram media insights",url+"/media?limit=50&fields=id,shortcode,like_count,comments_count,media_product_type%2Cinsights.metric(views)%7Bname%2Cvalues%7D",e["IG"])
+          reels=[p for p in (posts or {}).get("data",[]) if p.get("media_product_type")=="REELS"]
+          def has_views(p):
+              return any(item.get("name")=="views" and item.get("values") and isinstance(item["values"][0].get("value"),int)
+                         for item in p.get("insights",{}).get("data",[]))
+          print("Direct Reel views returned",sum(map(has_views,reels)),"of",len(reels))
+          if not reels or not has_views(reels[0]):raise SystemExit("Recent Instagram views unavailable")
           PY
