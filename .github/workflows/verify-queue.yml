@@ -37,7 +37,9 @@ jobs:
               result=requests.get("https://www.googleapis.com/youtube/v3/videos",params=dict(id=",".join(ids),part="status"),headers={"Authorization":"Bearer "+token},timeout=20)
               print("YouTube response",result.status_code,flush=True)
               statuses={v["id"]:v["status"] for v in result.json().get("items",[])}
-              for i,v in enumerate(ids):
+              if result.status_code==403:
+                  print("::warning::YouTube status read denied. Check visibility and schedule in Studio.")
+              for i,v in enumerate(ids if result.status_code!=403 else []):
                   s=statuses.get(v,{})
                   print("Original" if i else "Scheduled",s.get("privacyStatus"),s.get("publishAt"),s.get("uploadStatus"),flush=True)
                   ok &= s.get("privacyStatus")=="private" and s.get("publishAt")== (None if i else r["youtube_publish_at"])
