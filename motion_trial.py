@@ -1,6 +1,6 @@
 """CPU-only workflow benchmark. No social credentials or write access."""
 from pathlib import Path
-import os, subprocess, json
+import json
 import cv2 as cv
 import story_motion as motion
 from devotional import EPISODES
@@ -18,9 +18,6 @@ def main():
         for i in indices:
             src=Path(f"assets/{name}/{i:02}.jpg")
             if not src.exists():continue
-            frame=cv.imread(str(src))
-            h,w=frame.shape[:2]
-            scale=min(720/w,1280/h)
             from PIL import Image,ImageOps
             with Image.open(src) as img:
                 ImageOps.pad(img.convert("RGB"),(720,1280),color="#201821").save("portrait.jpg")
