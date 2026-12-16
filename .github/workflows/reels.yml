@@ -126,8 +126,7 @@ jobs:
         if: steps.slot.outputs.skip != 'true'
         with: { python-version: "3.11", cache: pip }
       - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0
+          bash .github/install-media.sh ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0
           pip install -r requirements.txt
         if: steps.slot.outputs.skip != 'true'
       - name: Restore reviewed scenes for the same batch slot
@@ -226,8 +225,7 @@ jobs:
         run: |
           python -m pip install requests
           if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq ffmpeg
+            bash .github/install-media.sh ffmpeg
           fi
       - name: Release processed Instagram Reel at its IST deadline
         env:

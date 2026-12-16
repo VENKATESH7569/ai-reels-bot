@@ -43,8 +43,7 @@ jobs:
           merge-multiple: true
           path: options
       - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
+          bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
           pip install -r requirements.txt
       - run: python -u assemble.py
         env:
