@@ -14,6 +14,10 @@ def main():
     node = "me" if direct else os.environ["IG_USER_ID"]
     headers = {"Authorization": "Bearer " + (direct or os.environ["IG_ACCESS_TOKEN"])}
     profile = requests.get(f"{api}/{node}", headers=headers, params={"fields": "username"}, timeout=30)
+    if not profile.ok:
+        error=profile.json().get("error",{})
+        print("Profile HTTP",profile.status_code,"code",error.get("code"),"subcode",error.get("error_subcode"),"transient",bool(error.get("is_transient")))
+        raise RuntimeError("Profile unavailable before upload")
     if profile.ok and profile.json().get("username") == os.environ["IG_EXPECTED_USERNAME"]:
         recent = requests.get(f"{api}/{node}/media", headers=headers, params={
             "fields": "permalink,caption,timestamp,media_product_type", "limit": 20}, timeout=30)
