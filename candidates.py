@@ -12,6 +12,11 @@ for variant in range(3):
     item = dict(script,scenes=selection)
     if variant==1:
         for scene in selection:
+            if "Kaliya" in str(script["scenes"]):
+                scene["image_prompt"] = (scene["image_prompt"]
+                    .replace("Lord Krishna","blue-skinned child Krishna with peacock feather and golden yellow dhoti")
+                    .replace("serpent Kaliya","giant hooded cobra Kaliya")
+                    .replace("Weak cows and young cowherds collapsing","Exhausted white Indian cows lying beside seated cowherd boys"))
             scene["image_prompt"]=scene["image_prompt"].replace("King Bali","mature mustached Indian king in gold crown").replace("Vamana","small Indian Brahmin boy with parasol")
         images.STYLE="Dramatic Indian temple mural, vibrant hand painted devotional illustration"
     if variant==2:
