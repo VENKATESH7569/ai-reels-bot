@@ -1,6 +1,12 @@
-# Krishna and Kaliya animation
+# Daily character animation
 
-The supplied 1330 × 1182 storyboard uses four columns and two rows. The masks, bone pivots and action timing are specific to these poses. Other character designs need their own rig. The repository contains code only. The original panels and prepared layers stay local.
+GitHub Actions installs requirements-motion.txt for new renders and enables AUTO_CHARACTER_MOTION. The CPU renderer in story_motion.py estimates poses, separates visible parts and rotates them around detected joints. Results vary by illustration. A shot can have only a head turn or use camera motion when the pose is unclear. A video with zero articulated shots fails before upload. The next batch attempt can regenerate up to three illustrations. Replaying an already prepared file preserves its original frames.
+
+Run the **Test automatic character animation** workflow to check five example scenes without publishing. The test also exercises the custom poses when the owner has configured the encrypted layers.
+
+## Krishna and Kaliya
+
+The supplied 1330 × 1182 storyboard uses four columns and two rows. The masks, bone pivots and action timing are specific to these poses. The original storyboard stays local. The owner’s workflow restores 16 prepared layers from a pinned, encrypted bundle with the KALIYA_RIG_KEY repository secret. Forks without that secret and stories with different actions use automatic pose detection. Keep decrypted layers out of version control.
 
 ## Local rendering
 
