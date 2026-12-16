@@ -1,0 +1,36 @@
+name: Portrait model trial
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Saved story inspection run
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trial:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.source }}
+          github-token: ${{ github.token }}
+          name: progress
+          path: saved
+      - run: python3 -m pip install Pillow requests
+      - run: python3 -u portrait_model.py
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portraits
+          path: trial-*.jpg
+          retention-days: 1
