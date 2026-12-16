@@ -3,7 +3,6 @@ from pathlib import Path
 import os
 import re
 import json
-import video
 import publication
 import images
 
@@ -26,6 +25,7 @@ def selected(names):
 
 
 if __name__=="__main__":
+    import video
     saved=json.loads(Path("saved/story.json").read_text(encoding="utf8"))
     script=saved["story"]
     script["display_title"]=script["title"]
