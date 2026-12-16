@@ -94,6 +94,18 @@ function connections({connected,failed}){
     if(confirm('Remove your saved Windsor keys for both channels?'))await sync({action:'disconnect'})
   }
 }
+function reconcileInstagram(row){
+  if(!row.igSnapshot||!row.instagram)return
+  for(const i of [0,1,2]){
+    const k='instagram'+i, snap=row.igSnapshot[k]
+    if(!snap||row.sources?.[k]!=='Windsor.ai')continue
+    // The rolling feed can be older than the publication-day report.
+    if(row.instagram[i]==null||row.instagram[i]===snap.value||(i===0&&row.instagram[i]<snap.value)){
+      row.instagram[i]=snap.value
+      row.updated[k]=snap.at
+    }
+  }
+}
 async function sync(payload={}){
   if(!credential||busy)return
   busy=true
@@ -127,6 +139,7 @@ async function sync(payload={}){
     delete $('status').dataset.error
     const previous=data
     data=result.report
+    if(isOwner)data.rows.forEach(reconcileInstagram)
     if(previous&&data.coverage){
       const prior=new Map()
       for(const r of previous.rows)for(const p of r.platforms){
@@ -137,7 +150,8 @@ async function sync(payload={}){
         const old=prior.get(p+(p==='instagram'?r.ig:r.yt))
         for(const i of [0,1,2]){
           const key=p+i
-          if(old?.updated?.[key]&&(!r.updated?.[key]||Date.parse(old.updated[key])>Date.parse(r.updated[key]))){
+          const olderViews=key==='instagram0'&&r.sources?.[key]==='Windsor.ai'&&old?.instagram?.[0]>=r.instagram?.[0]
+          if(old?.updated?.[key]&&((olderViews&&old.instagram[0]>r.instagram[0])||!r.updated?.[key]||Date.parse(old.updated[key])>Date.parse(r.updated[key]))){
             r[p]??=[null,null,null]
             r.updated??={}
             r.sources??={}

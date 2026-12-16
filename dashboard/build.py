@@ -57,8 +57,6 @@ def windsor(rows,p,media):
     by_id={str(r.get('igMediaId') or media.get(r['title'])):r for r in rows
            if r.get('igMediaId') or media.get(r['title'])}
     result=get('https://connectors.windsor.ai/'+p,params)
-    age=result.get('cache_age')
-    if isinstance(age,dict):age=age.get(p)
     for v in result.get('data') or []:
         r=lookup.get(v.get('video')) if yt else by_id.get(str(v.get('media_id')))
         if not yt:
@@ -67,10 +65,32 @@ def windsor(rows,p,media):
             if r and re.fullmatch(r'[A-Za-z0-9_-]+',str(v.get('media_shortcode') or '')):r['ig']=v['media_shortcode']
         if r:
             values=numbers(*(v.get(k) for k in fields.split(',')[1:4]))
-            if not yt:
-                if isinstance(age,(int,float)) and age>=0:
-                    r['igCachedAt']=now.timestamp()-age
-            fill(r,p,values,'Windsor.ai')
+            if yt:fill(r,p,values,'Windsor.ai')
+            else:merge_insights(r,values,result)
+
+def merge_insights(row,values,result):
+    age=result.get('cache_age')
+    if isinstance(age,dict):age=age.get('instagram')
+    known=isinstance(age,(int,float)) and age>=0
+    observed=(now-timedelta(seconds=age) if known else now).isoformat()
+    if known:row['igCachedAt']=now.timestamp()-age
+    snap=row.setdefault('igSnapshot',{})
+    for i,v in enumerate(values):
+        if v is None:continue
+        key='instagram'+str(i)
+        prior=snap.get(key)
+        if row.get('updated',{}).get(key)==stamp and row['sources'][key]=='Instagram':continue
+        if prior:
+            if known and observed<prior['at']:continue
+            if not known and i==0 and v<prior['value']:continue
+            if v==prior['value'] and not known:observed_at=prior['at']
+            else:observed_at=observed
+        else:observed_at=observed
+        if row.get('updated',{}).get(key)==stamp and (not known or not prior or observed_at<=prior['at']):continue
+        snap[key]=dict(value=v,at=observed_at)
+        row.setdefault('instagram',[None]*3)[i]=v
+        row.setdefault('sources',{})[key]='Windsor.ai'
+        row.setdefault('updated',{})[key]=stamp
 
 def needs(r,p):
     return any(r.get('updated',{}).get(p+str(i))!=stamp for i in (0,1))
@@ -91,8 +111,8 @@ def recent_reels(rows, client=None):
         client=Windsor()
     for day,lookup in sorted(targets.items(),reverse=True):
         result=client.tool('get_data',connector='instagram',accounts=[client.account],
-            fields=['media_shortcode','media_views','media_like_count','media_id','media_comments_count','media_permalink'],
-            date_from=day,date_to=day,reasoning='Match scheduled Reel receipts with Instagram engagement for ReelScope')
+            fields=['media_shortcode','media_views','media_like_count','media_id','media_comments_count','media_permalink','media_saved','media_shares'],
+            date_from=day,date_to=day,reasoning='Read views, engagement, saves and shares on recent ReelScope uploads')
         if result.get('status')!='done':continue
         for item in result.get('data',[]):
             row=lookup.get(str(item.get('media_id')))
@@ -104,7 +124,9 @@ def recent_reels(rows, client=None):
             if not re.fullmatch(r'[A-Za-z0-9_-]+',code) or row.get('ig') not in (None,'',code):continue
             row['ig']=code
             values=numbers(item.get('media_views'),item.get('media_like_count'),item.get('media_comments_count'))
-            fill(row,'instagram',values,'Windsor.ai')
+            merge_insights(row,values,result)
+            for field,value in zip(('saves','shares'),numbers(item.get('media_saved'),item.get('media_shares'))):
+                if value is not None:row[field]=value
         print('Recent Reel matches',sum(not needs(r,'instagram') for r in lookup.values()),'of',len(lookup))
 
 def missing_recent(rows):
@@ -224,7 +246,7 @@ def build():
         dt=datetime.fromisoformat(when)
         if dt>now or dt.astimezone(IST).date().isoformat()<start:continue
         if not raw['platforms']:continue
-        row={k:m[k] for k in ('yt','ig','length','youtube','instagram','sources','updated') if k in m}
+        row={k:m[k] for k in ('yt','ig','length','youtube','instagram','sources','updated','igSnapshot','saves','shares') if k in m}
         if raw.get('youtube_video_id'):row['yt']=raw['youtube_video_id']
         if raw.get('instagram_media_id'):
             media[raw['title']]=raw['instagram_media_id']

@@ -127,7 +127,7 @@ function modal(html){
 let openReceipt
 function platformDetails(r){
  return names.map((n,i)=>{let a=r[platforms[i]],url=link(r,i)
- return `<section><div class="badges">${logo(i)} ${n} ${url?action(url,'Open'):''}</div>${r.sources?`<small>${[0,1].map(j=>{let d=r.updated?.[platforms[i]+j];return keys[j]+' '+(d?esc(r.sources[platforms[i]+j]||r.sources[platforms[i]]||'')+' · '+time(d)+', '+hour(d)+' IST':'pending')}).join(' · ')}</small>`:''}${a?`<div class="numbers">${a.map((v,j)=>`<div>${fmt(v)}<small>${['Views','Likes','Comments'][j]}</small></div>`).join('')}</div>`:`<p>${r.platforms.includes(platforms[i])?'Published · Waiting for platform counts':'No confirmed upload'}</p>`}</section>`}).join('')
+ return `<section><div class="badges">${logo(i)} ${n} ${url?action(url,'Open'):''}</div>${r.sources?`<small>${[0,1].map(j=>{let d=r.updated?.[platforms[i]+j];return keys[j]+' '+(d?esc(r.sources[platforms[i]+j]==='Windsor.ai'?'Windsor snapshot':r.sources[platforms[i]+j]||r.sources[platforms[i]]||'')+' · '+time(d)+', '+hour(d)+' IST':'pending')}).join(' · ')}</small>`:''}${a?`<div class="numbers">${a.map((v,j)=>`<div>${fmt(v)}<small>${['Views','Likes','Comments'][j]}</small></div>`).join('')}</div>`:`<p>${r.platforms.includes(platforms[i])?'Published · Waiting for platform counts':'No confirmed upload'}</p>`}${i===1&&r.saves!=null&&r.shares!=null?`<small>${fmt(r.saves)} saves · ${fmt(r.shares)} shares</small>`:''}</section>`}).join('')
 }
 function refreshDetails(){
  if(!openReceipt||!$('detail').open)return
