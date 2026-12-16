@@ -169,7 +169,15 @@ def generate_all(script, seed, workdir):
         if all(usable(path) for path in paths):
             return paths
         raise RuntimeError("Devotional storyboard contains a missing or unreadable illustration")
+    import checkpoint
+    root = checkpoint.art(script)
     out = [None] * len(scenes)
+    if root:
+        for i in range(len(scenes)):
+            saved=root/f"{i}.jpg"
+            if saved.is_file() and usable(saved):
+                out[i]=str(saved)
+        print("[resume] approved images restored",sum(bool(path) for path in out))
     for name, provider in (("cloudflare", cloudflare), ("flux_retry", cloudflare),
                            ("flux_detail", cloudflare), ("flux_final", cloudflare), ("pollinations", pollinations),
                            ("local", local_sd), ("local_retry", local_sd)):
@@ -180,8 +188,10 @@ def generate_all(script, seed, workdir):
         provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), seed + (10007 if name == "local_retry" else 0))
         candidates = [i for i in pending if usable(paths[i])]
         print(f"[img] {name}: reviewing {len(candidates)} usable images")
-        for i in reviewed(script, candidates, paths):
-            out[i] = paths[i]
+        for start in range(0,len(candidates),2):
+            for i in reviewed(script, candidates[start:start+2], paths):
+                checkpoint.remember(root,i,paths[i])
+                out[i] = paths[i]
     missing = [str(i + 1) for i, path in enumerate(out) if not path]
     if missing:
         raise RuntimeError("Could not verify illustrations for scenes " + ", ".join(missing))

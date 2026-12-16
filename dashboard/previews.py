@@ -117,7 +117,7 @@ def generation_status(repo, previous):
         state = {}
         legacy = json.loads(os.getenv("LEGACY_BATCH_RUNS") or "{}")
         for run in json.loads(raw)["workflow_runs"]:
-            match = re.fullmatch(r"Reel (\d{4}-\d\d-\d\d) (morning|evening) (?:0[456]:00|manual) publish",run["display_title"])
+            match = re.fullmatch(r"Reel (\d{4}-\d\d-\d\d) (morning|evening) (?:0[456]:00|manual|recovery) publish",run["display_title"])
             slot = "-".join(match.groups()) if match else legacy.get(str(run["id"]))
             if not slot:
                 continue

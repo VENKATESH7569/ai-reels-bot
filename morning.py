@@ -4,10 +4,11 @@ import os
 import time
 from publishing_slot import IST, current_slot
 
-def resolve(now, slot, day):
+def resolve(now, slot, day, recovery=False):
     local = now.astimezone(IST)
     if day:
-        if day != str(local.date()) or not 4 <= local.hour < (8 if slot == "evening" else 7) or slot not in ("morning", "evening"):
+        cutoff = 480 if slot=="evening" else (435 if recovery else 420)
+        if day != str(local.date()) or not 240 <= local.hour*60+local.minute < cutoff or slot not in ("morning", "evening"):
             raise ValueError("Outside the batch window for this date and slot")
         return f"{day} {slot}"
     return current_slot(now)
@@ -39,4 +40,4 @@ def wait_until(epoch):
 
 
 if __name__ == "__main__":
-    print(resolve(datetime.now(IST), os.getenv("SLOT", ""), os.getenv("BATCH_DAY", "")))
+    print(resolve(datetime.now(IST), os.getenv("SLOT", ""), os.getenv("BATCH_DAY", ""), os.getenv("ATTEMPT")=="recovery"))

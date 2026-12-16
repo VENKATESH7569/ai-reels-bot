@@ -31,6 +31,14 @@ class MorningTests(unittest.TestCase):
         self.assertEqual(morning.current_slot(start.replace(hour=7,minute=44)),"")
         self.assertEqual(morning.current_slot(start.replace(hour=7,minute=45)),"2026-12-15 morning")
 
+    def test_manual_deadline(self):
+        now = datetime(2026,12,15,7,10,tzinfo=morning.IST)
+        with self.assertRaises(ValueError):
+            morning.resolve(now,"morning","2026-12-15")
+        self.assertEqual(morning.resolve(now,"morning","2026-12-15",True),"2026-12-15 morning")
+        with self.assertRaises(ValueError):
+            morning.resolve(now.replace(minute=15),"morning","2026-12-15",True)
+
     def test_clock_wait(self):
         for minute in range(1681):
             name = batch.clock_timer(minute*60)

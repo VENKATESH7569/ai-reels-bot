@@ -58,6 +58,7 @@ jobs:
           PREPARED_SLOT: ${{ vars.PREPARED_SLOT }}
           ARTIFACT_RUN: ${{ vars.PREPARED_REEL_RUN }}
           BATCH_DAY: ${{ inputs.batch_day }}
+          ATTEMPT: ${{ inputs.attempt }}
         run: |
           window=$(python3 morning.py)
           if [[ -z "$window" ]]; then
@@ -111,6 +112,14 @@ jobs:
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0
           pip install -r requirements.txt
         if: steps.slot.outputs.skip != 'true'
+      - name: Restore reviewed scenes for the same batch slot
+        if: env.STAGE_RELEASE == '1' && steps.slot.outputs.skip != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: render-progress
+          key: scenes-v1-${{ env.PUBLISH_TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            scenes-v1-${{ env.PUBLISH_TAG }}-
       - name: Cache local image model
         if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
         uses: actions/cache@v4
@@ -144,6 +153,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
         run: python -u main.py
+      - name: Preserve approved work after a failed render
+        if: failure() && env.STAGE_RELEASE == '1' && hashFiles('render-progress/story.json') != ''
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: render-progress
+          key: scenes-v1-${{ env.PUBLISH_TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save posted history and series state
         if: always()
         run: |

@@ -63,7 +63,9 @@ def main():
             print(f"[main] NEW SERIES: {act['series_title']} ({act['total_parts']} parts, {act['category']})")
             script = scriptgen.write_part(act, 1, recent)
         else:
-            script = scriptgen.write_standalone(plan["category"], select_episode(posted), recent)
+            import checkpoint
+            episode = select_episode(posted)
+            script = checkpoint.story(episode, LANGUAGE, lambda: scriptgen.write_standalone(plan["category"], episode, recent))
 
         if plan["kind"] != "standalone":
             act = state["active"]
