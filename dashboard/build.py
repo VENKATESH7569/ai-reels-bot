@@ -54,14 +54,23 @@ def windsor(rows,p,media):
     if account: params['accounts']=account
     lookup={r['yt' if yt else 'ig']:r for r in rows if r.get('yt' if yt else 'ig')}
     if not yt:params['fields']+=',media_id'
-    by_id={str(media[r['title']]):r for r in rows if media.get(r['title'])}
-    for v in get('https://connectors.windsor.ai/'+p,params).get('data') or []:
-        r=lookup.get(v.get('video' if yt else 'media_shortcode'))
-        if not yt and not r:
-            r=by_id.get(str(v.get('media_id')))
+    by_id={str(r.get('igMediaId') or media.get(r['title'])):r for r in rows
+           if r.get('igMediaId') or media.get(r['title'])}
+    result=get('https://connectors.windsor.ai/'+p,params)
+    age=result.get('cache_age')
+    if isinstance(age,dict):age=age.get(p)
+    for v in result.get('data') or []:
+        r=lookup.get(v.get('video')) if yt else by_id.get(str(v.get('media_id')))
+        if not yt:
+            r=r or lookup.get(v.get('media_shortcode'))
+            if r and r.get('igMediaId') and v.get('media_id') and r['igMediaId']!=str(v['media_id']):continue
             if r and re.fullmatch(r'[A-Za-z0-9_-]+',str(v.get('media_shortcode') or '')):r['ig']=v['media_shortcode']
         if r:
-            fill(r,p,numbers(*(v.get(k) for k in fields.split(',')[1:])),'Windsor.ai')
+            values=numbers(*(v.get(k) for k in fields.split(',')[1:4]))
+            if not yt:
+                if isinstance(age,(int,float)) and age>=0:
+                    r['igCachedAt']=now.timestamp()-age
+            fill(r,p,values,'Windsor.ai')
 
 def needs(r,p):
     return any(r.get('updated',{}).get(p+str(i))!=stamp for i in (0,1))
@@ -118,7 +127,7 @@ def instagram(rows,media,*,counts_only=False):
     codes={v.get('shortcode'):v for v in lookup.values() if v.get('shortcode')}
     can_read=True
     for r in reversed(rows):
-        v=lookup.get(str(media.get(r['title']))) or codes.get(r.get('ig'))
+        v=lookup.get(str(r.get('igMediaId') or media.get(r['title']))) or codes.get(r.get('ig'))
         if not v:continue
         r['ig']=v['shortcode']
         if not needs(r,'instagram'):continue
@@ -173,7 +182,9 @@ def build():
         if not raw['platforms']:continue
         row={k:m[k] for k in ('yt','ig','length','youtube','instagram','sources','updated') if k in m}
         if raw.get('youtube_video_id'):row['yt']=raw['youtube_video_id']
-        if raw.get('instagram_media_id'):media[raw['title']]=raw['instagram_media_id']
+        if raw.get('instagram_media_id'):
+            media[raw['title']]=raw['instagram_media_id']
+            row['igMediaId']=str(raw['instagram_media_id'])
         row.update(topic=raw['topic'].capitalize() if raw['topic'][0].islower() else raw['topic'],title=raw['title'],
                    run=raw.get('run_id'),slot=(raw.get('slot_tag') or '').split('/')[-1],date=when,
                    platforms=[p for p in channels if p in raw['platforms'] or m.get(p)])
@@ -188,24 +199,23 @@ def build():
                     row.setdefault('sources',{})[p+str(i)]='Windsor.ai'
                     row.setdefault('updated',{})[p+str(i)]=seed.get('asof')
         rows.append(row)
-    if env('GITHUB_EVENT_NAME')=='workflow_dispatch':
-        probe=[dict(title=r['title'],ig=r.get('ig'),platforms=['instagram']) for r in rows if r.get('ig')][-1:]
-        if probe:
-            try:
-                instagram(probe,media)
-                print('Direct Instagram view access:',bool(probe[0].get('updated',{}).get('instagram0')))
-            except Exception:
-                print('Direct Instagram view access unavailable')
     # Preserve the single free Windsor source for Instagram when a YouTube API key is present.
-    sources=[('Instagram counts',lambda:instagram(rows,media,counts_only=True)),
+    sources=[('Instagram',lambda:instagram(rows,media)),
              ('Windsor Instagram',lambda:windsor(rows,'instagram',media)),
              ('YouTube',lambda:youtube(rows)),
              ('Windsor YouTube',lambda:windsor(rows,'youtube',media)),
-             ('YouTube feed',lambda:public_feed(rows)),
-             ('Instagram',lambda:instagram(rows,media))]
+             ('YouTube feed',lambda:public_feed(rows))]
     for label,fn in sources:
         try:fn()
         except Exception as e:print(label,'unavailable',type(e).__name__)
+    if env('GITHUB_EVENT_NAME') in ('workflow_dispatch','push'):
+        try:
+            print('Owner refresh coverage',report('POST').get('coverage',{}))
+        except Exception:print('Live refresh unavailable')
+    prior={r['ig']:r for r in previous.get('rows',[]) if r.get('ig')}
+    matched=[r for r in rows if r.get('ig') in prior and r.get('instagram')]
+    print('Stored Instagram views and likes matching source',
+          sum((prior[r['ig']].get('instagram') or [])[:2]==r['instagram'][:2] for r in matched),'of',len(matched))
     for p in channels:
         print(p,'view sources',sorted({r['sources'][p+'0'] for r in rows if r.get('updated',{}).get(p+'0')==stamp}))
         print(p,'fresh views / likes',*[sum(r.get('updated',{}).get(p+str(i))==stamp for r in rows) for i in (0,1)])

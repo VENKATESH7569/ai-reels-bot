@@ -66,3 +66,4 @@
 .copy p{white-space:pre-line;font-size:14px}
 @media(max-width:1050px){.slot .badges{flex-wrap:wrap;font-size:12px;gap:5px}.slot.illustrated{gap:12px;padding:17px}}
 @media(max-width:570px){.planned .info{max-height:none}.slot .story h3{font-size:16px}.slot.illustrated h2{font-size:25px}.watch{padding:8px;font-size:12px}.slot.illustrated{grid-template-columns:minmax(0,1fr) 32%}}
+.igSummary{display:flex;align-items:center;gap:10px;margin:0 0 20px;color:#bcbad0;font-size:14px;line-height:1.6}.igSummary strong{color:#fff}.igSummary svg{width:18px;height:18px;flex:none}
