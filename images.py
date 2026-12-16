@@ -32,7 +32,8 @@ def _save(data, path):
 
 # ---------------------------------------------------------------- tier 1: Cloudflare
 def cloudflare(script, paths, seed):
-    if not (CF_ACCOUNT_ID and CF_API_TOKEN):
+    import backup_ai
+    if backup_ai.exhausted or not (CF_ACCOUNT_ID and CF_API_TOKEN):
         return
     url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     hdr = {"Authorization": f"Bearer {CF_API_TOKEN}"}

@@ -95,3 +95,26 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(backup_ai.decode('Here is the answer: {"approved":[1]}'),{"approved":[1]})
         with self.assertRaises(ValueError):
             backup_ai.decode('{"approved":[]} {"approved":[2]}')
+
+    @patch("runner_ai.start")
+    @patch("runner_ai.ask")
+    def test_runner_does_not_approve_rejected_frames(self,ask,start):
+        import runner_ai
+        parts=[]
+        for i in (3,8):
+            parts.extend([{"text":f"Scene {i}: narrated action"},{"inlineData":{"data":"test"}}])
+        ask.side_effect=[{"match":False},{"match":True}]
+        self.assertEqual(runner_ai.generate("review",lambda r: True,0,parts),{"approved":[8]})
+
+    @patch.object(backup_ai,"exhausted",False)
+    @patch.object(backup_ai,"CF_ACCOUNT_ID","test")
+    @patch.object(backup_ai,"CF_API_TOKEN","test")
+    @patch("backup_ai.requests.post")
+    def test_daily_limit_stops_further_requests(self,post):
+        post.return_value.ok=False
+        post.return_value.status_code=429
+        post.return_value.json.return_value={"errors":[{"code":4006,"message":"daily limit reached"}]}
+        for _ in range(2):
+            with self.assertRaises(RuntimeError):
+                backup_ai.generate("test",lambda obj:True)
+        post.assert_called_once()

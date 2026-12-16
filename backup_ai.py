@@ -20,7 +20,13 @@ def decode(raw):
     return result
 
 
+exhausted = False
+
+
 def generate(prompt, validator, temperature=0.9, image_parts=()):
+    global exhausted
+    if exhausted:
+        raise RuntimeError("Workers AI daily allocation unavailable")
     if not CF_ACCOUNT_ID or not CF_API_TOKEN:
         raise RuntimeError("Workers AI backup is not configured")
     content = [{"type":"text","text":prompt+"\nOutput only a JSON object."}]
@@ -53,6 +59,7 @@ def generate(prompt, validator, temperature=0.9, image_parts=()):
                     try:
                         errors = r.json().get("errors",[])
                         daily = any(any(key in str(e.get("message","")).lower() for key in ("daily","neurons","free tier")) for e in errors)
+                        exhausted = daily
                         print("[backup] daily allocation exhausted" if daily else "[backup] throttled", [int(e.get("code",0)) for e in errors])
                     except (TypeError,ValueError,AttributeError):
                         pass
