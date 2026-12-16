@@ -1,6 +1,6 @@
 """Publish private counters and build a static sign-in shell. Do not copy raw responses or working files."""
 import json, os, re, shutil, time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import requests
 from server import ART, IST
@@ -74,6 +74,43 @@ def windsor(rows,p,media):
 
 def needs(r,p):
     return any(r.get('updated',{}).get(p+str(i))!=stamp for i in (0,1))
+
+def recent_reels(rows, client=None):
+    """Resolve new receipts before the rolling report has indexed their shortcodes."""
+    today=now.astimezone(IST).date()
+    targets={}
+    for r in rows:
+        if not r.get('igMediaId') or 'instagram' not in r['platforms']:continue
+        day=datetime.fromisoformat(r['date']).astimezone(IST).date()
+        if day < today-timedelta(days=1) or day>today:continue
+        targets.setdefault(str(day),{})[r['igMediaId']]=r
+    if not targets:return
+    if client is None:
+        if not env('WINDSOR_INSTAGRAM_ACCOUNT') or not env('WINDSOR_API_KEY'):return
+        from windsor_publish import Windsor
+        client=Windsor()
+    for day,lookup in sorted(targets.items(),reverse=True):
+        result=client.tool('get_data',connector='instagram',accounts=[client.account],
+            fields=['media_shortcode','media_views','media_like_count','media_id','media_comments_count','media_permalink'],
+            date_from=day,date_to=day,reasoning='Match scheduled Reel receipts with Instagram engagement for ReelScope')
+        if result.get('status')!='done':continue
+        for item in result.get('data',[]):
+            row=lookup.get(str(item.get('media_id')))
+            if not row:continue
+            code=item.get('media_shortcode') or ''
+            if not code:
+                match=re.search(r'instagram\.com/(?:reel|p)/([\w-]+)',item.get('media_permalink') or '')
+                if match:code=match[1]
+            if not re.fullmatch(r'[A-Za-z0-9_-]+',code) or row.get('ig') not in (None,'',code):continue
+            row['ig']=code
+            values=numbers(item.get('media_views'),item.get('media_like_count'),item.get('media_comments_count'))
+            fill(row,'instagram',values,'Windsor.ai')
+        print('Recent Reel matches',sum(not needs(r,'instagram') for r in lookup.values()),'of',len(lookup))
+
+def missing_recent(rows):
+    return [r for r in rows if r.get('igMediaId') and 'instagram' in r['platforms']
+            and datetime.fromisoformat(r['date'])>=now-timedelta(hours=12)
+            and (not r.get('ig') or any(v is None for v in (r.get('instagram') or [None,None])[:2]))]
 
 def fill(r,p,values,source):
     update(r,p,[v if r.get('updated',{}).get(p+str(i))!=stamp else None for i,v in enumerate(values)],source)
@@ -168,13 +205,16 @@ def build():
     previous=report('GET')
     if previous.get('repo')!=repo:previous={}
     seed=json.loads(env('REPORT_SEED') or '{}')
-    cache={r['title']:r for r in seed.get('rows',[])+previous.get('rows',[])}
+    saved=seed.get('rows',[])+previous.get('rows',[])
+    cache={r['title']:r for r in saved}
+    by_receipt={r['igMediaId']:r for r in saved if r.get('igMediaId')}
     rows=[]
     media={}
     history=json.loads(Path('posted.json').read_text(encoding='utf8'))
     for raw in history:
         date=datetime.fromtimestamp(raw['time'],IST)
-        m=cache.get(raw['title'],{})
+        m=by_receipt.get(str(raw.get('instagram_media_id')),cache.get(raw['title'],{}))
+        if m.get('igMediaId') and m['igMediaId']!=str(raw.get('instagram_media_id')):m={}
         if raw.get('youtube_video_id') and m.get('yt')!=raw['youtube_video_id']:m={}
         when=raw.get('youtube_publish_at') or m.get('date') or date.isoformat()
         dt=datetime.fromisoformat(when)
@@ -201,6 +241,7 @@ def build():
         rows.append(row)
     # Preserve the single free Windsor source for Instagram when a YouTube API key is present.
     sources=[('Instagram',lambda:instagram(rows,media)),
+             ('Recent Reel lookup',lambda:recent_reels(rows)),
              ('Windsor Instagram',lambda:windsor(rows,'instagram',media)),
              ('YouTube',lambda:youtube(rows)),
              ('Windsor YouTube',lambda:windsor(rows,'youtube',media)),
@@ -236,6 +277,18 @@ def build():
             key_sync=now.timestamp()
     output['key_sync']=key_sync
     report('PUT',json=output)
+    if env('GITHUB_EVENT_NAME')=='workflow_run' and missing_recent(rows):
+        for delay in (30,60,90):
+            time.sleep(delay)
+            try:recent_reels(missing_recent(rows))
+            except Exception as exc:
+                print('Recent Reel retry unavailable',type(exc).__name__)
+                continue
+            output.update(sync=time.time())
+            report('PUT',json=output)
+            if not missing_recent(rows):break
+    if missing_recent(rows):
+        print('::warning::Instagram has not returned both counts for a recent receipt. Retaining prior data.')
     if not build_site:return
     site.mkdir(exist_ok=False)
     for name,encrypted in assets.items():
