@@ -16,3 +16,18 @@ jobs:
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+
+      - name: Validate a full Telugu story without uploads
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          python3 -u - <<'PY'
+          import json, devotional, scriptgen, publication
+          rows = json.load(open("posted.json",encoding="utf8"))
+          episode = devotional.select_episode(rows)
+          story = scriptgen.write_standalone("mythology",episode,[r["title"] for r in rows])
+          story["display_title"] = story["title"]
+          publication.check(story,rows)
+          print("Validated",episode["title"],len(story["scenes"]),"scenes")
+          PY

@@ -1,6 +1,7 @@
 from devotional import STYLE, REVEALS
 """Story engine (Gemini free API, model auto-detected): series planning, part writing, standalone stories."""
 import json, os, random, re, time, requests
+from functools import lru_cache
 from config import *
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
@@ -9,6 +10,7 @@ _AVOID = ("lite", "image", "tts", "live", "audio", "thinking", "exp", "preview",
           "vision", "embedding", "learnlm", "gemma", "robotics", "computer")
 
 # ---------------------------------------------------------------- Gemini plumbing
+@lru_cache(maxsize=1)
 def discover_models():
     try:
         r = requests.get(f"{BASE}/models", params={"key": GEMINI_API_KEY, "pageSize": 200}, timeout=30)
@@ -31,17 +33,43 @@ def discover_models():
 
 def _call(model, body):
     url = f"{BASE}/models/{model}:generateContent"
-    try:
-        return requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(10,65))
-    except requests.RequestException as e:
-        print(f"[gemini] {model}: {type(e).__name__}")
-        return None
+    for attempt in range(3):
+        try:
+            response = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(10,65))
+        except requests.RequestException as e:
+            print(f"[gemini] {model}: {type(e).__name__}")
+            return None
+        if attempt == 2 or response.status_code not in (429,500,502,503,504):
+            return response
+        delay = 3 * 2**attempt + random.random()
+        retry = response.headers.get("Retry-After", "")
+        if retry.isdigit():
+            delay = max(delay, int(retry))
+        if response.status_code == 429:
+            # Avoid repeated calls against an exhausted daily allocation.
+            try:
+                error = response.json().get("error",{})
+                details = error.get("details",[])
+                daily = any("perday" in v.get("quotaId","").lower()
+                            for d in details for v in d.get("violations",[]))
+                for d in details:
+                    if "retryDelay" in d:
+                        delay = max(delay,float(d["retryDelay"].rstrip("s")))
+                        retry = "specified"
+            except (TypeError,ValueError,AttributeError):
+                return response
+            if daily or not retry or attempt:
+                return response
+        if delay>30:
+            return response
+        print(f"[gemini] HTTP {response.status_code}, waiting {delay:.1f}s")
+        time.sleep(delay)
 
 
 _cooldown = 0
 
 
-def gemini_json(prompt, validator, temperature=0.9, image_parts=()):
+def gemini_json(prompt, validator, temperature=0.9, image_parts=(), backup=None):
     body = {"contents": [{"parts": [{"text": prompt}, *image_parts]}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": temperature,
                                  "maxOutputTokens": 8192}}
@@ -71,6 +99,8 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=()):
         _cooldown = time.monotonic()+300
     from backup_ai import generate
     print("[backup] switching to Workers AI")
+    if backup:
+        return backup(generate)
     return generate(prompt, validator, temperature, image_parts)
 
 # ---------------------------------------------------------------- shared rules
@@ -292,6 +322,11 @@ def write_standalone(category, episode, recent):
                    "No invented dialogue, exaggerated claims, or calls for engagement in the narration.")
     else:
         prompt += "\nTell this as a quiet story of trust and compassion. End with a specific tender image."
+    if reveal:
+        prompt += ("\nLead with what could be lost, seen through the eyes of a witness in the source. "
+                   "Show a concrete obstacle, then a beat of stillness just before the divine intervention. "
+                   "In the reveal shot clearly name and show the deity performing the assigned action. "
+                   "Resolve with the same place or person visibly transformed. Avoid invented quotes.")
     prompt += ("\nExactly 10 scenes. Use a single visible action and at most two foreground characters per image. "
                "Keep English image prompts under 22 words. Name each figure with a short defining visual trait. "
                "For unseen events show a place or object mentioned in narration. No multi-panel images. "
@@ -304,7 +339,28 @@ def write_standalone(category, episode, recent):
                 and candidate["title"] not in recent
                 and cast_matches(candidate, candidate.get("characters"), episode))
 
-    d = gemini_json(prompt, valid_story)
+    def compact_story(generate):
+        brief = (episode_brief(episode) + f"""
+Write an original {L['name']} devotional short for this episode. Start with danger, build tension, finish with a concrete emotional consequence. Do not invent dialogue or events. Use exactly ten scenes.
+{f"Show {reveal[1]} in scene {reveal[0]}." if reveal else ""}
+Return one JSON object. Use these keys and no commentary:
+title, cover_title, description, discussion_question in {L['name']}, hashtags (list), characters (object mapping names in English including {episode['deity']} to brief visible traits), scenes (10 objects).
+Each scene has two keys: narration (one natural {L['name']} sentence, 6 to 9 words, first line 4 to 6 words), image_prompt (one matching action with exact English names of visible characters, under 20 words). Include {episode['deity']} by name in the image_prompt when visible. No text in images.
+Avoid these titles: {_recent(recent[-4:])}""")
+        def adapt(obj):
+            cast = obj.get("characters")
+            if not isinstance(cast,dict) or not all(isinstance(x,str) for x in cast.values()):
+                return False
+            for scene in obj.get("scenes",[]):
+                scene["characters"] = [name for name in cast if name.lower() in scene["image_prompt"].lower()]
+                if LANGUAGE=="te" and not re.search("[అ-౿]",scene["narration"]):
+                    return False
+            if not valid_story(obj):
+                return False
+            obj["instagram_hook"]=obj["scenes"][0]["narration"]
+            return True
+        return generate(brief,adapt,0.55)
+    d = gemini_json(prompt, valid_story, backup=compact_story)
     for scene in d["scenes"]:
         scene.pop("art_id", None)
     d.update(category=category, topic_title=episode["title"], source=episode["source"])

@@ -33,14 +33,16 @@ def generate(prompt, validator, temperature=0.9, image_parts=()):
             content.append({"type":"image_url","image_url":{"url":url}})
     body = {"messages":[{"role":"user","content":content if image_parts else content[0]["text"]}],
             "max_tokens":1024 if image_parts else 5000,"temperature":temperature}
-    for attempt in range(2):
-        if attempt == 0:
+    models = [MODEL,MODEL] if image_parts else [MODEL,"@cf/meta/llama-3.3-70b-instruct-fp8-fast",MODEL]
+    for attempt,model in enumerate(models):
+        print("[backup] requesting",model)
+        if attempt < len(models)-1:
             body["response_format"]={"type":"json_object"}
         else:
             body.pop("response_format",None)
         try:
-            r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/{MODEL}",
-                              headers={"Authorization":"Bearer "+CF_API_TOKEN},json=body,timeout=(10,75 if image_parts else 180))
+            r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/{model}",
+                              headers={"Authorization":"Bearer "+CF_API_TOKEN},json=body,timeout=(10,75 if image_parts else 135))
             if not r.ok:
                 print("[backup] Workers AI HTTP",r.status_code)
                 if r.status_code in (401,403,429):
@@ -48,9 +50,10 @@ def generate(prompt, validator, temperature=0.9, image_parts=()):
                 continue
             result = r.json()["result"]
             raw = result.get("response") or result["choices"][0]["message"]["content"]
+            print("[backup] reply length",len(raw or ""), "finish", (result.get("choices") or [{}])[0].get("finish_reason","unknown"))
             obj = decode(raw)
             if isinstance(obj,dict) and validator(obj):
-                print("[backup] validated",MODEL)
+                print("[backup] validated",model)
                 return obj
             print("[backup] output failed validation")
         except (requests.RequestException,ValueError,KeyError,TypeError,IndexError,AttributeError) as exc:

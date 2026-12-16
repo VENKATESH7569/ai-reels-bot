@@ -12,7 +12,7 @@ class GenerationTests(unittest.TestCase):
         for title, deity, source, beats in EPISODES:
             episode = dict(title=title, deity=deity, source=source, beats=beats)
             with self.subTest(title=title):
-                def generate(prompt, validate):
+                def generate(prompt, validate, **kwargs):
                     self.assertIn(title, prompt)
                     result = dict(title="New title", characters={deity:"description"},
                                   scenes=[dict(narration="Opening supplied by the model here",

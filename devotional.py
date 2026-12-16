@@ -40,14 +40,20 @@ EPISODES = [
 
 def select_episode(posted):
     last = {p.get("topic"): i for i, p in enumerate(posted)}
-    title, deity, source, beats = min(EPISODES, key=lambda e: last.get(e[0], -1))
+    # Interleave two dramatic stories with a quieter one, without repeating a topic early.
+    counts = {e[0]:sum(p.get("topic")==e[0] for p in posted) for e in EPISODES}
+    available = [e for e in EPISODES if counts[e[0]]==min(counts.values())]
+    dramatic = sum(counts.values()) % 3 != 2
+    prior = next((e[1] for e in EPISODES if posted and e[0]==posted[-1].get("topic")),None)
+    title, deity, source, beats = min(available, key=lambda e: (
+        (e[0] in REVEALS) != dramatic, e[1]==prior, last.get(e[0], -1)))
     appearances = sum(p.get("topic") == title for p in posted)
     return {"title": title, "deity": deity, "source": source, "beats": beats,
             "appearances": appearances}
 
 ART_DIRS = {"Krishna lifts Govardhana": "govardhana", "Shiva drinks the poison": "neelakantha", "Vishnu frees Gajendra": "gajendra", "Hanuman crosses the ocean": "hanuman", "Varaha raises the earth": "varaha"}
 
-# Ten dramatic episodes per sixteen-story rotation. Scene numbers are 1-based.
+# Eleven dramatic episodes per sixteen-story rotation. Scene numbers are 1-based.
 # For generated artwork the script places the reveal at the specified scene.
 REVEALS = {
     "Varaha raises the earth": (5, "The tiny boar grows enormous and roars"),
@@ -60,5 +66,5 @@ REVEALS = {
     "Krishna subdues Kaliya": (7, "Krishna rises to dance on Kaliya's hoods"),
     "Narasimha appears from the pillar": (7, "Narasimha emerges from the pillar to protect Prahlada"),
     "Krishna lifts Govardhana": (8, "Krishna lifts the entire hill with one hand"),
-    "Shiva drinks the poison": (10, "Shiva drinks the poison to save creation"),
+    "Shiva drinks the poison": (8, "Shiva drinks the poison to save creation"),
 }

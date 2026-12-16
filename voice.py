@@ -58,15 +58,18 @@ def gemini_tts(text, mood, gender, out_wav, reveal=None):
             "generationConfig": {"responseModalities": ["AUDIO"],
                                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
     words = max(len(text.split()), 1)
-    for model in TTS_MODELS:
-        for attempt in range(3):
+    deadline = time.monotonic()+150
+    for model in dict.fromkeys(TTS_MODELS):
+        for attempt in range(2):
+            if time.monotonic() >= deadline:
+                return False
             try:
                 r = requests.post(f"{BASE}/models/{model}:generateContent", params={"key": GEMINI_API_KEY},
-                                  json=body, timeout=(15, 200))
+                                  json=body, timeout=(10, min(100,max(1,deadline-time.monotonic()))))
             except requests.exceptions.RequestException as e:
                 print(f"[tts] {model}: {type(e).__name__}"); break
             if r.status_code == 429:
-                print(f"[tts] {model}: rate limited, waiting"); time.sleep(40); continue
+                print(f"[tts] {model}: rate limited, using per-scene voice"); return False
             if not r.ok:
                 print(f"[tts] {model}: HTTP {r.status_code}"); break
             try:
@@ -100,7 +103,11 @@ def split_by_scenes(wav, scenes, outdir):
     bounds = [0.0]
     for e in expected:
         cand = [m for m in mids if abs(m - e) <= 1.4 and m > bounds[-1] + 1.0]
-        bounds.append(min(cand, key=lambda m: abs(m - e)) if cand else max(e, bounds[-1] + 1.0))
+        if not cand:
+            return None
+        bounds.append(min(cand, key=lambda m: abs(m - e)))
+    if total - bounds[-1] < 0.7:
+        return None
     bounds.append(total)
     paths = []
     for i in range(len(scenes)):
@@ -139,7 +146,10 @@ def make_voice(script, outdir):
     if gemini_tts(narration_text(scenes), mood, gender, whole, REVEALS.get(script.get("topic_title"))):
         fx = f"{outdir}/voice_fx.wav"
         voice_fx(whole, fx, mood)
-        return split_by_scenes(fx, scenes, outdir)
+        parts = split_by_scenes(fx, scenes, outdir)
+        if parts:
+            return parts
+        print("[tts] no safe pause between scenes, switching to individually timed speech")
     print("[tts] falling back to Edge voices")
     paths = []
     for i, s in enumerate(scenes):
