@@ -2,6 +2,10 @@ name: Render reviewed story preview
 on:
   workflow_dispatch:
     inputs:
+      benchmark:
+        type: boolean
+        default: false
+        description: Compare the renderer against the exact saved slot. Produces a non-publishable sample only.
       story:
         required: true
         description: Saved artwork run ID
@@ -45,10 +49,11 @@ jobs:
       - run: python -u assemble.py
         env:
           PICKS: ${{ inputs.picks }}
+          BENCHMARK: ${{ inputs.benchmark }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
-          name: reel
+          name: ${{ inputs.benchmark && 'benchmark-only' || 'reel' }}
           path: |
             output/reel.mp4
             output/cover.jpg

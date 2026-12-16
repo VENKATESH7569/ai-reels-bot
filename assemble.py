@@ -33,10 +33,19 @@ if __name__=="__main__":
     picks=os.environ["PICKS"].split(",")
     script["review_frames"]=picks
     history=json.loads(Path("posted.json").read_text(encoding="utf8"))
+    paths=selected(picks)
+    if os.getenv("BENCHMARK")=="true":
+        tag=script.pop("review_slot")
+        row,=[r for r in history if r.get("slot_tag")==tag]
+        if (row.get("frame_hashes")!=publication.frames(paths) or
+                row.get("narration_hashes")!=publication.signature(script) or row["title"]!=script["display_title"]):
+            raise ValueError("Benchmark needs the exact recorded story and artwork")
+        history.remove(row)
+        script["benchmark_only"]=True
     publication.check(script,history)
     if script["topic_title"]=="Vamana asks for three steps" and "colossal" in script["scenes"][5]["image_prompt"]:
         from devotional import REVEALS
         REVEALS[script["topic_title"]]=(6,"Vamana expands into his cosmic form")
-    video.build_video(script, reviewed_frames=selected(picks))
+    video.build_video(script, reviewed_frames=paths)
     publication.check(script,history,rendered=True)
     Path("output/script.json").write_text(json.dumps(script,ensure_ascii=False),encoding="utf8")

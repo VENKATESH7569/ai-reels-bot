@@ -59,6 +59,7 @@ def gemini_tts(text, mood, gender, out_wav, reveal=None):
                                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
     words = max(len(text.split()), 1)
     deadline = time.monotonic()+150
+    limited=0
     for model in dict.fromkeys(TTS_MODELS):
         for attempt in range(2):
             if time.monotonic() >= deadline:
@@ -69,7 +70,11 @@ def gemini_tts(text, mood, gender, out_wav, reveal=None):
             except requests.exceptions.RequestException as e:
                 print(f"[tts] {model}: {type(e).__name__}"); break
             if r.status_code == 429:
-                print(f"[tts] {model}: rate limited, using per-scene voice"); return False
+                limited+=1
+                print(f"[tts] {model}: rate limited")
+                if limited>=2:
+                    return False
+                break  # Try a different voice model once, never loop on the same quota.
             if not r.ok:
                 print(f"[tts] {model}: HTTP {r.status_code}"); break
             try:

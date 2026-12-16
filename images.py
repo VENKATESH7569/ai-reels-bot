@@ -226,8 +226,28 @@ def generate_all(script, seed, workdir):
             if saved.is_file() and usable(saved):
                 out[i]=str(saved)
         print("[resume] approved images restored",sum(bool(path) for path in out))
+    # First pass is sequential so the next shot can reuse an approved cast reference.
+    import backup_ai
+    from portrait_model import PortraitModel
+    model=PortraitModel(CF_ACCOUNT_ID,CF_API_TOKEN)
+    for i,path in enumerate(out):
+        if path:
+            model.remember(scenes[i],path)
+    for attempt in range(2):
+        for i,scene in enumerate(scenes):
+            if backup_ai.exhausted or not model.left or model.failures>=2:
+                break
+            if out[i]:
+                continue
+            path=f"{workdir}/klein_{attempt}_{i}.jpg"
+            if not model.draw(scene,full_prompt(script,scene),path,int(seed)+i+1009*attempt):
+                continue
+            if portrait_candidate(path) and i in reviewed(script,[i],{i:path}):
+                checkpoint.remember(root,i,path)
+                model.remember(scene,path)
+                out[i]=path
     for name, provider in (("cloudflare", cloudflare), ("flux_retry", cloudflare),
-                           ("flux_detail", cloudflare), ("flux_final", cloudflare), ("pollinations", pollinations),
+                           ("pollinations", pollinations),
                            ("local", local_sd), ("local_retry", local_sd),
                            ("repair_one",local_sd), ("repair_two",local_sd)):
         pending = [i for i, path in enumerate(out) if path is None]
@@ -235,11 +255,13 @@ def generate_all(script, seed, workdir):
             break
         paths = {i: f"{workdir}/{name}_{i}.jpg" for i in pending}
         # A later batch restores the same story. Don't regenerate rejected artwork from identical seeds.
-        offset=0
+        offset=2048 if name=="flux_retry" else 0
         if provider is local_sd:
             offset=int(os.getenv("GITHUB_RUN_ID","0"))%1000003 + 10007*int(os.getenv("GITHUB_RUN_ATTEMPT","1"))
             offset+=dict(local=0,local_retry=10007,repair_one=20014,repair_two=30021)[name]
-        provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), seed + offset)
+        for file in paths.values():
+            Path(file).unlink(missing_ok=True)
+        provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), int(seed) + offset)
         candidates = [i for i in pending if portrait_candidate(paths[i])]
         print(f"[img] {name}: reviewing {len(candidates)} usable images")
         for start in range(0,len(candidates),2):

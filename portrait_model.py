@@ -38,8 +38,10 @@ class PortraitModel:
                     +", ".join(sorted(key))+" from image 0. Change the pose, location and camera. "+prompt)
         fields.update({k:(None,str(v)) for k,v in dict(prompt=prompt,width=720,height=1280,
                                                      seed=int(seed)%2147483647).items()})
+        status=None
         try:
             r=requests.post(self.url,headers=self.headers,files=fields,timeout=(10,60),allow_redirects=False)
+            status=r.status_code
             if r.status_code!=200:
                 if r.status_code in (400,401,402,403,404,429):
                     self.left=0
@@ -54,7 +56,7 @@ class PortraitModel:
             return True
         except (requests.RequestException,ValueError,TypeError,KeyError,OSError) as exc:
             self.failures+=1
-            print("[portrait] unavailable",type(exc).__name__,getattr(locals().get("r"),"status_code",None))
+            print("[portrait] unavailable",type(exc).__name__,status)
             return False
 
 

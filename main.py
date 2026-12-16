@@ -50,6 +50,8 @@ def main():
         subprocess.run(["gh", "run", "download", prepared, "-n", "reel", "-D", "output"], check=True)
         with open("output/script.json", encoding="utf-8") as saved:
             script = json.load(saved)
+        if script.get("benchmark_only"):
+            raise RuntimeError("Camera benchmarks cannot be published")
         if script.get("topic_title") != slot_episode(posted,os.getenv("PUBLISH_TAG"))["title"]:
             raise RuntimeError("Prepared reel does not match the next episode in posted history")
         path = "output/reel.mp4"

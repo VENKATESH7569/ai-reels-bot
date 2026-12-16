@@ -1,0 +1,58 @@
+import base64
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock,patch
+from PIL import Image
+import images
+import portrait_model
+import voice
+
+
+class MediaTests(unittest.TestCase):
+    @patch("portrait_model.requests.post")
+    def test_match_references_to_cast(self,post):
+        model=portrait_model.PortraitModel("account","key")
+        cast={"characters":["Krishna"]}
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/"a.jpg"
+            Image.linear_gradient("L").resize((720,1280)).save(path)
+            model.remember(cast,path)
+            post.return_value=Mock(status_code=200,headers={},json=lambda:{"result":{
+                "image":base64.b64encode(path.read_bytes()).decode()}})
+            self.assertTrue(model.draw({"characters":["Krishna","Kaliya"]},"dance",path,42))
+            ref=post.call_args.kwargs["files"]["input_image_0"]
+            with Image.open(io.BytesIO(ref[1])) as im:
+                self.assertLess(max(im.size),512)
+            self.assertTrue(model.draw({},"river",path,43))
+            self.assertNotIn("input_image_0",post.call_args.kwargs["files"])
+
+    @patch("portrait_model.requests.post",return_value=Mock(status_code=429))
+    def test_one_call_when_exhausted(self,post):
+        model=portrait_model.PortraitModel("account","key")
+        for _ in range(5):
+            self.assertFalse(model.draw({},"pose","unused",0))
+        post.assert_called_once()
+
+    @patch("images.CF_ACCOUNT_ID","account")
+    @patch("images.CF_API_TOKEN","key")
+    @patch("images.reviewed",return_value={0})
+    @patch("images.cloudflare")
+    @patch("portrait_model.requests.post",return_value=Mock(status_code=429))
+    def test_cloudflare_fallback(self,post,provider,review):
+        def draw(script,paths,seed):
+            Image.linear_gradient("L").resize((720,1280)).save(paths[0])
+        provider.side_effect=draw
+        with tempfile.TemporaryDirectory() as root:
+            paths=images.generate_all({"scenes":[{"image_prompt":"river"}]},10,root)
+            self.assertTrue(paths[0].endswith("cloudflare_0.jpg"))
+            review.assert_called_once()
+
+    @patch("voice.GEMINI_API_KEY","key")
+    @patch("voice.TTS_MODELS",["flash","lite","third"])
+    @patch("voice.requests.post",return_value=Mock(status_code=429))
+    def test_voice_limit(self,post):
+        self.assertFalse(voice.gemini_tts("test","warm","male","unused"))
+        self.assertEqual(post.call_count,2)
+        self.assertIn("lite",post.call_args.args[0])
