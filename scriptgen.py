@@ -292,6 +292,10 @@ def write_standalone(category, episode, recent):
                    "No invented dialogue, exaggerated claims, or calls for engagement in the narration.")
     else:
         prompt += "\nTell this as a quiet story of trust and compassion. End with a specific tender image."
+    prompt += ("\nExactly 10 scenes. Use a single visible action and at most two foreground characters per image. "
+               "Keep English image prompts under 22 words. Name each figure with a short defining visual trait. "
+               "For unseen events show a place or object mentioned in narration. No multi-panel images. "
+               "Keep character descriptions under 15 words. Use 6 to 9 words per narration line, 4 to 6 for the hook.")
     def valid_story(candidate):
         if not _scenes_ok(candidate, 10, 12, 55, 105):
             return False

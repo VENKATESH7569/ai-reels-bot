@@ -7,6 +7,19 @@ from config import CF_ACCOUNT_ID, CF_API_TOKEN
 MODEL = "@cf/google/gemma-4-26b-a4b-it"
 
 
+def decode(raw):
+    if isinstance(raw,dict):
+        return raw
+    raw=re.sub(r"<think>.*?</think>", "", raw, flags=re.S).strip()
+    start=raw.find("{")
+    if start < 0:
+        raise ValueError("No object in reply")
+    result, end=json.JSONDecoder().raw_decode(raw[start:])
+    if "{" in raw[start+end:]:
+        raise ValueError("Ambiguous multiple replies")
+    return result
+
+
 def generate(prompt, validator, temperature=0.9, image_parts=()):
     if not CF_ACCOUNT_ID or not CF_API_TOKEN:
         raise RuntimeError("Workers AI backup is not configured")
@@ -19,19 +32,23 @@ def generate(prompt, validator, temperature=0.9, image_parts=()):
             url = "data:"+image["mimeType"]+";base64,"+image["data"]
             content.append({"type":"image_url","image_url":{"url":url}})
     body = {"messages":[{"role":"user","content":content if image_parts else content[0]["text"]}],
-            "max_tokens":2048 if image_parts else 8192,"temperature":temperature}
+            "max_tokens":1024 if image_parts else 5000,"temperature":temperature}
     for attempt in range(2):
+        if attempt == 0:
+            body["response_format"]={"type":"json_object"}
+        else:
+            body.pop("response_format",None)
         try:
             r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/{MODEL}",
-                              headers={"Authorization":"Bearer "+CF_API_TOKEN},json=body,timeout=(10,100))
+                              headers={"Authorization":"Bearer "+CF_API_TOKEN},json=body,timeout=(10,75 if image_parts else 180))
             if not r.ok:
                 print("[backup] Workers AI HTTP",r.status_code)
-                if r.status_code < 500:
+                if r.status_code in (401,403,429):
                     break
                 continue
             result = r.json()["result"]
             raw = result.get("response") or result["choices"][0]["message"]["content"]
-            obj = json.loads(re.sub(r"^```(?:json)?|```$", "", raw.strip()).strip())
+            obj = decode(raw)
             if isinstance(obj,dict) and validator(obj):
                 print("[backup] validated",MODEL)
                 return obj

@@ -7,8 +7,8 @@ from publishing_slot import IST, current_slot
 def resolve(now, slot, day):
     local = now.astimezone(IST)
     if day:
-        if day != str(local.date()) or not 4 <= local.hour < 7 or slot not in ("morning", "evening"):
-            raise ValueError("Batch renders must start between 04:00 and 06:59 IST on the intended date")
+        if day != str(local.date()) or not 4 <= local.hour < (8 if slot == "evening" else 7) or slot not in ("morning", "evening"):
+            raise ValueError("Outside the batch window for this date and slot")
         return f"{day} {slot}"
     return current_slot(now)
 

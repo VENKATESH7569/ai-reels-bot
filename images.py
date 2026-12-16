@@ -40,7 +40,10 @@ def cloudflare(script, paths, seed):
     for i, sc in enumerate(script["scenes"]):
         got = False
         try:
-            body = {"prompt": full_prompt(script, sc), "steps": 6}
+            prompt = full_prompt(script, sc)
+            if "flux_" in Path(paths[i]).name:
+                prompt = sc["image_prompt"] + ". " + prompt
+            body = {"prompt": prompt, "steps": 6}
             r = requests.post(url, headers=hdr, json=body, timeout=(15, 90))
             if r.ok and r.json().get("result", {}).get("image"):
                 got = _save(base64.b64decode(r.json()["result"]["image"]), paths[i])
@@ -134,15 +137,15 @@ def usable(path):
 def reviewed(script, indexes, paths):
     """Review actual images in small batches, retaining only clearly matching scenes."""
     approved = set()
-    for start in range(0, len(indexes), 4):
-        group = indexes[start:start + 4]
+    for start in range(0, len(indexes), 2):
+        group = indexes[start:start + 2]
         parts = []
         for i in group:
             scene = script["scenes"][i]
             parts.append({"text": f"Scene {i+1}: {scene['narration']} | {full_prompt(script, scene)}"})
             buf = io.BytesIO()
             with Image.open(paths[i]) as image:
-                image.thumbnail((512, 512))
+                image.thumbnail((448, 448))
                 image.convert("RGB").save(buf, "JPEG", quality=85)
             parts.append({"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}})
         prompt = ("Inspect the actual images against each scene's narration, action and cast. "
@@ -150,6 +153,7 @@ def reviewed(script, indexes, paths):
                   "recognizable in the correct form, with appropriate age, features and attributes. "
                   "Reject dark blanks, placeholder cards, incorrect anatomy, generic people substituted "
                   "for gods, or mismatched props. Return JSON with approved as a list of accepted scene numbers.")
+        prompt += ' Return exactly one JSON object like {"approved":[]} with only the accepted integer IDs. No explanation.'
         res = gemini_json(prompt, lambda r: isinstance(r.get("approved"), list) and
                           all(type(n) is int and n in [i+1 for i in group] for n in r["approved"]),
                           temperature=0, image_parts=parts)
@@ -166,7 +170,8 @@ def generate_all(script, seed, workdir):
             return paths
         raise RuntimeError("Devotional storyboard contains a missing or unreadable illustration")
     out = [None] * len(scenes)
-    for name, provider in (("cloudflare", cloudflare), ("pollinations", pollinations),
+    for name, provider in (("cloudflare", cloudflare), ("flux_retry", cloudflare),
+                           ("flux_detail", cloudflare), ("flux_final", cloudflare), ("pollinations", pollinations),
                            ("local", local_sd), ("local_retry", local_sd)):
         pending = [i for i, path in enumerate(out) if path is None]
         if not pending:
@@ -174,6 +179,7 @@ def generate_all(script, seed, workdir):
         paths = {i: f"{workdir}/{name}_{i}.jpg" for i in pending}
         provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), seed + (10007 if name == "local_retry" else 0))
         candidates = [i for i in pending if usable(paths[i])]
+        print(f"[img] {name}: reviewing {len(candidates)} usable images")
         for i in reviewed(script, candidates, paths):
             out[i] = paths[i]
     missing = [str(i + 1) for i, path in enumerate(out) if not path]
