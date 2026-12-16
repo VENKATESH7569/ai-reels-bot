@@ -1,0 +1,36 @@
+name: Check ReelScope connection permissions
+on: workflow_dispatch
+permissions: {}
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && vars.DASHBOARD_REPOSITORY == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CF_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CF_ACCOUNT_ID }}
+          API: ${{ vars.REELSCOPE_API }}
+          IG: ${{ secrets.IG_DIRECT_TOKEN || secrets.IG_ACCESS_TOKEN }}
+          DIRECT: ${{ secrets.IG_DIRECT_TOKEN != '' }}
+          USER_ID: ${{ secrets.IG_USER_ID }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request as req,urllib.error
+          e=os.environ
+          def check(name,url,token):
+              if not token:
+                  print(name,"missing")
+                  return
+              try:
+                  with req.urlopen(req.Request(url,headers={"Authorization":"Bearer "+token}),timeout=15) as r:
+                      print(name,r.status)
+              except urllib.error.HTTPError as exc:
+                  data=json.loads(exc.read())
+                  error=data.get("error") or (data.get("errors") or [{}])[0]
+                  print(name,exc.code,error.get("code"),error.get("error_subcode"))
+          base="https://api.cloudflare.com/client/v4/accounts/"+e["ACCOUNT"]+"/"
+          check("Worker settings",base+"workers/scripts/"+e["API"].split(".")[0][8:]+"/settings",e["CF_TOKEN"])
+          check("Worker KV",base+"storage/kv/namespaces",e["CF_TOKEN"])
+          url="https://graph.instagram.com/v24.0/me" if e["DIRECT"]=="true" else "https://graph.facebook.com/v24.0/"+e["USER_ID"]
+          check("Instagram account",url+"?fields=username",e["IG"])
+          PY
