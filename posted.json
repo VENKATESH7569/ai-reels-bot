@@ -747,9 +747,8 @@
  },
  {
   "youtube_video_id": "-YcQ431AFMc",
-  "youtube_publish_at": "2026-12-16T14:00:00Z",
   "instagram_provider": "windsor",
-  "video_sha256": "ae4cfbfc923e33e0e12517d94111f37b497fc6dbabed6ab8ce6947974ab70333",
+  "video_sha256": "b7b000e8330648527c56b12b45a5d52e8a3cd78f364f34439633803abf93aa44",
   "instagram_queued": true,
   "topic": "Krishna subdues Kaliya",
   "title": "శ్రీకృష్ణుడి కాళీమర్దనం: యమునా నది రక్షణ",
@@ -832,7 +831,8 @@
    "youtube"
   ],
   "slot_tag": "reels-slots/2026-12-16-evening",
-  "run_id": "49707231776",
-  "time": 1797390486
+  "run_id": "49725787012",
+  "time": 1797390486,
+  "youtube_replacement_pending": true
  }
 ]
