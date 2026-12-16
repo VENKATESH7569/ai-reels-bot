@@ -30,7 +30,7 @@ jobs:
           from kaliya_pipeline import stage
           actor = stage(Path("private-art/kaliya"))
           for action in ("dance", "jump", "mercy"):
-              assert (actor.frame(action, .2, 3) != actor.frame(action, .6, 3)).any(), action
+              assert (actor.frame(action, .2, .6) != actor.frame(action, .6, 1.8)).any(), action
           print("Custom rig motion verified")
           PY
       - run: python -u motion_trial.py
