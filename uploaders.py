@@ -204,6 +204,12 @@ def check_empty_slot(tag):
         when=datetime.fromisoformat(stamp.replace("Z","+00:00"))
         return "reels-slots/"+current_slot(when).replace(" ","-")==tag
     channel=os.environ["YT_CHANNEL_ID"]
+    if os.getenv("YOUTUBE_ONLY")!="true":
+        check_instagram_history(same_slot)
+    return check_youtube_history(channel,same_slot)
+
+
+def check_instagram_history(same_slot):
     api,user,headers=instagram_account()
     recent=requests.get(f"{api}/{user}/media",headers=headers,timeout=25,
                         params={"fields":"timestamp,media_product_type","limit":20})
@@ -211,6 +217,9 @@ def check_empty_slot(tag):
         raise RuntimeError("Instagram media check failed")
     if any(x.get("media_product_type")=="REELS" and same_slot(x["timestamp"]) for x in recent.json()["data"]):
         raise RuntimeError("An Instagram Reel already exists for this slot")
+
+
+def check_youtube_history(channel,same_slot):
     videos=requests.get("https://www.googleapis.com/youtube/v3/playlistItems",timeout=25,
         params={"key":os.environ["YT_DATA_API_KEY"],"playlistId":"UU"+channel[2:],"part":"contentDetails","maxResults":15})
     if videos.ok:
@@ -223,4 +232,4 @@ def check_empty_slot(tag):
         dates=[x.findtext("{*}published") for x in ElementTree.fromstring(feed.content).findall("{*}entry")]
     if not any(dates) or any(same_slot(d) for d in dates if d):
         raise RuntimeError("YouTube slot already occupied or channel history unavailable")
-    print("Checked both platform histories before recovery")
+    print("Verified YouTube history before recovery")

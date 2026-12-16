@@ -126,7 +126,8 @@ def main():
                     print("::warning::Verify YouTube scheduling in Studio. No second upload will be attempted.")
 
         except Exception as e: print("[youtube] FAILED:", e)
-    if IG_DIRECT_TOKEN or (IG_ACCESS_TOKEN and IG_USER_ID):
+    solo = os.getenv("YOUTUBE_ONLY")=="true" and bool(os.getenv("REVIEW_SHA"))
+    if not solo and (IG_DIRECT_TOKEN or (IG_ACCESS_TOKEN and IG_USER_ID)):
         try:
             if early:
                 _, _, _, cid = uploaders.prepare_instagram(path, script)
@@ -147,7 +148,7 @@ def main():
     json.dump(posted[-300:], open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("PUBLISH_SLOT"):
         missing = {"youtube", "instagram"} - set(done)
-        if pending.get("instagram_container"):
+        if solo or pending.get("instagram_container"):
             missing.discard("instagram")
         if missing:
             sys.exit("Scheduled upload incomplete. Missing: " + ", ".join(sorted(missing)))

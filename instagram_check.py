@@ -17,6 +17,12 @@ def main():
     if not profile.ok:
         error=profile.json().get("error",{})
         print("Profile HTTP",profile.status_code,"code",error.get("code"),"subcode",error.get("error_subcode"),"transient",bool(error.get("is_transient")))
+        import re
+        message=error.get("error_user_msg") or error.get("message","")
+        print("Meta reason",re.sub(r"\S{26,}|[0-9]{6,}", "[redacted]", message)[:230])
+        if not direct:
+            linked=requests.get(api+"/me/accounts",headers=headers,params={"fields":"instagram_business_account{username}","limit":50},timeout=25)
+            print("Matching linked accounts",sum(r.get("instagram_business_account",{}).get("username")==os.environ["IG_EXPECTED_USERNAME"] for r in linked.json().get("data",[])),linked.status_code)
         raise RuntimeError("Profile unavailable before upload")
     if profile.ok and profile.json().get("username") == os.environ["IG_EXPECTED_USERNAME"]:
         recent = requests.get(f"{api}/{node}/media", headers=headers, params={

@@ -15,6 +15,9 @@ on:
       follow_evening:
         description: "Internal batch continuation"
         default: "false"
+      youtube_only:
+        description: "Publish only the reviewed YouTube upload during a Meta outage"
+        default: "false"
       reviewed_run:
         description: "Optional reviewed preview workflow run ID"
         default: ""
@@ -152,6 +155,7 @@ jobs:
         env:
           PUBLISH_SLOT: ${{ inputs.slot || 'auto' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_ONLY: ${{ inputs.reviewed_run != '' && inputs.youtube_only == 'true' && 'true' || 'false' }}
           YT_DATA_API_KEY: ${{ secrets.YT_DATA_API_KEY }}
           YT_CHANNEL_ID: ${{ vars.YT_CHANNEL_ID }}
           GH_TOKEN: ${{ github.token }}
