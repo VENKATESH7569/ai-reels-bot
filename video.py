@@ -89,7 +89,7 @@ def caption_lines(words, font, width):
     return best[1] if best else None
 
 
-def caption_plan(i, text, dur, mood):
+def caption_plan(i, text, dur, mood, timing=None):
     from PIL import Image, ImageDraw
     words = clean_text(text).split()
     if not words:
@@ -112,10 +112,17 @@ def caption_plan(i, text, dur, mood):
                 size -= 1
                 font = _get_font(size)
             lines = caption_lines(words[:count], font, 768)
+        if len(words)==count+1 and count>=3:
+            count-=1
+            lines=caption_lines(words[:count],font,768)
         cues.append((lines, font))
         words = words[count:]
     weights = [sum(map(len, lines)) for lines, _ in cues]
     total = sum(weights)
+    # Keep short phrases readable and reserve the opening cover interval.
+    offset = min(0.75,dur*0.35) if i==0 else 0
+    minimum = min(0.85,(dur-offset)/len(cues))
+    variable = max(0,dur-offset-minimum*len(cues))
     elapsed = 0
     plan = []
     for k, (lines, font) in enumerate(cues):
@@ -133,9 +140,13 @@ def caption_plan(i, text, dur, mood):
             y += b-t+12
         path = f"{WORK}/cap_{i}_{k}.png"
         img.save(path)
-        start = dur * elapsed / total
+        start = offset + k*minimum + variable*elapsed/total
         elapsed += weights[k]
-        plan.append((path, start, dur * elapsed / total, "(W-w)/2", "1470-h"))
+        end = offset + (k+1)*minimum + variable*elapsed/total
+        if timing is not None:
+            timing.append(dict(text=" ".join(lines),startMs=round(start*1000),endMs=round(end*1000),
+                               timestampMs=None,confidence=None))
+        plan.append((path, start, end, "(W-w)/2", "1470-h"))
     return plan
 
 
@@ -163,7 +174,8 @@ def make_clip(i, n_scenes, script, scene, img, audio):
     mood = script.get("mood", "warm")
     dur = duration(audio) + 0.05
     frames = max(int(dur * FPS), 2)
-    plan = caption_plan(i, scene["narration"], dur, mood)
+    scene["captions"]=[]
+    plan = caption_plan(i, scene["narration"], dur, mood, scene["captions"])
     badge = script.get("badge")
     if badge and i == 0:                       # series title + part number at the start
         p = f"{WORK}/badge.png"
@@ -278,7 +290,7 @@ def check_picture(path, ffmpeg="ffmpeg"):
         raise RuntimeError("Rendered reel contains a dark interval: " + proc.stderr.split("black_start:")[1].splitlines()[0])
 
 
-def build_video(script, out_path="output/reel.mp4"):
+def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK); os.makedirs(os.path.dirname(out_path), exist_ok=True)
     mood = script.get("mood", "warm")
@@ -287,7 +299,9 @@ def build_video(script, out_path="output/reel.mp4"):
     n = len(scenes)
     print(f"[video] mood={mood} scenes={n} seed={seed}")
     audios = voice.make_voice(script, WORK)
-    imgs = images.generate_all(script, seed, WORK)
+    imgs = images.generate_all(script, seed, WORK) if reviewed_frames is None else reviewed_frames
+    if len(imgs)!=n or not all(images.usable(path) for path in imgs):
+        raise ValueError("Expected a usable illustration for each narration line")
     script["frame_hashes"] = publication.frames(imgs)
     clips, starts, t = [], [], 0.0
     moves = ["zoom_in", "zoom_out", "pan_left", "pan_right"]
@@ -298,7 +312,12 @@ def build_video(script, out_path="output/reel.mp4"):
         if audio_mix.measure(audios[i], "ffmpeg")[0] < -50:
             raise RuntimeError(f"Missing speech in scene {i+1}")
         clips.append(make_clip(i, n, script, sc, imgs[i], audios[i]))
-        starts.append(t); t += duration(clips[-1])
+        starts.append(t)
+        end = t+duration(clips[-1])
+        for cue in sc["captions"]:
+            cue["startMs"] += round(t*1000)
+            cue["endMs"] = min(round(end*1000),cue["endMs"]+round(t*1000))
+        t=end
     lst = f"{WORK}/list.txt"
     open(lst, "w").write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
     joined = f"{WORK}/joined.mp4"
