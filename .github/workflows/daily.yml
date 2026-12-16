@@ -32,6 +32,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    concurrency:
+      group: daily-${{ needs.plan.outputs.day }}-${{ matrix.at }}
+      cancel-in-progress: false
     name: Check at ${{ matrix.at }} IST
     environment: ${{ matrix.timer }}
     permissions:

@@ -28,8 +28,10 @@ def gh(*args):
 
 def claim(repo, name):
     ref = f"tags/reels-batches/{name}"
+    # Timers can hold an old workflow SHA after deployments. Tag current main.
+    sha = gh("api",f"repos/{repo}/git/ref/heads/main","--jq",".object.sha")
     result = subprocess.run(["gh","api","-X","POST",f"repos/{repo}/git/refs","-f",
-                             f"ref=refs/{ref}","-f","sha="+os.environ["GITHUB_SHA"],"--silent"],timeout=60)
+                             f"ref=refs/{ref}","-f","sha="+sha,"--silent"],timeout=60)
     if result.returncode:
         gh("api",f"repos/{repo}/git/ref/{ref}","--silent")
         return False
@@ -41,7 +43,12 @@ def alert(repo, title, details):
     link = f"https://github.com/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     body = f"@{owner} {details}\n\n[Check workflow]({link}) · [Video runs](https://github.com/{repo}/actions/workflows/reels.yml)"
     print("::error::"+title)
-    print(gh("issue","create","-R",repo,"--title",title,"--body",body,"--assignee",owner))
+    existing = gh("api",f"repos/{repo}/issues?state=all&per_page=50")
+    if any(issue.get("title")==title and issue.get("user",{}).get("login")=="github-actions[bot]" for issue in json.loads(existing)):
+        print("Already notified")
+        return
+    print(gh("api","-X","POST",f"repos/{repo}/issues","-f","title="+title,
+             "-f","body="+body,"-f","assignees[]="+owner,"--jq",".html_url"))
 
 
 def check(day, rows):
@@ -70,7 +77,7 @@ def wake(repo,day,at):
     if at not in dict(eligible(now,"")) or day!=str(now.date()):
         print("Stale check skipped")
         return
-    if not claim(repo, day+"-"+at.replace(":","")):
+    if at!=TIMES[-1] and not claim(repo, day+"-"+at.replace(":","")):
         print("Already checked")
         return
     try:
