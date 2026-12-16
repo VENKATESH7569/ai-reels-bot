@@ -49,3 +49,49 @@ class GenerationTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             scriptgen.gemini_json("review",lambda obj:False)
         primary.assert_called_once()
+
+    def test_rotation_and_reveals(self):
+        from devotional import select_episode, REVEALS
+        rows=[]
+        for _ in EPISODES:
+            episode=select_episode(rows)
+            self.assertNotIn(episode["title"],[r["topic"] for r in rows])
+            rows.append(dict(topic=episode["title"]))
+        fraction=sum(r["topic"] in REVEALS for r in rows)/len(rows)
+        self.assertTrue(.6 <= fraction <= .7)
+        self.assertTrue(all(1 < scene < 10 for scene,_ in REVEALS.values()))
+
+    def test_checkpoint_isolation(self):
+        import checkpoint, tempfile, os
+        from pathlib import Path
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as path, patch.object(checkpoint,"folder",return_value=Path(path)), patch.dict(os.environ,PUBLISH_TAG="morning"):
+            episode={"title":"A"}
+            make=Mock(return_value={"topic_title":"A"})
+            a=checkpoint.story(episode,"te",make)
+            b=checkpoint.story(episode,"te",make)
+            make.assert_called_once()
+            self.assertEqual(checkpoint.art(a),checkpoint.art(b))
+            self.assertNotEqual(checkpoint.art(a),checkpoint.art(dict(b,title="New")))
+            os.environ["PUBLISH_TAG"]="evening"
+            checkpoint.story(episode,"te",make)
+            self.assertEqual(make.call_count,2)
+
+    @patch("scriptgen.time.sleep")
+    @patch("scriptgen.requests.post")
+    def test_backoff(self,post,sleep):
+        from unittest.mock import Mock
+        busy=Mock(status_code=503,headers={})
+        post.side_effect=[busy,busy,Mock(status_code=200)]
+        self.assertEqual(scriptgen._call("example",{}).status_code,200)
+        self.assertEqual(sleep.call_count,2)
+        self.assertLess(sleep.call_args_list[0].args[0],sleep.call_args_list[1].args[0])
+        limited=Mock(status_code=429,headers={"Retry-After":"20"})
+        limited.json.return_value={"error":{"details":[{"violations":[{"quotaId":"RequestsPerDay"}]}]}}
+        post.side_effect=[limited]
+        self.assertIs(scriptgen._call("example",{}),limited)
+
+    def test_backup_json(self):
+        self.assertEqual(backup_ai.decode('Here is the answer: {"approved":[1]}'),{"approved":[1]})
+        with self.assertRaises(ValueError):
+            backup_ai.decode('{"approved":[]} {"approved":[2]}')
