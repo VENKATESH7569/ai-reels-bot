@@ -15,6 +15,12 @@ on:
       follow_evening:
         description: "Internal batch continuation"
         default: "false"
+      reviewed_run:
+        description: "Optional reviewed preview workflow run ID"
+        default: ""
+      review_sha:
+        description: "SHA256 of reviewed MP4"
+        default: ""
       mode:
         description: "auto (normal, one complete story per video)"
         default: "auto"
@@ -59,7 +65,16 @@ jobs:
           ARTIFACT_RUN: ${{ vars.PREPARED_REEL_RUN }}
           BATCH_DAY: ${{ inputs.batch_day }}
           ATTEMPT: ${{ inputs.attempt }}
+          REVIEW: ${{ inputs.reviewed_run }}
+          DIGEST: ${{ inputs.review_sha }}
         run: |
+          if [[ -n "$REVIEW" || -n "$DIGEST" ]]; then
+            [[ "$REVIEW" =~ ^[0-9]+$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]] || exit 1
+            meta=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW")
+            jq -e '.head_branch=="main" and .path==".github/workflows/assemble.yml" and .event=="workflow_dispatch" and .conclusion=="success"' <<< "$meta" >/dev/null
+            echo "PREPARED_RUN=$REVIEW" >> "$GITHUB_ENV"
+            echo "REVIEW_SHA=$DIGEST" >> "$GITHUB_ENV"
+          fi
           window=$(python3 morning.py)
           if [[ -z "$window" ]]; then
             echo "Outside both IST publishing windows. Skipping."
@@ -137,6 +152,9 @@ jobs:
         env:
           PUBLISH_SLOT: ${{ inputs.slot || 'auto' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_DATA_API_KEY: ${{ secrets.YT_DATA_API_KEY }}
+          YT_CHANNEL_ID: ${{ vars.YT_CHANNEL_ID }}
+          GH_TOKEN: ${{ github.token }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}

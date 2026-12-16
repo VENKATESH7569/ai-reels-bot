@@ -68,3 +68,15 @@ REVEALS = {
     "Krishna lifts Govardhana": (8, "Krishna lifts the entire hill with one hand"),
     "Shiva drinks the poison": (8, "Shiva drinks the poison to save creation"),
 }
+
+
+def slot_episode(posted, tag):
+    """Allocate morning then evening consistently even after a failed first build."""
+    if not tag or not tag.endswith(("-morning","-evening")):
+        return select_episode(posted)
+    prefix,slot=tag.rsplit("-",1)
+    before=[r for r in posted if not (r.get("slot_tag") or "").startswith(prefix+"-")]
+    morning=next((r.get("topic") for r in posted if r.get("slot_tag")==prefix+"-morning"),None)
+    if slot=="morning":
+        return select_episode(before)
+    return select_episode(before+[{"topic":morning or select_episode(before)["title"]}])

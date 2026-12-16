@@ -1,6 +1,6 @@
 import json, subprocess, sys, time
 from config import *
-from devotional import select_episode
+from devotional import slot_episode
 import scriptgen, series, video, uploaders, publication
 
 POSTED = "posted.json"
@@ -45,9 +45,17 @@ def main():
         subprocess.run(["gh", "run", "download", prepared, "-n", "reel", "-D", "output"], check=True)
         with open("output/script.json", encoding="utf-8") as saved:
             script = json.load(saved)
-        if script.get("topic_title") != select_episode(posted)["title"]:
+        if script.get("topic_title") != slot_episode(posted,os.getenv("PUBLISH_TAG"))["title"]:
             raise RuntimeError("Prepared reel does not match the next episode in posted history")
         path = "output/reel.mp4"
+        if os.getenv("REVIEW_SHA"):
+            from hashlib import sha256
+            from pathlib import Path
+            if script.get("review_slot")!=os.environ["PUBLISH_TAG"] or sha256(Path(path).read_bytes()).hexdigest()!=os.environ["REVIEW_SHA"]:
+                raise RuntimeError("Preview does not match reviewed slot or video")
+            if not os.environ.get("DRY_RUN"):
+                uploaders.check_empty_slot(os.environ["PUBLISH_TAG"])
+
         video.add_cover(path, script)
         with open("output/script.json", "w", encoding="utf-8") as dest:
             json.dump(script, dest, ensure_ascii=False)
@@ -58,13 +66,13 @@ def main():
             act = state["active"]; n = act["next_part"]
             script = scriptgen.write_part(act, n, recent)
         elif plan["kind"] == "new_series":
-            act = scriptgen.plan_series(plan["category"], select_episode(posted), recent)
+            act = scriptgen.plan_series(plan["category"], slot_episode(posted,os.getenv("PUBLISH_TAG")), recent)
             state["active"] = act
             print(f"[main] NEW SERIES: {act['series_title']} ({act['total_parts']} parts, {act['category']})")
             script = scriptgen.write_part(act, 1, recent)
         else:
             import checkpoint
-            episode = select_episode(posted)
+            episode = slot_episode(posted,os.getenv("PUBLISH_TAG"))
             script = checkpoint.story(episode, LANGUAGE, lambda: scriptgen.write_standalone(plan["category"], episode, recent))
 
         if plan["kind"] != "standalone":

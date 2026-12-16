@@ -118,3 +118,13 @@ class GenerationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 backup_ai.generate("test",lambda obj:True)
         post.assert_called_once()
+
+    def test_slot_selection_survives_partial_success(self):
+        from devotional import slot_episode
+        prefix="reels-slots/2026-12-16-"
+        am,pm=prefix+"morning",prefix+"evening"
+        morning=slot_episode([],am)["title"]
+        evening=slot_episode([],pm)["title"]
+        self.assertNotEqual(morning,evening)
+        self.assertEqual(slot_episode([dict(topic=morning,slot_tag=am)],pm)["title"],evening)
+        self.assertEqual(slot_episode([dict(topic=evening,slot_tag=pm)],am)["title"],morning)

@@ -7,7 +7,7 @@ from publishing_slot import IST, current_slot
 def resolve(now, slot, day, recovery=False):
     local = now.astimezone(IST)
     if day:
-        cutoff = 480 if slot=="evening" else (435 if recovery else 420)
+        cutoff = (1140 if recovery else 480) if slot=="evening" else (435 if recovery else 420)
         if day != str(local.date()) or not 240 <= local.hour*60+local.minute < cutoff or slot not in ("morning", "evening"):
             raise ValueError("Outside the batch window for this date and slot")
         return f"{day} {slot}"

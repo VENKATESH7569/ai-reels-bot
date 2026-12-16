@@ -194,3 +194,33 @@ def publish_instagram(api, user_id, headers, cid, release_at=None):
     except requests.RequestException:
         print("[instagram] Published; permalink lookup unavailable.")
     return r.json()["id"]
+
+
+def check_empty_slot(tag):
+    """Confirm no public upload is visible on either account before a late release."""
+    from datetime import datetime
+    from publishing_slot import current_slot
+    def same_slot(stamp):
+        when=datetime.fromisoformat(stamp.replace("Z","+00:00"))
+        return "reels-slots/"+current_slot(when).replace(" ","-")==tag
+    channel=os.environ["YT_CHANNEL_ID"]
+    api,user,headers=instagram_account()
+    recent=requests.get(f"{api}/{user}/media",headers=headers,timeout=25,
+                        params={"fields":"timestamp,media_product_type","limit":20})
+    if not recent.ok:
+        raise RuntimeError("Instagram media check failed")
+    if any(x.get("media_product_type")=="REELS" and same_slot(x["timestamp"]) for x in recent.json()["data"]):
+        raise RuntimeError("An Instagram Reel already exists for this slot")
+    videos=requests.get("https://www.googleapis.com/youtube/v3/playlistItems",timeout=25,
+        params={"key":os.environ["YT_DATA_API_KEY"],"playlistId":"UU"+channel[2:],"part":"contentDetails","maxResults":15})
+    if videos.ok:
+        dates=[v["contentDetails"].get("videoPublishedAt") for v in videos.json()["items"]]
+    else:
+        from xml.etree import ElementTree
+        feed=requests.get("https://www.youtube.com/feeds/videos.xml",params={"channel_id":channel},timeout=25)
+        if not feed.ok:
+            raise RuntimeError("YouTube uploads check unavailable")
+        dates=[x.findtext("{*}published") for x in ElementTree.fromstring(feed.content).findall("{*}entry")]
+    if not any(dates) or any(same_slot(d) for d in dates if d):
+        raise RuntimeError("YouTube slot already occupied or channel history unavailable")
+    print("Checked both platform histories before recovery")
