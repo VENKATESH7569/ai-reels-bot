@@ -3,6 +3,17 @@ from unittest.mock import patch
 import build
 
 class PublicReport(unittest.TestCase):
+    @patch.dict(os.environ, {'WINDSOR_API_KEY':'test'})
+    def test_repeat_titles_and_cached_zero(self):
+        rows=[dict(title='Same',igMediaId=i) for i in ('1','2')]
+        response={'cache_age':{'instagram':3600},'data':[
+            dict(media_id='1',media_shortcode='a',media_views=20,media_like_count=0),
+            dict(media_id='2',media_shortcode='b',media_views=54,media_like_count=7)]}
+        with patch.object(build,'get',return_value=response):
+            build.windsor(rows,'instagram',{'Same':'2'})
+        self.assertEqual([r['instagram'][:2] for r in rows],[[20,0],[54,7]])
+        self.assertEqual(rows[0]['igCachedAt'],build.now.timestamp()-3600)
+
     def test_missing_script_prevents_deployment(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
