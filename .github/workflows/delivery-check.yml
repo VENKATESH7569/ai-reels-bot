@@ -1,0 +1,38 @@
+name: Verify completed releases
+on:
+  workflow_run:
+    workflows: ['Auto AI Reels']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: Past IST slot YYYY-MM-DD-morning or YYYY-MM-DD-evening
+        required: true
+permissions:
+  contents: read
+  issues: write
+jobs:
+  verify:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        endsWith(github.event.workflow_run.display_title, ' publish')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python3 publishing_state.py load
+      - run: python3 -m pip install requests
+      - run: python3 delivery_check.py
+        env:
+          SLOT: ${{ inputs.slot }}
+          GH_TOKEN: ${{ github.token }}
+          YT_CHANNEL_ID: ${{ vars.YT_CHANNEL_ID }}
+          YT_DATA_API_KEY: ${{ secrets.YT_DATA_API_KEY }}

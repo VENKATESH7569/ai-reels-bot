@@ -35,7 +35,7 @@ def load():
     BASE.write_text(base)
 
 
-def save():
+def save(*, checkpoint=False):
     if not enabled():
         return
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
@@ -48,10 +48,14 @@ def save():
         blob = git("hash-object","-w","--stdin",data=raw)
         entries.append(f"100644 blob {blob}\t{name}\n")
     tree = git("mktree", data="".join(entries).encode())
-    if tree == git("rev-parse",base+"^{tree}"):
+    unchanged = tree == git("rev-parse",base+"^{tree}")
+    if checkpoint and not unchanged:
+        raise RuntimeError("A permission check cannot change publication data")
+    if unchanged and not checkpoint:
         return
+    message = "Verify protected-branch publishing access" if checkpoint else "Record scheduled publication"
     commit = git("-c","user.name=reels-bot","-c","user.email=bot@users.noreply.github.com",
-                 "commit-tree",tree,"-p",base,"-m","Record scheduled publication")
+                 "commit-tree",tree,"-p",base,"-m",message)
     # A normal fast-forward push rejects stale writers. Never overwrite a newer receipt.
     git("push","origin",commit+":refs/heads/"+BRANCH)
     BASE.write_text(commit)

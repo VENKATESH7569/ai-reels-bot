@@ -14,7 +14,7 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          YOUTUBE_CHANNEL: UCAKCCDz66HygPVz3JFavx5w
+          YOUTUBE_CHANNEL: ${{ vars.YT_CHANNEL_ID }}
         run: python performance.py
       - name: Test soundtrack thresholds
         run: python -m unittest test_soundtrack
