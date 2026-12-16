@@ -1,0 +1,20 @@
+"""Produce alternate frames from a saved project-generated script for visual review."""
+import sys, json, os
+from pathlib import Path
+import images
+
+part = int(sys.argv[1])
+script=json.loads(Path("saved/story.json").read_text(encoding="utf8"))["story"]
+ids = list(range(part,len(script["scenes"]),4))
+Path("options").mkdir(exist_ok=True)
+for variant in range(3):
+    selection = [dict(script["scenes"][i]) for i in ids]
+    item = dict(script,scenes=selection)
+    if variant==1:
+        for scene in selection:
+            scene["image_prompt"]=scene["image_prompt"].replace("King Bali","mature mustached Indian king in gold crown").replace("Vamana","small Indian Brahmin boy with parasol")
+        images.STYLE="Dramatic Indian temple mural, vibrant hand painted devotional illustration"
+    if variant==2:
+        images.STYLE="Detailed Hindu mythology calendar art, traditional Indian painting, golden light"
+    paths=[f"options/{i:02}-{variant}.jpg" for i in ids]
+    images.local_sd(item,paths,int(os.getenv("GITHUB_RUN_ID","1000"))%100000+100*variant+part*10)

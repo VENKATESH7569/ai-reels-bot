@@ -1,0 +1,44 @@
+name: Generate replacement illustrations
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Saved artwork inspection run
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.source }}
+          github-token: ${{ github.token }}
+          name: progress
+          path: saved
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-lcm-dreamshaper-v1
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
+      - run: python -u candidates.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: options-${{ matrix.part }}
+          path: options/*.jpg
+          retention-days: 1
+          if-no-files-found: error
