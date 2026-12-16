@@ -60,21 +60,10 @@ function switches(list){
  <span>${k?logo(k-1)+names[k-1]:'All platforms'}</span>
  <strong>${fmt(total(list,metric,k?k-1:undefined))}</strong></button>`).join('')}</div>`
 }
-function instagramSummary(list){
- if(network==='youtube')return ''
- const reels=list.filter(r=>r.platforms.includes('instagram'))
- if(!reels.length)return ''
- const complete=reels.filter(r=>r.instagram?.[0]!=null&&r.instagram?.[1]!=null).length
- const cached=reels.some(r=>[0,1].some(j=>r.sources?.['instagram'+j]==='Windsor.ai'))
- const pending=complete<reels.length?' · '+(reels.length-complete)+' pending':''
- const ages=reels.map(r=>r.igCachedAt).filter(Number.isFinite)
- const source=cached?(ages.length?' · Windsor snapshot '+time(Math.min(...ages)*1000)+' '+hour(Math.min(...ages)*1000)+' IST':' · Windsor cache may lag Instagram'):''
- return `<div class="igSummary">${logo(1)}<span>Instagram · <strong>${fmt(total(reels,0,1))}</strong> views · <strong>${fmt(total(reels,1,1))}</strong> likes · ${reels.length} Reels${pending}${source}</span></div>`
-}
 function overview(list){
  let r=rows[0]
  let platform=network?names[platforms.indexOf(network)]:'All platforms'
- return instagramSummary(list)+`<section class="overview"><div class="stats">${keys.map((name,m)=>`<button class="card kpi" style="--accent:${colors[m]}" data-m="${m}" aria-pressed="${metric===m}" aria-controls="breakdown"><span><b>${icon(['eye','heart','library'][m])}</b>Total ${name.toLowerCase()}</span><strong>${fmt(total(rows,m))}</strong>${spark(m)}<small>${platform}</small></button>`).join('')}</div>
+ return `<section class="overview"><div class="stats">${keys.map((name,m)=>`<button class="card kpi" style="--accent:${colors[m]}" data-m="${m}" aria-pressed="${metric===m}" aria-controls="breakdown"><span><b>${icon(['eye','heart','library'][m])}</b>Total ${name.toLowerCase()}</span><strong>${fmt(total(rows,m))}</strong>${spark(m)}<small>${platform}</small></button>`).join('')}</div>
  <div class="card performance" id="breakdown"><div class="top"><h2 aria-live="polite">${keys[metric]} by platform</h2><small>By upload date</small></div>
  ${switches(list)}
  <div id="graph"></div></div>

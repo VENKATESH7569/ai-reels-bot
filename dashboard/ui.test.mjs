@@ -29,14 +29,12 @@ function tab(storage,ok=true){
  return {run,el,handlers,requests}
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
-test('Instagram summary isolates likes, views and missing metrics',async()=>{
+test('overview keeps Instagram in the platform controls without a duplicate banner',async()=>{
  const t=tab(new Map())
  await t.run("credential='demo';sync()")
- const html=t.run('instagramSummary(data.rows)')
- assert.match(html,/40<\/strong> views/)
- assert.match(html,/3<\/strong> likes/)
- assert.match(html,/1 pending/)
- assert.equal(t.run("network='youtube';instagramSummary(data.rows)"),'')
+ const html=t.el('body').innerHTML
+ assert.doesNotMatch(html,/igSummary|Windsor cache may lag Instagram/)
+ assert.match(html,/data-platform="instagram"/)
 })
 test('each metric splits by platform without duplicating a cross-post',async()=>{
  const t=tab(new Map())
