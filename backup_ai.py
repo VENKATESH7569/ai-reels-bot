@@ -32,11 +32,15 @@ def generate(prompt, validator, temperature=0.9, image_parts=()):
             url = "data:"+image["mimeType"]+";base64,"+image["data"]
             content.append({"type":"image_url","image_url":{"url":url}})
     body = {"messages":[{"role":"user","content":content if image_parts else content[0]["text"]}],
-            "max_tokens":1024 if image_parts else 5000,"temperature":temperature}
+            "max_tokens":512 if image_parts else 4096,"temperature":temperature}
     models = [MODEL,MODEL] if image_parts else [MODEL,"@cf/meta/llama-3.3-70b-instruct-fp8-fast",MODEL]
     for attempt,model in enumerate(models):
         print("[backup] requesting",model)
-        if attempt < len(models)-1:
+        if model == MODEL:
+            body["chat_template_kwargs"]={"enable_thinking":False}
+        else:
+            body.pop("chat_template_kwargs",None)
+        if attempt == 0:
             body["response_format"]={"type":"json_object"}
         else:
             body.pop("response_format",None)
