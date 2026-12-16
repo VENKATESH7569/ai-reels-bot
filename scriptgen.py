@@ -29,6 +29,10 @@ def discover_models():
         if safe not in ranked[:5]:
             ranked = ranked[:4] + [safe]
             break
+    # Keep a lower-cost stable model in the rotation during Flash capacity spikes.
+    lite = next((m for m in ranked if "lite" in m and not any(b in m for b in _AVOID if b!="lite")),None)
+    if lite:
+        ranked = list(dict.fromkeys(ranked[:2]+[lite]+ranked))
     return ranked
 
 def _call(model, body):
@@ -77,7 +81,7 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=(), backup=None)
     models = []
     if GEMINI_API_KEY and time.monotonic() >= _cooldown:
         try:
-            models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:2]
+            models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:3]
         except (ValueError, KeyError, TypeError, AttributeError):
             models = ["gemini-flash-latest"]
     print("[gemini] models to try:", models)

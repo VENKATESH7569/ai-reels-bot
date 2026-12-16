@@ -49,6 +49,13 @@ def generate(prompt, validator, temperature=0.9, image_parts=()):
                               headers={"Authorization":"Bearer "+CF_API_TOKEN},json=body,timeout=(10,75 if image_parts else 135))
             if not r.ok:
                 print("[backup] Workers AI HTTP",r.status_code)
+                if r.status_code==429:
+                    try:
+                        errors = r.json().get("errors",[])
+                        daily = any(any(key in str(e.get("message","")).lower() for key in ("daily","neurons","free tier")) for e in errors)
+                        print("[backup] daily allocation exhausted" if daily else "[backup] throttled", [int(e.get("code",0)) for e in errors])
+                    except (TypeError,ValueError,AttributeError):
+                        pass
                 if r.status_code in (401,403,429):
                     break
                 continue
