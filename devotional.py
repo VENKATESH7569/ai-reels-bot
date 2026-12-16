@@ -1,5 +1,7 @@
 """Episode briefs constrain both the narrator and the illustrator."""
-STYLE = "2D Indian devotional storybook illustration, clean ink outlines, flat painted colours"
+STYLE = ("2D Indian devotional illustration, luminous jewel colours, warm golden highlights, "
+         "natural skin tones faithful to the named deity, expressive eyes, flowing silk, "
+         "finely painted textures, layered scenery, crisp separated silhouettes")
 
 # Title, central figure, source and the sequence of visible events.
 EPISODES = [

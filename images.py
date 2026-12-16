@@ -47,7 +47,7 @@ def short_prompt(script, scene):
             name,sep,detail=entry.partition(": ")
             if sep:
                 shot=re.sub(r"\b"+re.escape(name)+r"\b",lambda _:name+" ("+detail[:85]+")",shot,count=1,flags=re.I)
-    return f"{shot}. Indian devotional illustration, rich jewel colours, fine brushwork, luminous rim lighting, single scene"
+    return f"{shot}. Vibrant Indian devotional painting, golden rim light, jewel colours, clear expressive faces, separated silhouettes, detailed scenery, single vertical scene"
 
 
 def _save(data, path):
