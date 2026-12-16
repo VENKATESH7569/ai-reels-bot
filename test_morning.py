@@ -102,6 +102,7 @@ class MorningTests(unittest.TestCase):
     @patch.dict(os.environ, PUBLISH_TAG=tag, GITHUB_REPOSITORY="sample/test", GITHUB_SHA="abc")
     @patch("uploaders.requests.get")
     @patch("uploaders.requests.post")
+    @patch("uploaders.reservation_sha", new=lambda:"current")
     @patch("uploaders.subprocess.run")
     def test_instagram_waits_and_deduplicates(self, reserve, post, get):
         clock=[morning.target(self.tag).timestamp()-8]

@@ -99,7 +99,7 @@ def main():
     if tag:
         repo = os.environ["GITHUB_REPOSITORY"]
         claim = subprocess.run(["gh", "api", "-X", "POST", f"repos/{repo}/git/refs", "-f",
-                                f"ref=refs/tags/{tag}", "-f", f"sha={os.environ['GITHUB_SHA']}", "--silent"])
+                                f"ref=refs/tags/{tag}", "-f", f"sha={uploaders.reservation_sha()}", "--silent"])
         if claim.returncode:
             subprocess.run(["gh", "api", f"repos/{repo}/git/ref/tags/{tag}", "--silent"], check=True)
             print("Publishing slot already reserved; skipping duplicate.")

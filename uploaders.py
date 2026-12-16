@@ -164,13 +164,20 @@ def upload_instagram(path, script):
     return publish_instagram(api, user_id, headers, cid)
 
 
+def reservation_sha():
+    # Waiting releases can outlive multiple workflow edits on main.
+    repo = os.environ["GITHUB_REPOSITORY"]
+    return subprocess.check_output(["gh","api",f"repos/{repo}/git/ref/heads/main",
+                                    "--jq",".object.sha"],text=True,timeout=12).strip()
+
+
 def publish_instagram(api, user_id, headers, cid, release_at=None):
     tag = os.environ.get("PUBLISH_TAG")
     if tag:
         # Reserve the irreversible request separately so a lost response cannot cause a repost.
         subprocess.run(["gh", "api", "-X", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/git/refs",
                         "-f", f"ref=refs/tags/instagram-publish/{tag}", "-f",
-                        f"sha={os.environ['GITHUB_SHA']}", "--silent"], check=True)
+                        f"sha={reservation_sha()}", "--silent"], check=True)
     if release_at is not None:
         from morning import wait_until
         wait_until(release_at)
