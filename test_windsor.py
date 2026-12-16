@@ -43,3 +43,11 @@ class WindsorTests(unittest.TestCase):
         _,problems=checks.check("2026-12-16",[dict(slot_tag=self.tag,instagram_queued=True,
             video_sha256="hash",youtube_video_id="id",youtube_publish_at="2026-12-16T14:00:00Z")])
         self.assertEqual(problems,["morning video missing"])
+
+    @patch("time.sleep")
+    @patch("windsor_publish.Windsor")
+    def test_read_retry_without_write(self,client,sleep):
+        client.return_value.recent.side_effect=[w.requests.Timeout(),[]]
+        w.preflight(self.tag,[],"test")
+        self.assertEqual(client.return_value.recent.call_count,2)
+        client.return_value.publish.assert_not_called()

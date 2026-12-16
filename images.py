@@ -181,12 +181,18 @@ def generate_all(script, seed, workdir):
         print("[resume] approved images restored",sum(bool(path) for path in out))
     for name, provider in (("cloudflare", cloudflare), ("flux_retry", cloudflare),
                            ("flux_detail", cloudflare), ("flux_final", cloudflare), ("pollinations", pollinations),
-                           ("local", local_sd), ("local_retry", local_sd)):
+                           ("local", local_sd), ("local_retry", local_sd),
+                           ("repair_one",local_sd), ("repair_two",local_sd)):
         pending = [i for i, path in enumerate(out) if path is None]
-        if not pending:
+        if not pending or (name.startswith("repair_") and len(pending)>3):
             break
         paths = {i: f"{workdir}/{name}_{i}.jpg" for i in pending}
-        provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), seed + (10007 if name == "local_retry" else 0))
+        # A later batch restores the same story. Don't regenerate rejected artwork from identical seeds.
+        offset=0
+        if provider is local_sd:
+            offset=int(os.getenv("GITHUB_RUN_ID","0"))%1000003 + 10007*int(os.getenv("GITHUB_RUN_ATTEMPT","1"))
+            offset+=dict(local=0,local_retry=10007,repair_one=20014,repair_two=30021)[name]
+        provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), seed + offset)
         candidates = [i for i in pending if usable(paths[i])]
         print(f"[img] {name}: reviewing {len(candidates)} usable images")
         for start in range(0,len(candidates),2):

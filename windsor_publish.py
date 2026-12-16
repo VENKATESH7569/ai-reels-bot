@@ -117,6 +117,22 @@ def check_recent(items,history,tag,caption):
             raise RuntimeError("Unmatched Reel already on Instagram for this day. Check manually.")
 
 
+def preflight(tag,history,caption):
+    import time
+    for delay in (0,5,15):
+        time.sleep(delay)
+        try:
+            client=Windsor()
+            client.verify()
+            items=client.recent(tag.split("/")[-1][:10])
+            break
+        except (requests.RequestException,RuntimeError,ValueError):
+            if delay==15:
+                raise
+    check_recent(items,history,tag,caption)
+    return client
+
+
 def deliver(path,script,tag,history,epoch):
     import time
     import uploaders
@@ -124,21 +140,20 @@ def deliver(path,script,tag,history,epoch):
     if not tag or any(r.get("slot_tag")==tag and ("instagram" in r.get("platforms",[]) or r.get("instagram_media_id"))
                       for r in history):
         raise RuntimeError("Missing slot or existing Instagram receipt")
-    client=Windsor()
-    client.verify()
     url=uploaders.host_video(path)
     for delay in (0,4,8,15):
         time.sleep(delay)
-        with requests.get(url,headers={"Range":"bytes=0-127"},stream=True,timeout=20) as probe:
-            if probe.ok and b"ftyp" in next(probe.iter_content(128),b""):
-                break
+        try:
+            with requests.get(url,headers={"Range":"bytes=0-127"},stream=True,timeout=20) as probe:
+                if probe.ok and b"ftyp" in next(probe.iter_content(128),b""):
+                    break
+        except requests.RequestException:
+            continue
     else:
         raise RuntimeError("Public video URL unavailable")
     wait_until(epoch-90)
-    client=Windsor()
-    client.verify()
     text=uploaders.caption(script,"instagram")
-    check_recent(client.recent(tag.split("/")[-1][:10]),history,tag,text)
+    client=preflight(tag,history,text)
     params=dict(video_url=url,caption=text,thumb_offset=int(script.get("cover_frame_ms",600)),
                 share_to_feed=True,is_ai_generated=True)
     wait_until(epoch-8)
@@ -150,6 +165,17 @@ def deliver(path,script,tag,history,epoch):
 if __name__=="__main__":
     from datetime import datetime
     from publishing_slot import IST
+    if tag:=os.getenv("CHECK_SLOT"):
+        import release_morning as release
+        import uploaders
+        release.target(tag)
+        rows,row=release.record(tag)
+        if not row or not row.get("instagram_queued") or release.released(tag):
+            raise RuntimeError("Slot missing, not queued or already reserved")
+        script=release.download_reviewed(row,tag)
+        preflight(tag,rows,uploaders.caption(script,"instagram"))
+        print("Verified scheduled artifact, account, action and Instagram history. No write attempted.")
+        raise SystemExit(0)
     w=Windsor()
     w.verify()
     print("Publication history rows",len(w.recent(str(datetime.now(IST).date()))))

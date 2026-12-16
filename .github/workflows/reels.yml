@@ -222,7 +222,13 @@ jobs:
           ref: main
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: python -m pip install requests
+      - name: Prepare Instagram delivery tools
+        run: |
+          python -m pip install requests
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
       - name: Release processed Instagram Reel at its IST deadline
         env:
           PUBLISH_TAG: ${{ needs.make-and-post.outputs.tag }}
