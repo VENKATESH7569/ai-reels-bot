@@ -44,3 +44,4 @@ def art(script):
 def remember(root,i,source):
     if root:
         shutil.copyfile(source,root/f"{i}.jpg")
+        (root/f"{i}.retry").unlink(missing_ok=True)

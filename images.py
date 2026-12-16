@@ -226,7 +226,7 @@ def generate_all(script, seed, workdir):
     if root:
         for i in range(len(scenes)):
             saved=root/f"{i}.jpg"
-            if saved.is_file() and usable(saved):
+            if not (root/f"{i}.retry").exists() and saved.is_file() and usable(saved):
                 out[i]=str(saved)
         print("[resume] approved images restored",sum(bool(path) for path in out))
     # First pass is sequential so the next shot can reuse an approved cast reference.

@@ -133,6 +133,8 @@ VISUAL RULES (this decides how good the video looks)
 - each scene's "image_prompt" must show EXACTLY what that narration line says: who, what they do, where, camera angle,
   lighting, emotion. Vary shots (extreme close-up, wide establishing, over-the-shoulder, low angle, silhouette).
   Compose one continuous shot, describe each visible person once, and keep faces and hands inside the frame.
+  For at least four key actions show one prominent figure with clearly separated limbs, visible elbows,
+  hands and face. Use side views for animal movement. Avoid hiding a gesture behind another character.
   Lead with the visible action and framing in under 40 English words. Keep the same wardrobe across shots.
   No text or letters in the image. Name the characters present in "characters".
 - "camera": one of zoom_in, zoom_out, pan_left, pan_right (vary them).
@@ -360,6 +362,7 @@ Write an original {L['name']} devotional short for this episode. Start with dang
 Return one JSON object. Use these keys and no commentary:
 title, cover_title, description, discussion_question in {L['name']}, hashtags (list), characters (object mapping names in English including {episode['deity']} to brief visible traits), scenes (10 objects).
 Each scene has two keys: narration (one natural {L['name']} sentence, 6 to 9 words, first line 4 to 6 words), image_prompt (one matching action with exact English names of visible characters, under 20 words). Include {episode['deity']} by name in the image_prompt when visible. No text in images.
+Show one main figure with visible joints and a clear action in at least four shots. Keep animal forms in profile.
 Avoid these titles: {_recent(recent[-4:])}""")
         def adapt(obj):
             cast = obj.get("characters")

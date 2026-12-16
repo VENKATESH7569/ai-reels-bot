@@ -126,9 +126,18 @@ jobs:
         if: steps.slot.outputs.skip != 'true'
         with: { python-version: "3.11", cache: pip }
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0
+          bash .github/install-media.sh ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0 libegl1 libgles2 libgl1
           pip install -r requirements.txt
         if: steps.slot.outputs.skip != 'true'
+      - name: Install character animation for new renders
+        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
+        run: |
+          pip install -r requirements-motion.txt
+      - uses: actions/cache@v4
+        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
+        with:
+          path: ~/.cache/story-motion
+          key: story-motion-v1
       - name: Restore reviewed scenes for the same batch slot
         if: env.STAGE_RELEASE == '1' && steps.slot.outputs.skip != 'true'
         uses: actions/cache/restore@v4
@@ -172,6 +181,7 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           SAVE_IMAGE_QUOTA: "1"
+          AUTO_CHARACTER_MOTION: "1"
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           LANGUAGE: ${{ github.event.inputs.language || 'te' }}
           MODE: ${{ github.event.inputs.mode || 'auto' }}

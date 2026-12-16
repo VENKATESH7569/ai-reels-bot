@@ -43,12 +43,17 @@ jobs:
           merge-multiple: true
           path: options
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
-          pip install -r requirements.txt
+          bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0 libegl1 libgles2 libgl1
+          pip install -r requirements.txt -r requirements-motion.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/story-motion
+          key: story-motion-v1
       - run: python -u assemble.py
         env:
           PICKS: ${{ inputs.picks }}
           BENCHMARK: ${{ inputs.benchmark }}
+          AUTO_CHARACTER_MOTION: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:

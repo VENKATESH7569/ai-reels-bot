@@ -196,3 +196,17 @@ def render(source,target,scene,frames,fps,ffmpeg="ffmpeg"):
     scene["motion"]={"action":act,"joints":[b[0] for b in parts]}
     print("[motion]",act,scene["motion"]["joints"])
     return True
+
+
+def require_motion(scenes,cache=None):
+    count=sum(scene.get("camera_renderer") in ("articulated","auto-articulated") for scene in scenes)
+    print("[motion] articulated scenes",count,"of",len(scenes))
+    if count:
+        return count
+    # Leave the story and establishing shots intact, but don't loop over the
+    # same unriggable poses when the next IST attempt restores its checkpoint.
+    order=sorted(range(len(scenes)),key=lambda i:(not scenes[i].get("characters"),action(scenes[i])=="gesture"))
+    if cache:
+        for i in order[:3]:
+            (cache/f"{i}.retry").touch()
+    raise RuntimeError("No usable character joints. Retry with fresh character artwork.")

@@ -11,6 +11,7 @@ def reason(log):
     if match:
         return "Illustration review failed for scene(s) "+match[1][:40].strip()+". Rendering stopped before upload."
     for pattern,message in [
+        ("No usable character joints","The artwork had no reliable character poses to animate. The video was held for a fresh render."),
         ("slot already reserved","The slot is already reserved. Check existing posts before retrying."),
         ("5258005|Meta API access blocked","Meta blocked Instagram API access."),
         ("Scheduled upload incomplete. Missing: youtube","YouTube did not confirm the upload. Instagram may still be scheduled."),

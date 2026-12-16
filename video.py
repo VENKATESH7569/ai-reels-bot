@@ -201,6 +201,10 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         scene["camera_renderer"]="articulated"
         inp, n_pic=["-i",moving],2
         base="scale=1080:1920:flags=lanczos,setsar=1"
+    elif os.getenv("AUTO_CHARACTER_MOTION")=="1" and render_character(portrait,moving,scene,frames):
+        scene["camera_renderer"]="auto-articulated"
+        inp,n_pic=["-i",moving],2
+        base="scale=1080:1920:flags=lanczos,setsar=1,"+grade(mood)
     else:
         depth=depth_camera.render(portrait,moving,move,frames,FPS)
         scene["camera_renderer"]="depth" if depth else "standard"
@@ -217,6 +221,10 @@ def make_clip(i, n_scenes, script, scene, img, audio):
          "-filter_complex", ";".join(chain), "-map", "[vout]", "-map", "1:a", *ENC, "-r", str(FPS),
          "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-pix_fmt", "yuv420p", out])
     return out
+
+def render_character(portrait,moving,scene,frames):
+    import story_motion
+    return story_motion.render(portrait,moving,scene,frames,FPS)
 
 # ------------------------------------------------------------------ music bed + sound effects (generated, no copyright)
 def _gen(args, path):
@@ -311,6 +319,8 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     print(f"[video] mood={mood} scenes={n} seed={seed}")
     audios = voice.make_voice(script, WORK)
     import kaliya_pipeline
+    import checkpoint
+    cache=checkpoint.art(script) if reviewed_frames is None else None
     imgs = reviewed_frames
     if imgs is None:
         imgs = kaliya_pipeline.artwork(script,WORK) or images.generate_all(script,seed,WORK)
@@ -321,7 +331,7 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     moves = ["zoom_in", "zoom_out", "pan_left", "pan_right"]
     for i, sc in enumerate(scenes):
         if i and imgs[i] and imgs[i] == imgs[i - 1]:       # same picture twice in a row: change the camera move
-            sc = dict(sc, camera=random.choice([m for m in moves if m != scenes[i - 1].get("camera")]))
+            sc["camera"]=random.choice([m for m in moves if m != scenes[i - 1].get("camera")])
         print(f"[video] scene {i + 1}/{n} image={'ok' if imgs[i] else 'NONE'}")
         if audio_mix.measure(audios[i], "ffmpeg")[0] < -50:
             raise RuntimeError(f"Missing speech in scene {i+1}")
@@ -332,6 +342,9 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
             cue["startMs"] += round(t*1000)
             cue["endMs"] = min(round(end*1000),cue["endMs"]+round(t*1000))
         t=end
+    if os.getenv("AUTO_CHARACTER_MOTION")=="1":
+        import story_motion
+        script["animated_scene_count"]=story_motion.require_motion(scenes,cache)
     lst = f"{WORK}/list.txt"
     open(lst, "w").write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
     joined = f"{WORK}/joined.mp4"
