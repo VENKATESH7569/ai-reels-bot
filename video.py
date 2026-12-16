@@ -192,9 +192,13 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         raise ValueError(f"Missing artwork in scene {i+1}")
     portrait = f"{WORK}/frame_{i}.jpg"
     portrait_frame(img, portrait)
-    inp, n_pic = ["-i", portrait], 2
-    base = camera(scene.get("camera") or random.choice(["zoom_in", "zoom_out", "pan_left", "pan_right"]),
-                  frames, mood) + "," + grade(mood)
+    import depth_camera
+    move=scene.get("camera") or random.choice(["zoom_in","zoom_out","pan_left","pan_right"])
+    moving=f"{WORK}/depth_{i}.mp4"
+    depth=depth_camera.render(portrait,moving,move,frames,FPS)
+    scene["camera_renderer"]="depth" if depth else "standard"
+    inp, n_pic = ["-i", moving if depth else portrait], 2
+    base = grade(mood) if depth else camera(move,frames,mood)+","+grade(mood)
     for p, *_ in plan:
         inp += ["-i", p]
     chain = [f"[0:v]{base}[v0]"]
