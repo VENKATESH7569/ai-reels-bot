@@ -55,12 +55,35 @@ def action_prompt(script, scene, variant=0):
     return None
 
 
+def repair_shots(script, pending):
+    """Plan tight, drawable alternatives. Review still uses the original script."""
+    targets={str(i):dict(action=script["scenes"][i]["image_prompt"],
+                         cast=cast_details(script,script["scenes"][i])) for i in pending
+             if not action_prompt(script,script["scenes"][i])}
+    if not targets:
+        return {}
+    def valid(result):
+        return isinstance(result,dict) and result.keys()==targets.keys() and all(
+            isinstance(v,str) and 5<=len(v.split())<=38 and len(v)<=260 for v in result.values())
+    try:
+        import json
+        return gemini_json("Rewrite these failed Hindu devotional illustration shots as one clear pose each. "
+            "Use only visible facts. Start with the action, keep the exact props, age, deity features and location. "
+            "Use a close view of the interaction, no bystanders. Each shot 20-32 English words. "
+            "Return JSON mapping the same ID strings directly to prompt strings. "+json.dumps(targets),valid,0.25)
+    except (RuntimeError,ValueError,TypeError,KeyError,OSError,requests.RequestException):
+        print("[img] shot planner unavailable; using alternate framing")
+        return {}
+
+
 def short_prompt(script, scene):
+    """Keep the depicted action ahead of optional lighting or style tokens."""
+    if scene.get("_shot"):
+        return scene["_shot"]+". Indian devotional painting, saturated colours, golden light."
     action=action_prompt(script,scene,scene.get("_variant",0))
     if action:
         return action+". Vibrant Indian devotional painting, gold rim lighting, intricate detail, vertical composition."
 
-    """Place cast, action and art direction inside the model's short prompt budget."""
     shot = scene["image_prompt"]
     # Repeating the names in a second cast list often creates an extra figure.
     if script.get("topic_title")=="Krishna subdues Kaliya":
@@ -72,8 +95,11 @@ def short_prompt(script, scene):
         for entry in cast_details(script,scene).split("; "):
             name,sep,detail=entry.partition(": ")
             if sep:
-                shot=re.sub(r"\b"+re.escape(name)+r"\b",lambda _:name+" ("+detail[:85]+")",shot,count=1,flags=re.I)
-    return f"{shot}. Vibrant Indian devotional painting, golden rim light, jewel colours, clear expressive faces, separated silhouettes, detailed scenery, single vertical scene"
+                # Keep the verb and location intact before adding cast detail.
+                if re.search(r"\b"+re.escape(name)+r"\b",shot,re.I):
+                    shot+=". "+name+": "+" ".join(detail.split()[:9])
+    angle=("","Side view, ","Close view, ","Low angle, ")[scene.get("_variant",0)%4]
+    return f"{angle}{shot}. Vibrant Indian devotional painting, golden rim light, jewel colours."
 
 
 def _save(data, path):
@@ -105,8 +131,7 @@ def cloudflare(script, paths, seed):
             r = requests.post(url, headers=hdr, json=body, timeout=(15, 90))
             if r.ok and r.json().get("result", {}).get("image"):
                 got = _save(base64.b64decode(r.json()["result"]["image"]), paths[i])
-            elif r.status_code == 429:
-                workers_budget.quota_response(r)
+            elif r.status_code in (400,429) and (workers_budget.quota_response(r) or r.status_code==429):
                 flux_limited=True
                 return
             else:
@@ -130,6 +155,8 @@ def pollinations(script, paths, seed):
                 if r.ok and r.headers.get("content-type", "").startswith("image") and len(r.content) > 5000:
                     got = _save(r.content, paths[i]); break
                 print(f"[img] pollinations scene {i + 1}: HTTP {r.status_code}")
+                if r.status_code in (401,402,403,429):
+                    return
             except requests.RequestException as e:
                 print(f"[img] pollinations scene {i + 1}: {type(e).__name__}")
             time.sleep(8)
@@ -262,6 +289,7 @@ def generate_all(script, seed, workdir):
     for i,path in enumerate(out):
         if path:
             model.remember(scenes[i],path)
+    run_seed=int(seed)+int(os.getenv("GITHUB_RUN_ID","0"))%1000003
     for attempt in range(2):
         for i,scene in enumerate(scenes):
             if backup_ai.exhausted or not model.left or model.failures>=2:
@@ -269,7 +297,10 @@ def generate_all(script, seed, workdir):
             if out[i]:
                 continue
             path=f"{workdir}/klein_{attempt}_{i}.jpg"
-            if not model.draw(scene,full_prompt(script,scene),path,int(seed)+i+1009*attempt):
+            prompt=full_prompt(script,scene)
+            if attempt:
+                prompt=short_prompt(script,dict(scene,_variant=1))
+            if not model.draw(scene,prompt,path,run_seed+i+1009*attempt):
                 continue
             if portrait_candidate(path) and i in reviewed(script,[i],{i:path}):
                 checkpoint.remember(root,i,path)
@@ -290,7 +321,13 @@ def generate_all(script, seed, workdir):
             offset+=dict(local=0,local_retry=10007,repair_one=20014,repair_two=30021)[name]
         for file in paths.values():
             Path(file).unlink(missing_ok=True)
-        provider(dict(script, scenes=[scenes[i] for i in pending]), list(paths.values()), int(seed) + offset)
+        batch=[dict(scenes[i]) for i in pending]
+        if provider is local_sd:
+            variant=("local","local_retry","repair_one","repair_two").index(name)
+            rewrites=repair_shots(script,pending) if name=="repair_one" else {}
+            for i,sc in zip(pending,batch):
+                sc.update(_variant=variant,_shot=rewrites.get(str(i)))
+        provider(dict(script, scenes=batch), list(paths.values()), (int(seed) if provider is local_sd else run_seed) + offset)
         candidates = [i for i in pending if portrait_candidate(paths[i])]
         print(f"[img] {name}: reviewing {len(candidates)} usable images")
         for start in range(0,len(candidates),2):

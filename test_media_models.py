@@ -56,3 +56,40 @@ class MediaTests(unittest.TestCase):
         self.assertFalse(voice.gemini_tts("test","warm","male","unused"))
         self.assertEqual(post.call_count,2)
         self.assertIn("lite",post.call_args.args[0])
+
+    @patch("images.requests.get",return_value=Mock(status_code=402,ok=False))
+    @patch("images.time.sleep")
+    def test_payment_required_immediately_falls_back(self,sleep,get):
+        images.pollinations({"scenes":[{"image_prompt":"temple"}]*3},["unused"]*3,99)
+        get.assert_called_once()
+        sleep.assert_not_called()
+
+    @patch("images.gemini_json")
+    def test_repair_only_rewrites_missing_shots(self,generate):
+        story={"scenes":[{"image_prompt":"palace"},{"image_prompt":"child praying at temple"}]}
+        def plan(prompt,validate,temp):
+            result={"1":"A child folds both hands before a temple."}
+            self.assertTrue(validate(result))
+            self.assertFalse(validate({"0":result["1"]}))
+            self.assertFalse(validate({"1":"wrong"}))
+            return result
+        generate.side_effect=plan
+        shots=images.repair_shots(story,[1])
+        self.assertEqual(set(shots),{"1"})
+        self.assertEqual(story["scenes"][1],{"image_prompt":"child praying at temple"})
+        self.assertIn("folds both hands",images.short_prompt(story,dict(story["scenes"][1],_shot=shots["1"])))
+
+    def test_sudama_retries_change_composition(self):
+        story={"topic_title":"Krishna welcomes Sudama"}
+        for action in ("gates","washing","taking","eating","mansion"):
+            scene={"image_prompt":action}
+            self.assertNotEqual(images.short_prompt(story,scene),images.short_prompt(story,dict(scene,_variant=1)))
+            self.assertIsNone(images.action_prompt({},scene))
+
+    @patch("portrait_model.requests.post")
+    def test_invalid_reference_does_not_disable_next_shot(self,post):
+        post.return_value=Mock(status_code=400,json=lambda:{"errors":[{"code":1001}]})
+        model=portrait_model.PortraitModel("account","key")
+        model.draw({},"pose","unused",0)
+        model.draw({},"palace","unused",1)
+        self.assertEqual(post.call_count,2)
