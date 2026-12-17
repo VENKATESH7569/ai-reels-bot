@@ -7,6 +7,7 @@ on:
         default: sudama
 permissions:
   contents: read
+  actions: read
 jobs:
   narration:
     if: github.ref == 'refs/heads/preview/sudama-evening-1217' && github.repository == 'VENKATESH7569/ai-reels-bot' && github.actor == 'VENKATESH7569'
@@ -20,7 +21,13 @@ jobs:
       - run: |
           bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
           pip install requests numpy Pillow fonttools edge-tts
-      - run: python -u sudama_voice.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: take
+          run-id: 50066191681
+          github-token: ${{ github.token }}
+          path: take
+      - run: python -u listen_take.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - uses: actions/upload-artifact@v4
@@ -28,3 +35,4 @@ jobs:
           name: take
           path: take/
           retention-days: 3
+
