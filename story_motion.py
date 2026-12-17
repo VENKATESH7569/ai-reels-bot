@@ -95,7 +95,7 @@ def bones(pts,mask,animal,act):
         return 0<x<w and 0<y<h and mask[y,x]>.38
     if animal:
         if visible(3) and visible(0) and visible(1):
-            yield "head",pts[3,:2],(pts[0,:2]+pts[1,:2])/2
+            yield "head",pts[3,:2],(pts[0,:2]+pts[1,:2])/2,0,None
         if act not in ("jump","dance"):return
         pairs=[("leg",6,7),("leg",9,10)]
     else:
@@ -103,13 +103,22 @@ def bones(pts,mask,animal,act):
             neck=(pts[11,:2]+pts[12,:2])/2
             nose=pts[0,:2]
             if nose[1]<neck[1]-15:
-                yield "head",neck*.75+nose*.25,nose
+                yield "head",neck*.75+nose*.25,nose,0,None
         pairs=[("arm",13,15),("arm",14,16)]
         if act in ("jump","dance"):
             pairs.extend([("leg",25,27),("leg",26,28)])
     for name,i,j in pairs:
         if visible(i) and visible(j) and all(inside(k) for k in np.linspace(pts[i,:2],pts[j,:2],5)):
-            yield name,pts[i,:2],pts[j,:2]
+            tip=None
+            side=-1 if i in (6,13,25) else 1
+            # MediaPipe index finger or toe, attached only when the full chain is visible.
+            if not animal:
+                k=j+4
+                if visible(k) and all(inside(t) for t in np.linspace(pts[j,:2],pts[k,:2],5)):
+                    ratio=np.linalg.norm(pts[k,:2]-pts[j,:2])/max(1,np.linalg.norm(pts[j,:2]-pts[i,:2]))
+                    if .12 < ratio < .8:
+                        tip=pts[k,:2]
+            yield name,pts[i,:2],pts[j,:2],side,tip
 
 def make_rig(rgb,scene):
     h,w=rgb.shape[:2]
@@ -121,7 +130,8 @@ def make_rig(rgb,scene):
         parts=[]
         occupied=np.zeros((h,w),np.uint8)
         for pts,mask in (animal_pose(rgb) if animal else human_pose(rgb)):
-            for name,p,q in bones(pts,mask,animal,act):
+            for name,p,q,side,tip in bones(pts,mask,animal,act):
+                if act=="bow" and name=="arm":continue
                 length=np.linalg.norm(q-p)
                 if not .045*w<length<.53*w:continue
                 radius=int(length*(.85 if name=="head" else .33))
@@ -129,6 +139,8 @@ def make_rig(rgb,scene):
                 end=q+(q-p)*(.55 if name=="head" else .23)
                 base=p+(q-p)*(.60 if name=="head" else .1)
                 cv.line(region,tuple(base.astype(int)),tuple(end.astype(int)),255,2*radius)
+                if tip is not None:
+                    cv.line(region,tuple(q.astype(int)),tuple(tip.astype(int)),255,max(4,int(radius*1.25)))
                 region[mask<.57]=0
                 region=cv.morphologyEx(region,cv.MORPH_CLOSE,np.ones((5,5),np.uint8))
                 area=cv.countNonZero(region)
@@ -140,41 +152,82 @@ def make_rig(rgb,scene):
                 region[labels!=k]=0
                 if cv.countNonZero(region)<.002*w*h:continue
                 occupied|=region
-                parts.append((name,p,q,region))
+                parts.append((name,p,q,region,side,tip))
         if parts:return parts
     return []
 
 def prepare(rgb,parts):
     layers=[]
     bg=rgb.copy()
-    for name,p,q,region in parts:
+    for name,p,q,region,side,tip in parts:
         x,y,w,h=cv.boundingRect(region)
-        pad=int(.17*max(w,h))+8
+        pad=int(.24*max(w,h))+8
         x0,y0=max(0,x-pad),max(0,y-pad)
         roi=np.s_[y0:y+h+pad,x0:x+w+pad]
         mask=region[roi]
         # Inpaint the thin area that becomes exposed as a rigid segment rotates.
         ring=cv.dilate(mask,np.ones((5,5),'uint8'))-cv.erode(mask,np.ones((pad*2+1,pad*2+1),'uint8'))
         bg[roi]=cv.inpaint(bg[roi],ring,4,cv.INPAINT_TELEA)
+        pivot=tuple((p-[x0,y0]).tolist())
+        joint=tuple((q-[x0,y0]).tolist())
+        child=None
+        if tip is not None and region[int(tip[1]),int(tip[0])]:
+            # Split at the wrist/ankle with overlap around the joint, in local coordinates.
+            v=tip-q
+            yy,xx=np.ogrid[:mask.shape[0],:mask.shape[1]]
+            along=((xx-joint[0])*v[0]+(yy-joint[1])*v[1])/np.linalg.norm(v)
+            near=(xx-joint[0])**2+(yy-joint[1])**2 < (np.linalg.norm(v)*1.6)**2
+            hand=near & (along>-3)
+            child=cv.GaussianBlur(np.where(hand,mask,0).astype(np.uint8),(5,5),1)
+            mask=np.where(near & (along>3),0,mask).astype(np.uint8)
         alpha=cv.GaussianBlur(mask,(9,9),2)
-        layers.append((name,tuple((p-[x0,y0]).tolist()),1 if q[0]>p[0] else -1,roi,rgb[roi].copy(),alpha))
+        layers.append((name,pivot,1 if q[0]>p[0] else -1,roi,rgb[roi].copy(),alpha,side,joint,child))
     return bg,layers
+
+
+def joint_angles(name,act,u,seconds,side,direction):
+    # Ease into the shot, hold a deliberate pose and ease out without a snap.
+    def smooth(t):
+        t=max(0,min(1,t))
+        return t*t*(3-2*t)
+    env=smooth(u/.16)*smooth((1-u)/.18)
+    phase=2*math.pi*seconds
+    hold=smooth((u-.12)/.41)*smooth((1-u)/.23)
+    if name=="head":
+        return direction*env*{"bow":-7*hold,"lift":5*hold,"jump":4*hold,
+            "dance":4*math.sin(phase*1.25)}.get(act,2*math.sin(phase*.43)),0
+    if act=="bow":
+        # Keep palms together.
+        return 0,0
+    if act=="dance":
+        beat=phase*1.25 + (math.pi if side<0 else 0)
+        angle=9*math.sin(beat)
+        follow=4*math.sin(beat-.55)
+    elif act in ("lift","jump"):
+        angle=9*hold-2*math.sin(math.pi*min(1,u/.22))
+        follow=3*math.sin(2*math.pi*(u-.12))
+    else:
+        beat=phase*.32+side*.69
+        angle=4*math.sin(beat)
+        follow=2.5*math.sin(beat-.57)
+    if name=="leg":
+        angle,follow=-angle*.72,-follow*.6
+    return direction*env*angle,direction*env*follow
+
 
 def pose(bg,layers,act,u,seconds):
     frame=bg.copy()
-    phase=seconds*2*math.pi
-    curve=math.sin(math.pi*u)**2
-    beat=math.sin(phase*1.25)
-    for name,p,direction,roi,part,alpha in layers:
-        if name=="head":
-            angle={"bow":-7*curve,"lift":5*curve,"jump":4*curve,"dance":4*beat}.get(act,3*math.sin(phase*.46))*direction
-        else:
-            angle={"lift":10*curve,"bow":-3*curve,"dance":10*beat,"jump":11*curve}.get(act,6*math.sin(phase*.38))*direction
-            if name=="leg":angle*=-.85
+    for name,p,direction,roi,part,alpha,side,joint,child in layers:
+        angle,follow=joint_angles(name,act,u,seconds,side,direction)
         mat=cv.getRotationMatrix2D(p,angle,1)
         size=(part.shape[1],part.shape[0])
-        a=cv.warpAffine(alpha,mat,size).astype("float32")/255
-        frame[roi]=cv.blendLinear(cv.warpAffine(part,mat,size),frame[roi],a,1-a)
+        def composite(transform,mask):
+            a=cv.warpAffine(mask,transform,size).astype("float32")/255
+            frame[roi]=cv.blendLinear(cv.warpAffine(part,transform,size),frame[roi],a,1-a)
+        composite(mat,alpha)
+        if child is not None:
+            local=cv.getRotationMatrix2D(joint,follow,1)
+            composite(mat @ np.vstack((local,[0,0,1])),child)
     return frame
 
 def render(source,target,scene,frames,fps,ffmpeg="ffmpeg"):
