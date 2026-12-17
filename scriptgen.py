@@ -295,7 +295,7 @@ Choose a fresh opening angle compared with these previous titles: {recent}
 
 Write 10 to 12 shots unless the supplied storyboard specifies a different count.
 Use 60 to 75 spoken words TOTAL. Keep the supplied shot count even for a longer storyboard.
-Start with one 3 to 6 word question or action. Put the central problem in the first two shots.
+Start with one 3 to 5 word question or action. Put the central problem in the first shot.
 Use your own words. Explain one specific choice or consequence using two concrete details from
 this episode. Give the audience an insight that would make no sense attached to another story.
 Do not recite a source passage or attach a generic moral.
@@ -317,6 +317,23 @@ Return ONLY JSON:
  "mood": "...", "voice_gender": "...", "source": "...", "style": "...", "characters": {{"Name": "fixed description"}},
  """ + JSON_SCENE + "}}"
 
+OPENING = """
+Shot 1 (3 to 5 spoken words): show the defining action or obstacle already in motion.
+Name the concrete object or action in the first breath. No vague warning, greeting or title.
+For example, show poison rising as the ocean churns instead of announcing danger.
+Shot 2 (4 to 6 words): show the immediate effect on a specific person or place.
+Shot 3: show a decision or a new clue that starts answering the question. No recap.
+Use only events in the assigned episode, in order. For quiet stories open on a meaningful gesture.
+Keep every face and the key action above the bottom third, clear of the subtitle band.
+"""
+
+
+def concise_opening(scenes):
+    first, second = (scene["narration"].strip().split() for scene in scenes[:2])
+    return (1 <= len(first) <= 5 and 1 <= len(second) <= 6
+            and first != second)
+
+
 def write_standalone(category, episode, recent):
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
@@ -327,7 +344,7 @@ def write_standalone(category, episode, recent):
                       "Explain the meaning of an object, place or name through the episode.")
         prompt += "\n" + approaches[(episode["appearances"] - 1) % len(approaches)]
         prompt += " Use a new visual sequence, without adding characters or events."
-    prompt += (f"\nWrite an original opening naming {episode['deity']} in the requested language. "
+    prompt += (f"\nIdentify {episode['deity']} naturally when first introduced in the requested language. "
                "Begin the answer in scene two. Use a concise title naming the deity and event.")
     reveal = REVEALS.get(episode["title"])
     if reveal:
@@ -346,22 +363,26 @@ def write_standalone(category, episode, recent):
     prompt += ("\nExactly 10 scenes. Use a single visible action and at most two foreground characters per image. "
                "Keep English image prompts under 22 words. Name each figure with a short defining visual trait. "
                "For unseen events show a place or object mentioned in narration. No multi-panel images. "
-               "Keep character descriptions under 15 words. Use 6 to 9 words per narration line, 4 to 6 for the hook.")
-    def valid_story(candidate):
+               "Keep character descriptions under 15 words. Use 6 to 9 words per narration line after shot two.") + OPENING
+    def valid_story(candidate, *, fallback=False):
         if not _scenes_ok(candidate, 10, 12, 55, 105):
             return False
-        first_line = candidate["scenes"][0]["narration"].strip()
-        return (len(first_line.split()) <= 8 and bool(candidate.get("title"))
+        scenes = candidate["scenes"]
+        # Keep the prior safety margin on the last-resort runner. Never
+        # truncate a sentence or lose a valid batch for one extra word.
+        opening_ok = (1 <= len(scenes[0]["narration"].split()) <= 8
+                      if fallback else concise_opening(scenes))
+        return (opening_ok and bool(candidate.get("title"))
                 and candidate["title"] not in recent
                 and cast_matches(candidate, candidate.get("characters"), episode))
 
     def compact_story(generate):
-        brief = (episode_brief(episode) + f"""
-Write an original {L['name']} devotional short for this episode. Start with danger, build tension, finish with a concrete emotional consequence. Do not invent dialogue or events. Use exactly ten scenes.
+        brief = (episode_brief(episode) + OPENING + f"""
+Write an original {L['name']} devotional short for this episode. Build tension, finish with a concrete emotional consequence. Do not invent dialogue or events. Use exactly ten scenes.
 {f"Show {reveal[1]} in scene {reveal[0]}." if reveal else ""}
 Return one JSON object. Use these keys and no commentary:
 title, cover_title, description, discussion_question in {L['name']}, hashtags (list), characters (object mapping names in English including {episode['deity']} to brief visible traits), scenes (10 objects).
-Each scene has two keys: narration (one natural {L['name']} sentence, 6 to 9 words, first line 4 to 6 words), image_prompt (one matching action with exact English names of visible characters, under 20 words). Include {episode['deity']} by name in the image_prompt when visible. No text in images.
+Each scene has two keys: narration (one natural {L['name']} sentence, 6 to 9 words after shot two), image_prompt (one matching action with exact English names of visible characters, under 20 words). Include {episode['deity']} by name in the image_prompt when visible. No text in images.
 Show one main figure with visible joints and a clear action in at least four shots. Keep animal forms in profile.
 Avoid these titles: {_recent(recent[-4:])}""")
         def adapt(obj):
@@ -372,7 +393,7 @@ Avoid these titles: {_recent(recent[-4:])}""")
                 scene["characters"] = [name for name in cast if name.lower() in scene["image_prompt"].lower()]
                 if LANGUAGE=="te" and not re.search("[అ-౿]",scene["narration"]):
                     return False
-            if not valid_story(obj):
+            if not valid_story(obj, fallback=True):
                 return False
             obj["instagram_hook"]=obj["scenes"][0]["narration"]
             return True

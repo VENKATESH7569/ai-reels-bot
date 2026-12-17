@@ -89,7 +89,26 @@ def caption_lines(words, font, width):
     return best[1] if best else None
 
 
-def caption_plan(i, text, dur, mood, timing=None):
+def caption_bottom(faces):
+    # One stable band per shot. Leave space for camera motion and heads
+    # close to the lower edge of a second character's body.
+    for bottom in (1470, 1170, 900, 620):
+        if all(y + h + 90 < bottom - 230 or y - 90 > bottom
+               for _, y, _, h in faces):
+            return bottom
+    return 1470
+
+
+def portrait_caption_bottom(path):
+    import cv2
+    detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    grey = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    if grey is None or detector.empty():
+        return 1470
+    return caption_bottom(detector.detectMultiScale(grey, 1.1, 4, minSize=(60, 60)))
+
+
+def caption_plan(i, text, dur, mood, timing=None, bottom=1470):
     from PIL import Image, ImageDraw
     words = clean_text(text).split()
     if not words:
@@ -119,10 +138,9 @@ def caption_plan(i, text, dur, mood, timing=None):
         words = words[count:]
     weights = [sum(map(len, lines)) for lines, _ in cues]
     total = sum(weights)
-    # Keep short phrases readable and reserve the opening cover interval.
-    offset = min(0.75,dur*0.35) if i==0 else 0
-    minimum = min(0.85,(dur-offset)/len(cues))
-    variable = max(0,dur-offset-minimum*len(cues))
+    # Speech and picture start together, including on the first shot.
+    minimum = min(0.85,dur/len(cues))
+    variable = max(0,dur-minimum*len(cues))
     elapsed = 0
     plan = []
     for k, (lines, font) in enumerate(cues):
@@ -140,13 +158,13 @@ def caption_plan(i, text, dur, mood, timing=None):
             y += b-t+12
         path = f"{WORK}/cap_{i}_{k}.png"
         img.save(path)
-        start = offset + k*minimum + variable*elapsed/total
+        start = k*minimum + variable*elapsed/total
         elapsed += weights[k]
-        end = offset + (k+1)*minimum + variable*elapsed/total
+        end = (k+1)*minimum + variable*elapsed/total
         if timing is not None:
             timing.append(dict(text=" ".join(lines),startMs=round(start*1000),endMs=round(end*1000),
                                timestampMs=None,confidence=None))
-        plan.append((path, start, end, "(W-w)/2", "1470-h"))
+        plan.append((path, start, end, "(W-w)/2", f"{bottom}-h"))
     return plan
 
 
@@ -174,8 +192,13 @@ def make_clip(i, n_scenes, script, scene, img, audio):
     mood = script.get("mood", "warm")
     dur = duration(audio) + 0.05
     frames = max(int(dur * FPS), 2)
+    if not img:
+        raise ValueError(f"Missing artwork in scene {i+1}")
+    portrait = f"{WORK}/frame_{i}.jpg"
+    portrait_frame(img, portrait)
+    scene["caption_bottom"] = portrait_caption_bottom(portrait)
     scene["captions"]=[]
-    plan = caption_plan(i, scene["narration"], dur, mood, scene["captions"])
+    plan = caption_plan(i, scene["narration"], dur, mood, scene["captions"], scene["caption_bottom"])
     badge = script.get("badge")
     if badge and i == 0:                       # series title + part number at the start
         p = f"{WORK}/badge.png"
@@ -188,10 +211,6 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         te = END_TEXT.get(LANGUAGE, END_TEXT["en"])
         text_png(te[0] if series_open else te[1], p, size=60, maxw=900, bg=(0, 0, 0, 170), stroke=4)
         plan.append((p, max(dur - 2.4, 0.0), dur, "(W-w)/2", 330))
-    if not img:
-        raise ValueError(f"Missing artwork in scene {i+1}")
-    portrait = f"{WORK}/frame_{i}.jpg"
-    portrait_frame(img, portrait)
     import depth_camera
     move=scene.get("camera") or random.choice(["zoom_in","zoom_out","pan_left","pan_right"])
     moving=f"{WORK}/depth_{i}.mp4"

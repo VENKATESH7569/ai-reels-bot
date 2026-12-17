@@ -18,13 +18,16 @@ class GenerationTests(unittest.TestCase):
                                   scenes=[dict(narration="Opening supplied by the model here",
                                                characters=[deity], image_prompt="action", art_id=1)
                                           for _ in range(10)])
+                    self.assertIn(scriptgen.OPENING, prompt)
+                    self.assertFalse(validate(result))
+                    result["scenes"][0]["narration"] = "The ocean turns black!"
                     self.assertTrue(validate(result))
                     return result
                 api.reset_mock()
                 api.side_effect = generate
                 result = scriptgen.write_standalone("mythology", episode, [])
                 api.assert_called_once()
-                self.assertEqual(result["scenes"][0]["narration"],"Opening supplied by the model here")
+                self.assertEqual(result["scenes"][0]["narration"],"The ocean turns black!")
                 self.assertTrue(all("art_id" not in scene for scene in result["scenes"]))
                 api.side_effect = RuntimeError("Gemini unavailable")
                 with self.assertRaises(RuntimeError):

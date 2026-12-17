@@ -1,4 +1,4 @@
-"""Build a title frame from the episode artwork and embed it in the delivered MP4."""
+"""Keep a titled poster for previews and select a live frame for Instagram."""
 import os
 import subprocess
 import tempfile
@@ -10,7 +10,6 @@ from config import LANGUAGE
 from devotional import ART_DIRS, EPISODES
 
 COVER_MS = 600
-HOLD_SECONDS = 0.75
 FEATURED_ART = {"govardhana": 8, "neelakantha": 11, "gajendra": 9, "hanuman": 4, "varaha": 1}
 
 
@@ -19,10 +18,22 @@ def cover_scene(script):
     return next((i for i, scene in enumerate(script["scenes"]) if deity in scene.get("characters", [])), 0)
 
 
+def thumbnail_ms(script):
+    # Captions are on the finished timeline. Pick a frame inside the first
+    # deity shot, without overwriting any narration or animation with a slate.
+    if script.get("scenes"):
+        cues = script["scenes"][cover_scene(script)].get("captions") or []
+        if cues:
+            start, end = cues[0]["startMs"], cues[0]["endMs"]
+            if end > start >= 0:
+                return start + min(COVER_MS, (end - start) // 2)
+    return COVER_MS
+
+
 def add_cover(video, script, artwork=None, ffmpeg="ffmpeg"):
     video = Path(video).resolve()
     cover = video.with_name("cover.jpg")
-    if script.get("cover_frame_ms") == COVER_MS and cover.is_file():
+    if script.get("cover_frame_ms") is not None and cover.is_file():
         return
     art_dir = ART_DIRS.get(script.get("topic_title"))
     if artwork is None and art_dir in FEATURED_ART:
@@ -68,11 +79,5 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         (work / "title.ass").write_text(header + "Dialogue: 0,0:00:00.00,0:00:03.00,Title,,0,0,0,," + title,
                                         encoding="utf-8-sig")
         run("-i", "art.png", "-vf", "ass=title.ass", "-frames:v", 1, "-q:v", 2, "cover.jpg")
-        run("-i", video, "-i", "cover.jpg", "-filter_complex",
-            f"[1:v]scale=2160:3840,zoompan=z='1+on*0.002':x='iw/2-iw/zoom/2':"
-            f"y='ih/2-ih/zoom/2':d=24:s=1080x1920:fps=30[hook];[0:v][hook]overlay=enable='lt(t,{HOLD_SECONDS})'[v]",
-            "-map", "[v]", "-map", "0:a:0", "-c:v", "libx264", "-preset", "veryfast",
-            "-crf", 20, "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", "covered.mp4")
-        os.replace(work / "covered.mp4", video)
         os.replace(work / "cover.jpg", cover)
-    script["cover_frame_ms"] = COVER_MS
+    script["cover_frame_ms"] = thumbnail_ms(script)
