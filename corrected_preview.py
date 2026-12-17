@@ -11,7 +11,7 @@ def render():
     for i,source in enumerate(os.environ["PICKS"].split(",")):
         if source=="saved":
             path,=Path("saved").glob(f"*/{i}.jpg")
-        elif source in {"first","second","third","fourth"}:
+        elif source in {"first","second","third","fourth","fifth"}:
             path=Path(source)/f"scene-{i+1}.jpg"
         else:
             raise ValueError("Invalid image source")

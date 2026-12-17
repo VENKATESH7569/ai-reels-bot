@@ -33,6 +33,11 @@ def cast_details(script,scene):
 def full_prompt(script, scene):
     cdesc = cast_details(script,scene)
     ref=art_reference.match(script,scene)
+    if script.get("topic_title")=="Narasimha appears from the pillar":
+        if scene.get("characters")==["Hiranyakashipu"]:
+            return ("Side view of one mustached king in a gold crown and golden chest armour at the left. Both hands grasp the long shaft of one horizontal heavy golden mace. The round metal head touches the stone pillar on the right. Tiny stone chips at the point of contact. Wide view. Empty dark slate Indian palace, blue shadows and amber torchlight, detailed realistic devotional painting, no text.")
+        if scene.get("characters")==["Prahlada"]:
+            return scene["image_prompt"]+" Only one small Indian boy with short black hair, folded hands, wearing white kurta, ivory dhoti and prayer beads. No other figures. Dark slate palace pillars, warm rim light, detailed realistic devotional painting, no text."
     if script.get("topic_title")=="Narasimha appears from the pillar" and not scene.get("characters"):
         return (scene["image_prompt"]+". One enormous carved granite pillar alone in an EMPTY ancient Indian palace hall, "
                 "sparks and luminous dust, blue shadows, gold ornamentation, realistic richly painted devotional illustration. "
