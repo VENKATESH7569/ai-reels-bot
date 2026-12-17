@@ -93,3 +93,22 @@ class MediaTests(unittest.TestCase):
         model.draw({},"pose","unused",0)
         model.draw({},"palace","unused",1)
         self.assertEqual(post.call_count,2)
+
+    @patch("images.reviewed",side_effect=[set(),{0}])
+    @patch("portrait_model.PortraitModel")
+    def test_second_portrait_uses_text_without_locking_pose(self,model,review):
+        def draw(cast,prompt,path,seed):
+            Image.linear_gradient("L").resize((720,1280)).save(path)
+            return True
+        m=model.return_value
+        m.left=2
+        m.failures=0
+        m.draw.side_effect=draw
+        scene={"image_prompt":"Krishna eating rice","characters":["Krishna"]}
+        story={"topic_title":"Krishna welcomes Sudama","scenes":[scene]}
+        with tempfile.TemporaryDirectory() as root:
+            images.generate_all(story,42,root)
+        self.assertEqual(m.draw.call_args_list[0].args[0],scene)
+        self.assertEqual(m.draw.call_args_list[1].args[0],{})
+        self.assertIn("Krishna",m.draw.call_args_list[1].args[1])
+        self.assertIs(review.call_args.args[0],story)

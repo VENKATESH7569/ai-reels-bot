@@ -1,5 +1,5 @@
 """Generate one illustration per narrated scene, with per-scene provider fallback."""
-import base64, io, os, re, time, urllib.parse
+import base64, io, os, re, subprocess, time, urllib.parse
 import requests
 from config import *
 from devotional import STYLE, ART_DIRS
@@ -71,7 +71,7 @@ def repair_shots(script, pending):
             "Use only visible facts. Start with the action, keep the exact props, age, deity features and location. "
             "Use a close view of the interaction, no bystanders. Each shot 20-32 English words. "
             "Return JSON mapping the same ID strings directly to prompt strings. "+json.dumps(targets),valid,0.25)
-    except (RuntimeError,ValueError,TypeError,KeyError,OSError,requests.RequestException):
+    except (RuntimeError,ValueError,TypeError,KeyError,OSError,subprocess.SubprocessError,requests.RequestException):
         print("[img] shot planner unavailable; using alternate framing")
         return {}
 
@@ -300,7 +300,9 @@ def generate_all(script, seed, workdir):
             prompt=full_prompt(script,scene)
             if attempt:
                 prompt=short_prompt(script,dict(scene,_variant=1))
-            if not model.draw(scene,prompt,path,run_seed+i+1009*attempt):
+            # A rejected reference can lock in the previous location or pose.
+            # Keep the original cast in the text and review, omit the image on retry.
+            if not model.draw(scene if not attempt else {},prompt,path,run_seed+i+1009*attempt):
                 continue
             if portrait_candidate(path) and i in reviewed(script,[i],{i:path}):
                 checkpoint.remember(root,i,path)
