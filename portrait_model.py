@@ -26,7 +26,7 @@ class PortraitModel:
             im.convert("RGB").save(data,"JPEG",quality=93)
         self.references[cast]=data.getvalue()
 
-    def draw(self,scene,prompt,path,seed):
+    def draw(self,scene,prompt,path,seed,*,guide=None):
         if self.left<=0 or self.failures>=2:
             return False
         if not workers_budget.reserve():
@@ -36,7 +36,13 @@ class PortraitModel:
         cast=set(scene.get("characters") or [])
         key=max((k for k in self.references if k<=cast),key=len,default=None)
         fields={}
-        if key:
+        if guide:
+            name,code,data=guide
+            fields["input_image_0"]=("identity.jpg",data,"image/jpeg")
+            print("[portrait] character guide",name,code)
+            prompt=("Use image 0 for "+name+"'s face, proportions, jewellery and costume only. Paint a new, rich full-colour Indian devotional scene. "
+                    "Ignore the reference's pose, medium, background, borders and other figures. "+prompt)
+        elif key:
             fields["input_image_0"]=("cast.jpg",self.references[key],"image/jpeg")
             prompt=("Keep only the face, age, skin tone, clothing and painting style of "
                     +", ".join(sorted(key))+" from image 0. Change the pose, location and camera. "+prompt)
@@ -58,7 +64,7 @@ class PortraitModel:
                     raise ValueError("wrong dimensions")
                 im.convert("RGB").save(path,quality=97,subsampling=0)
             self.failures=0
-            print("[portrait] FLUX.2 klein 4B, reference:",bool(key))
+            print("[portrait] FLUX.2 klein 4B, reference:",bool(guide or key))
             return True
         except (requests.RequestException,ValueError,TypeError,KeyError,OSError) as exc:
             self.failures+=1

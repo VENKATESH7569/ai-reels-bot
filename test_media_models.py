@@ -97,7 +97,7 @@ class MediaTests(unittest.TestCase):
     @patch("images.reviewed",side_effect=[set(),{0}])
     @patch("portrait_model.PortraitModel")
     def test_second_portrait_uses_text_without_locking_pose(self,model,review):
-        def draw(cast,prompt,path,seed):
+        def draw(cast,prompt,path,seed,**kwargs):
             Image.linear_gradient("L").resize((720,1280)).save(path)
             return True
         m=model.return_value

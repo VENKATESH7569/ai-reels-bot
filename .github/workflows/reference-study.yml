@@ -1,0 +1,39 @@
+name: Review museum-guided character shots
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Existing reel run
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.source }}
+          github-token: ${{ github.token }}
+          name: reel
+          path: saved
+      - run: pip install Pillow requests
+      - run: python -u reference_study.py
+        env:
+          NARASIMHA_REFERENCE_JPEG: ${{ secrets.NARASIMHA_REFERENCE_JPEG }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SAVE_IMAGE_QUOTA: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: character-study
+          path: study/*.jpg
+          retention-days: 1

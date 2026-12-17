@@ -3,6 +3,7 @@ import base64, io, os, re, subprocess, time, urllib.parse
 import requests
 from config import *
 from devotional import STYLE, ART_DIRS
+import art_reference
 from pathlib import Path
 from PIL import Image, ImageOps
 from scriptgen import gemini_json
@@ -14,7 +15,8 @@ IDENTITY = {
     "Hanuman": "divine monkey face, long curved tail, saffron dhoti, gold ornaments",
     "Shiva": "ash-blue skin, crescent moon in matted topknot, third eye",
     "Varaha": "boar head with white tusks, divine human torso",
-    "Narasimha": "lion head with full mane on divine human torso",
+    "Prahlada": "small Indian boy, short black hair, white dhoti, prayer beads",
+    "Narasimha": "Lord Vishnu as Narasimha, golden lion face with broad feline muzzle and full flowing mane, ornate tall gold kirita crown, vertical Vaishnava tilak, powerful human torso, exactly two muscular human arms, heavy gold armlets and cuffs, red sash, round gold belt and ivory dhoti, long red and white flower garland. No animal body, no human face, no gore",
 }
 
 def cast_details(script,scene):
@@ -30,6 +32,14 @@ def cast_details(script,scene):
 
 def full_prompt(script, scene):
     cdesc = cast_details(script,scene)
+    ref=art_reference.match(script,scene)
+    if ref and ref[0]=="Narasimha":
+        shot=scene["image_prompt"]
+        if "Prahlada" in shot and "protect" in shot:
+            shot="The pillar splits behind Narasimha. He steps out towering directly behind little Prahlada, who prays with eyes closed and palms together in front of him. Frontal, both heads clear."
+        return (shot+" "+IDENTITY["Narasimha"]+". Premium realistic devotional illustration, symmetrical feline eyes, "
+                "bright white muzzle, sacred forehead mark, detailed amber fur, radiant blue-white aura, dark slate palace. "
+                "Only the requested people. New composition, no collage, text, symbols in corners, watermark or border.")
     return (f"{scene['image_prompt']}. Characters: {cdesc}. {STYLE}. Single continuous scene, edge-to-edge portrait, clear silhouette, painted rim light. "
             "Masterpiece, sharp focus, rich detail, professional composition, vertical 9:16, no text, no letters, no watermark")[:1500]
 
@@ -245,11 +255,13 @@ def reviewed(script, indexes, paths):
         parts = []
         for i in group:
             scene = script["scenes"][i]
-            parts.append({"text": f"Scene {i+1}: {scene['narration']} | {full_prompt(script, scene)}"})
+            desc=f"Scene {i+1}: {scene['narration']} | {full_prompt(script, scene)}"
             buf = io.BytesIO()
             with Image.open(paths[i]) as image:
                 image.thumbnail((448, 448))
-                image.convert("RGB").save(buf, "JPEG", quality=85)
+                pair,criteria=art_reference.compare(script,scene,image.convert("RGB"))
+                pair.save(buf,"JPEG",quality=91)
+            parts.append({"text":desc+criteria})
             parts.append({"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}})
         prompt = ("Inspect the actual images against each scene's narration, action and cast. "
                   "Accept only if visible action and setting match, and any depicted Hindu deity is "
@@ -302,7 +314,11 @@ def generate_all(script, seed, workdir):
                 prompt=short_prompt(script,dict(scene,_variant=1))
             # A rejected reference can lock in the previous location or pose.
             # Keep the original cast in the text and review, omit the image on retry.
-            if not model.draw(scene if not attempt else {},prompt,path,run_seed+i+1009*attempt):
+            guide=art_reference.guide(script,scene)
+            kwargs={"guide":guide} if guide else {}
+            if guide and attempt:
+                prompt=scene["image_prompt"]+". "+cast_details(script,scene)+". Gold and sapphire, dynamic Indian temple painting, complete figures."
+            if not model.draw(scene if not attempt else {},prompt,path,run_seed+i+1009*attempt,**kwargs):
                 continue
             if portrait_candidate(path) and i in reviewed(script,[i],{i:path}):
                 checkpoint.remember(root,i,path)

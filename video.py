@@ -320,6 +320,9 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     audios = voice.make_voice(script, WORK)
     import kaliya_pipeline
     import checkpoint
+    import art_reference
+    script["visual_references"]=sorted({art_reference.sources(ref[1])[0] for sc in scenes
+                                      if (ref:=art_reference.match(script,sc))})
     cache=checkpoint.art(script) if reviewed_frames is None else None
     imgs = reviewed_frames
     if imgs is None:
