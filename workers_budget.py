@@ -27,6 +27,7 @@ def quota_response(response):
         codes=[item.get("code") for item in response.json().get("errors",[]) if isinstance(item,dict)]
     except (ValueError,AttributeError,TypeError):
         codes=[]
+    print("[images] Workers error codes", [str(c) for c in codes if str(c).isdigit()])
     if 4006 in codes or "4006" in codes:
         path,s=state()
         s["exhausted"]=True
@@ -35,5 +36,5 @@ def quota_response(response):
             path.write_text(json.dumps(s),encoding="utf8")
         print("[images] Workers AI daily allocation exhausted (4006). Local fallback until 05:30 IST.")
         return True
-    print("[images] Workers AI temporarily throttled. Falling back for this attempt.")
+    if response.status_code==429: print("[images] Workers AI temporarily throttled. Falling back for this attempt.")
     return False

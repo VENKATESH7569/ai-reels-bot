@@ -33,7 +33,33 @@ def full_prompt(script, scene):
     return (f"{scene['image_prompt']}. Characters: {cdesc}. {STYLE}. Single continuous scene, edge-to-edge portrait, clear silhouette, painted rim light. "
             "Masterpiece, sharp focus, rich detail, professional composition, vertical 9:16, no text, no letters, no watermark")[:1500]
 
+def action_prompt(script, scene, variant=0):
+    """Use a single visible action for difficult shots, without changing narration."""
+    shot=scene["image_prompt"]
+    if script.get("topic_title")!="Krishna welcomes Sudama":
+        return None
+    for pattern,options in [
+        (r"gates", ("Rear view, thin elderly Indian man in plain white dhoti carrying a small cloth bundle, standing before towering carved golden palace gates of Dwarka",
+                    "Grand ornate Hindu palace gateway above a lone white haired Brahmin in white robes seen from behind on the steps, sunrise")),
+        (r"washing", ("Close detail of blue hands wearing gold bangles gently pouring water over an old man's bare feet in a golden basin, splashing water, marble palace floor",
+                      "Blue skinned Krishna with peacock feather crown kneeling to wash the feet of a seated old Indian man in white robes, brass bowl filled with water")),
+        (r"eating", ("Close portrait of joyful blue skinned Hindu Lord Krishna with peacock feather crown bringing white rice flakes to his smiling lips with his fingers",
+                     "Smiling Krishna with blue skin, gold crown and peacock feather tasting a pinch of white rice from a small white cloth pouch in his hand")),
+        (r"mansion", ("Old white haired Indian man in white cloth seen from behind gazing at a magnificent golden palace with carved balconies amid palm trees",
+                       "Sunlit golden mansion in a village, a tiny white robed old man standing in wonder outside")),
+        (r"taking", ("Blue hand with gold bracelets accepting a small knotted white cloth pouch from wrinkled brown hands, palace interior",
+                     "Blue Krishna with peacock feather gently receives a small cloth bundle from elderly white haired Brahmin in white robes")),
+    ]:
+        if re.search(pattern,shot,re.I):
+            return options[variant%len(options)]
+    return None
+
+
 def short_prompt(script, scene):
+    action=action_prompt(script,scene,scene.get("_variant",0))
+    if action:
+        return action+". Vibrant Indian devotional painting, gold rim lighting, intricate detail, vertical composition."
+
     """Place cast, action and art direction inside the model's short prompt budget."""
     shot = scene["image_prompt"]
     # Repeating the names in a second cast list often creates an extra figure.

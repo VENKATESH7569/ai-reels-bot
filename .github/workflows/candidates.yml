@@ -41,6 +41,8 @@ jobs:
           pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
       - run: python -u candidates.py ${{ matrix.part }}
         env:
+          CF_ACCOUNT_ID: ${{ github.ref == 'refs/heads/main' && secrets.CF_ACCOUNT_ID || '' }}
+          CF_API_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.CF_API_TOKEN || '' }}
           SAMPLE: ${{ inputs.sample }}
       - uses: actions/upload-artifact@v4
         with:

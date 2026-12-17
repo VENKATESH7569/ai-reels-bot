@@ -15,7 +15,7 @@ if os.getenv("SAMPLE")=="true":
         raise RuntimeError("No usable portrait")
     sys.exit()
 for variant in range(3):
-    selection = [dict(script["scenes"][i]) for i in ids]
+    selection = [dict(script["scenes"][i],_variant=variant) for i in ids]
     item = dict(script,scenes=selection)
     if variant==1:
         for scene in selection:
@@ -29,6 +29,17 @@ for variant in range(3):
     if variant==2:
         images.STYLE="Detailed Hindu mythology calendar art, traditional Indian painting, golden light"
     paths=[f"options/{i:02}-{variant}.jpg" for i in ids]
+    if variant==0 and images.CF_ACCOUNT_ID and images.CF_API_TOKEN:
+        from portrait_model import PortraitModel
+        model=PortraitModel(images.CF_ACCOUNT_ID,images.CF_API_TOKEN)
+        for sc,path in zip(selection,paths):
+            prompt=images.action_prompt(script,sc,1)
+            if prompt:
+                model.draw(sc,prompt+". Detailed Indian devotional painting, ornate golden light, single portrait panel, no text",path,int(os.environ["GITHUB_RUN_ID"])+int(Path(path).stem[:2]))
+        pending=[(sc,path) for sc,path in zip(selection,paths) if not images.portrait_candidate(path)]
+        if not pending:
+            continue
+        item["scenes"],paths=map(list,zip(*pending))
     images.local_sd(item,paths,int(os.getenv("GITHUB_RUN_ID","1000"))%100000+100*variant+part*10)
     for path in paths:
         if not images.portrait_candidate(path):

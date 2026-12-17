@@ -47,9 +47,9 @@ class PortraitModel:
             r=requests.post(self.url,headers=self.headers,files=fields,timeout=(10,60),allow_redirects=False)
             status=r.status_code
             if r.status_code!=200:
-                if status==429:
+                if status in (400,429):
                     workers_budget.quota_response(r)
-                if r.status_code in (400,401,402,403,404,429):
+                if r.status_code in (401,402,403,404,429):
                     self.left=0
                 raise ValueError(f"HTTP {r.status_code}")
             raw=r.content if r.headers.get("Content-Type","").startswith("image/") else base64.b64decode(r.json()["result"]["image"])
