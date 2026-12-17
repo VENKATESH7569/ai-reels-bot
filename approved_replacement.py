@@ -33,13 +33,13 @@ def main():
     publishing_state.load()
     rows=json.loads(Path("posted.json").read_text(encoding="utf8"))
     row,=[r for r in rows if r.get("slot_tag")==TAG]
-    check(row["youtube_video_id"]=="YYfUOkpg3ZI" and str(row["instagram_media_id"])=="18086297819441771","Unexpected original receipts")
+    check(row.get("youtube_video_id")=="_1YOgxNkmL4" and row.get("video_sha256")==SHA and
+          row["platforms"]==["youtube"] and not row.get("instagram_media_id"),"Unexpected receipts")
     check(script["topic_title"]==row["topic"] and script["display_title"]==row["title"],"Wrong episode")
     check(os.environ["YT_CHANNEL_ID"]=="UCAKCCDz66HygPVz3JFavx5w" and os.environ["IG_EXPECTED_USERNAME"].lstrip("@")=="the_unseen_realm09","Account mismatch")
     signature=publication.check(script,[r for r in rows if r!=row],rendered=True)
     check(not feed(),"Instagram slot occupied")
     print("Instagram Graph confirms morning slot empty")
-    uploaders.check_youtube_history(os.environ["YT_CHANNEL_ID"],lambda s:current_slot(datetime.fromisoformat(s.replace("Z","+00:00")))==SLOT)
     client=windsor_publish.Windsor()
     client.verify()
     url=uploaders.host_video(str(VIDEO))
@@ -49,16 +49,7 @@ def main():
             if r.ok and b"ftyp" in next(r.iter_content(128),b""):break
     else:raise RuntimeError("Hosted media unavailable")
     check(not feed(),"Instagram slot changed")
-    subprocess.run(["gh","api","-X","POST",f"repos/{os.environ['GITHUB_REPOSITORY']}/git/refs",
-        "-f",f"ref=refs/tags/approved-replacement/{TAG}/{SHA}","-f","sha="+uploaders.reservation_sha(),"--silent"],check=True)
-    print("Reserved replacement")
-    response=uploaders.upload_youtube(str(VIDEO),script)
-    row["superseded"]={k:row.pop(k) for k in ("youtube_video_id","instagram_media_id","youtube_publish_at","run_id","video_sha256","time")}
-    row.update(youtube_video_id=response["id"],platforms=["youtube"],time=int(time.time()),run_id=os.environ["GITHUB_RUN_ID"],
-        frame_hashes=script["frame_hashes"],video_sha256=SHA,narration_hashes=signature)
-    save(rows)
-    check(not feed(),"Instagram slot changed")
-    uploaders.reserve_instagram(TAG+"/replacement-"+SHA[:16])
+    uploaders.reserve_instagram(TAG+"-replacement-"+SHA[:16])
     mid=client.publish(dict(video_url=url,caption=uploaders.caption(script,"instagram"),thumb_offset=script["cover_frame_ms"],share_to_feed=True,is_ai_generated=True))
     print("Instagram receipt",mid)
     row.update(instagram_media_id=mid,platforms=["youtube","instagram"])
