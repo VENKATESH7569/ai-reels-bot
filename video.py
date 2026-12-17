@@ -37,8 +37,8 @@ def grade(mood):
     if mood == "horror":
         return "eq=contrast=1.06:saturation=0.8:brightness=-0.01:gamma=1.02,vignette=PI/6"
     if mood == "devotional":   # warm golden glow
-        return ("eq=contrast=1.10:saturation=1.22:gamma=1.02,"
-                "colorbalance=rs=.05:gs=.02:bs=-.05:rm=.05:gm=.02:bm=-.05,vignette=PI/5")
+        return ("eq=contrast=1.035:saturation=1.07:gamma=1.025,"
+                "colorbalance=rs=.015:gs=.008:bs=-.012:rm=.014:gm=.006:bm=-.012,unsharp=5:5:0.20:3:3:0,vignette=PI/6.5")
     return "eq=contrast=1.08:saturation=1.15,vignette=PI/5"
 
 # ------------------------------------------------------------------ text overlays (shaped with Pillow/Raqm)
