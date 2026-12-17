@@ -70,7 +70,7 @@ jobs:
   motion_preview:
     if: >-
       inputs.story == 'sudama' &&
-      (github.ref == 'refs/heads/improve/character-motion-1217' || github.ref == 'refs/heads/main') &&
+      github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 22
