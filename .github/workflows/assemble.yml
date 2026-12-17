@@ -20,13 +20,19 @@ jobs:
         with: {python-version: '3.11', cache: pip}
       - run: |
           bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
-          pip install requests numpy Pillow fonttools edge-tts
+          pip install skia-python==144.1 requests numpy Pillow fonttools edge-tts
       - uses: actions/download-artifact@v4
         with:
           name: take
           run-id: 50066191681
           github-token: ${{ github.token }}
           path: take
+      - run: python -u sudama_motion.py take preview/sudama.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motion-preview
+          path: preview/
+          retention-days: 3
       - run: python -u listen_take.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -35,4 +41,3 @@ jobs:
           name: take
           path: take/
           retention-days: 3
-
