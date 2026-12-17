@@ -23,7 +23,14 @@ def color(h):
 @lru_cache(600)
 def paint(c, w=0):
     p = sk.Paint(AntiAlias=True)
-    if isinstance(c, tuple):
+    if isinstance(c, tuple) and len(c) == 6:
+        bright, mid, dark, x, y, r = c
+        p.setShader(
+            sk.GradientShader.MakeRadial(
+                (x, y), r, [color(bright), color(mid), color(dark)], [0, 0.60, 1]
+            )
+        )
+    elif isinstance(c, tuple):
         a, b, y, z = c
         p.setShader(
             sk.GradientShader.MakeLinear([(0, y), (0, z)], [color(a), color(b)])
@@ -184,6 +191,9 @@ def background(kind):
     for k in range(17):
         x = (k * 97 + T * 4) % 720 - 100
         oval(x, 119 + k % 5 * 47, 32 + k % 4 * 21, 2 + k % 5, "32fff3ce")
+    for j in range(18):
+        with at(271, 229, 1, 20 * j + 0.6 * sin(T)):
+            path("16ffebad", (-3, 64), (-16, 290), (13, 290), (4, 64))
     for j, c in enumerate(["b26b58", "79516a", "433559"]):
         for k in range(8):
             oval(k * 90 - 20, 530 + j * 48, 115, 126 + 65 * sin(k * 5 + j), c)
@@ -217,6 +227,7 @@ def background(kind):
                     )
                     for i in range(5):
                         line((245, 322 + i * 5), (280, 317 + i * 4), 3, HONEY)
+            courtyard()
             for i in range(31):
                 x = 18 * i
                 y = 36 + 36 * sin(pi * (i % 10) / 10)
@@ -243,6 +254,27 @@ def background(kind):
             dot(x, y, 49, ["19444b", "245856", "0b303f"][j % 3])
             with at(x, y + 36, 1, 11 * sin(T + j)):
                 oval(0, 0, 7, 16, "518359")
+        for i in range(110):
+            x = (i * 119) % 560 - 10
+            y = 118 + 90 * cos(x / 116) + 48 * sin(i * 13)
+            with at(x, y, 1, 50 * sin(i) + sin(T + i) * 6):
+                path(
+                    ("9cb948", "206354", -12, 10),
+                    (0, 13),
+                    (-10, 3, -9, -5, 0, -16),
+                    (10, -5, 9, 4, 0, 13),
+                )
+                line((0, -10), (0, 10), 0.9, "8df1e997")
+            if i % 13 == 0:
+                rosette(x, y + 14, 8)
+        for side in (-1, 1):
+            with at(270, 0, 1, 0, side):
+                for j in range(29):
+                    x = 145 + (j * 13) % 134
+                    y = 618 + 12 * sin(j)
+                    dot(x, y, 17, ("758b3c", "193c40", 592, 638))
+                    if j % 4 == 0:
+                        rosette(x, y - 11, 6, j % 8 == 0)
     rect(0, 720, 540, 240, ("00311632", "ef180f28", 720, 914))
 
 
@@ -270,6 +302,100 @@ SKIN = {
     "r": ("ffcd87", "d87548"),
     "w": ("f7b778", "b85839"),
 }
+
+
+def rosette(x, y, r, red=False):
+    with at(x, y, r / 10):
+        dot(0, 1, 10, "80462134")
+        for j in range(7):
+            a = j * 2 * pi / 7
+            dot(5 * cos(a), 5 * sin(a), 4.7, "bd1641" if red else "f9c36a")
+            dot(5 * cos(a) - 0.4, 5 * sin(a) - 1, 3.5, "ff5c67" if red else "fff4df")
+        dot(0, 0, 3, "ffa52e")
+        dot(-1, -1, 1.5, LIGHT)
+
+
+def features(who):
+    # Shading follows the head transform, including the highlights in the eyes.
+    old = who == "s"
+    for side in (-1, 1):
+        with at(8 + side * 23, 10, 1 if side < 0 else 0.84, 0, side):
+            oval(0, -4, 21, 12, ("483a1b38", "3025183f", "0025183f", 1, -5, 20))
+            oval(1, 13, 14, 9, ("58ffb1a2", "22fc938e", "00e77c80", 1, 13, 13))
+            path("75fff1bd", (-7, 10), (0, 14, 9, 10), w=1.1)
+            if old:
+                for j in range(2):
+                    path(
+                        "8874342a",
+                        (-11, 9 + 3 * j),
+                        (-2, 15 + 3 * j, 8, 14 + 3 * j, 16, 6 + 4 * j),
+                        w=0.95,
+                    )
+                path("8c74342a", (13, 2), (22, 5), w=0.9)
+    path("56fff6cd", (7, 8), (7, 21, 11, 23), w=2)
+    path(
+        "4623153e", (-46, -25), (-40, 48, -7, 55, 11, 64), (-19, 63, -44, 33, -46, -25)
+    )
+    path("78ffdfa3", (48, -18), (52, 10, 42, 35, 30, 48), w=1.5)
+    if old:
+        for j in range(3):
+            path(
+                "7376352c",
+                (-27, -19 - 4 * j),
+                (-20, -17 - 4 * j, -8, -19 - 4 * j),
+                w=0.9,
+            )
+        for j in range(10):
+            path("c2fff8e6", (-49 + j, -30), (-48 + j, -54, 0, -39, 13, -63 + j), w=1.2)
+
+
+def silk(sit):
+    hem = 267 if sit else 375
+    for j in range(-3, 4):
+        top = j * 10
+        end = j * 19
+        path("4a662043", (top, 218), (end - 8, hem - 24, end - 6, hem), (end + 1, hem))
+        path("80fff4bf", (top + 1, 218), (end + 5, hem - 23, end + 4, hem - 6), w=2)
+    for dy, width, c in [
+        (0, 3, "88392c"),
+        (-4, 5, GOLD),
+        (-8, 1, LIGHT),
+        (-16, 2, HONEY),
+    ]:
+        path(c, (-74, hem + dy), (0, hem + dy + 5, 74, hem + dy), w=width)
+    for j in range(-6, 7):
+        x = j * 11
+        y = hem - 10
+        path(LIGHT, (x - 3, y), (x, y - 3), (x + 3, y), (x, y + 3))
+
+
+def courtyard():
+    # Fine relief in the arch and suspended oil lamps, behind the performers.
+    for side in (-1, 1):
+        with at(270, 0, 1, 0, side):
+            for n in range(1, 12):
+                x = 16 * n
+                y = 67 + 95 * (x / 193) ** 0.72
+                dot(x, y, 3.5, "ba803726")
+                dot(x, y - 1, 2.6, LIGHT)
+            with at(167, 130, 1, 2 * sin(T * 1.1)):
+                for j in (-1, 1):
+                    line((0, 0), (j * 23, 98), 1.5, "be702d")
+                for j in range(11):
+                    dot(0, j * 7, 2.5, GOLD)
+                path(("fff5b1", "a34a20", 95, 121), (-31, 96), (0, 142, 31, 96))
+                oval(0, 96, 32, 5, "a64e29")
+                oval(0, 95, 27, 3, HONEY)
+                for j in (-16, 0, 16):
+                    dot(j, 85, 24, ("9cffdd59", "38ffb23e", "00ff9a35", j, 85, 24))
+                    path(
+                        LIGHT,
+                        (j - 4, 93),
+                        (j - 6, 84, j + 2 * sin(7 * T + j), 75),
+                        (j + 8, 88, j + 4, 93),
+                    )
+                dot(0, 119, 4, GOLD)
+                gem(0, 126, 3)
 
 
 def crown(krishna):
@@ -302,7 +428,12 @@ def crown(krishna):
                     (9, -30, 25, -18, 15, 4),
                 )
                 oval(0, -21, 7, 13, "b0591e")
+                for j in (-1, 1):
+                    path(LIGHT, (j * 11, -5), (j * 21, -20, j * 5, -34, 0, -49), w=1.35)
+                    for m in range(4):
+                        dot(j * (10 - m), -9 - 6 * m, 1.5, LIGHT)
                 gem(0, -24, 4)
+                dot(0, -38, 2.6, "157a77")
                 dot(0, -55, 4, HONEY)
     for y, w, c in [
         (-39, 17, "943516"),
@@ -323,6 +454,10 @@ def head(who, nod, talk, closed):
     hi, lo = SKIN[who]
     hair = "e8dfce" if old else "21152e"
     with at(0, 0, 1, nod + 2 * sin(2 * T)):
+        if k:
+            dot(0, -5, 132, ("60fff9b2", "47ffd45e", "00ffd45e", 0, -5, 132))
+            oval(0, -5, 97, 97, "8fffe89b", 1.5)
+            oval(0, -5, 101, 101, "4fffe89b", 1)
         oval(-4, -9, 58, 67, hair)
         if old:
             oval(-28, -66, 21, 18, "c9c0b8")
@@ -347,12 +482,13 @@ def head(who, nod, talk, closed):
                     gem(0, 3, 4)
                     dot(0, 29, 5, LIGHT)
         path(
-            (hi, lo, -12, 82),
+            ("d5f3ff" if k else "ffe2ac", hi, lo, 14, -7, 65),
             (-47, -28),
             (-33, -55, 41, -60, 49, -21),
             (56, 24, 36, 58, 13, 65),
             (-21, 65, -45, 34, -47, -28),
         )
+        features(who)
         if woman:
             for side in [-1, 1]:
                 with at(5, -43, 1, 0, side):
@@ -385,9 +521,12 @@ def head(who, nod, talk, closed):
                         (-5, -11, 8, -9, 17, -3),
                         (8, 9, -8, 11, -15, 4),
                     )
-                    dot(i * (3 + 1.3 * sin(T)), 0, 7.4, "642c27")
-                    dot(i * 3, 0, 5.5, "140f24")
-                    dot(i * 3 - 2, -2, 2, "ffffff")
+                    iris = i * (3 + 1.3 * sin(T))
+                    dot(iris, 0, 7.4, "1e1326")
+                    dot(iris, 0, 6.5, ("2f172b", "b96228", -4, 6))
+                    dot(iris, 0, 4.7, "140f24")
+                    dot(iris - 2, -2, 2, "ffffff")
+                    dot(iris + 3, 2, 1, LIGHT)
                     path(INK, (-15, 4), (-5, -10, 7, -9, 19, -5), w=3)
                     C.restore()
                 else:
@@ -403,6 +542,13 @@ def head(who, nod, talk, closed):
             )
             for i in [-1, 1]:
                 with at(9, 29, 1, 0, i):
+                    for j in range(6):
+                        path(
+                            "c9fff4da",
+                            (j * 4, 27 - j * 1.4),
+                            (j * 4 + 2, 36, j * 2 - 4, 48 - j * 2),
+                            w=1.1,
+                        )
                     path("fff5de", (0, 0), (14, -4, 15, 9, 30, 8), (20, 20, 7, 9, 0, 4))
         y = 42 if old else 37
         path("7d2433", (-6, y), (8, y + 8 + talk * 10, 24, y - 2), (7, y + 3, -6, y))
@@ -419,6 +565,7 @@ def limb(who, side, target, reach_out=False, palm=None):
     for p, q in [(a, b), (b, target)]:
         line(p, q, 31 if who != "s" else 25, lo)
         line((p[0], p[1] - 4), (q[0], q[1] - 4), 22 if who != "s" else 16, hi)
+        line((p[0] - 2, p[1] - 8), (q[0] - 2, q[1] - 8), 4, "5afff2c2")
     if who in "krw":
         line(a, blend(a, b, 0.46), 34, RUBY if who != "k" else GOLD)
         for j in [0.42, 0.49, 0.73, 0.81, 0.88]:
@@ -429,6 +576,9 @@ def limb(who, side, target, reach_out=False, palm=None):
                 32 if j < 0.6 else 29,
                 HONEY if j != 0.81 else GOLD,
             )
+        gem(*blend(a, b, 0.35), 5)
+        for f in (0.74, 0.87):
+            dot(*blend(b, target, f), 3, LIGHT)
     angle = degrees(atan2(y - b[1], x - b[0])) if palm is None else palm
     with at(x, y, 0.88, angle):
         oval(2, 0, 17, 13, lo)
@@ -537,8 +687,7 @@ def actor(
                     (-76, 269 if sit else 377),
                     (-48, 201),
                 )
-                for i in range(-3, 4):
-                    line((9 * i, 215), (19 * i, 257 if sit else 364), 3, "66fff1bd")
+                silk(sit)
                 if k:
                     path(
                         (hi, lo, 85, 213),
@@ -557,11 +706,15 @@ def actor(
                     )
                 for i in range(-9, 10):
                     a = i * pi / 19
-                    dot(46 * sin(a), 86 + 94 * cos(a), 9, LIGHT if i % 4 else RUBY)
+                    rosette(46 * sin(a), 86 + 94 * cos(a), 9, i % 4 == 0)
                 path(GOLD, (-29, 74), (0, 165, 30, 74), w=6)
                 gem(0, 122, 8)
             rect(-53, 202, 106, 20, GOLD if not old else "eee0bf", 8)
             if not old:
+                for i in range(-5, 6):
+                    gem(i * 9, 212, 2.6)
+                line((-48, 205), (48, 205), 1.7, LIGHT)
+                line((-48, 219), (48, 219), 1.7, HONEY)
                 gem(0, 213, 10)
             head(who, nod, (0.5 + 0.5 * sin(T * 17)) if talk else 0, eyes)
             for i, p in zip([-1, 1], hands):
@@ -654,10 +807,11 @@ def shot(a, u):
             1,
             tuple(
                 blend(p, b, ease(5 * u - 2.4) if a == "request" else 0)
-                for p, b in zip(((-36, 177), (61 + 33 * give, 159 + 10 * wave)), pray)
+                for p, b in zip(((-31, 205), (61 + 33 * give, 176 + 7 * wave)), pray)
             ),
             5 + 18 * (q if a == "hungry" else sin(3 * pi * u)),
             sit=True,
+            reach_out=a != "request",
         )
         actor(
             "w",
@@ -671,6 +825,7 @@ def shot(a, u):
             ),
             12 - 11 * q,
             a == "request" and u < 0.57,
+            reach_out=True,
             sit=True,
         )
         if a == "hungry":
@@ -699,9 +854,9 @@ def shot(a, u):
     elif a in ["arrive", "embrace"]:
         hug = a == "embrace"
         m = ease(1.6 * u) if hug else ease((u - 0.23) * 1.3)
-        scale = 1.76 if hug else 1.03
-        d = 150 - 58 * m if hug else 229 - 116 * m
-        y = 324 if hug else 303
+        scale = 1.76 if hug else 0.94
+        d = 150 - 58 * m if hug else 165 - 64 * m
+        y = 324 if hug else 326
         actor(
             "s",
             270 - d,
@@ -709,13 +864,13 @@ def shot(a, u):
             scale,
             1,
             (
-                blend((-57, 183), (92, 151), m) if hug else (-62, 216),
+                blend((-57, 183), (92, 151), m) if hug else (-52, 242),
                 None if hug else (108, 137 - 47 * m),
             ),
             14 * m,
             False,
             hug and m > 0.75,
-            None if hug else (229 - d) / scale,
+            None if hug else (165 - d) / scale,
             reach_out=not hug,
         )
         actor(
@@ -725,13 +880,13 @@ def shot(a, u):
             scale,
             -1,
             (
-                blend((21, 155), (90, 114), m) if hug else (-72, 199),
+                blend((21, 155), (90, 114), m) if hug else (-54, 241),
                 None if hug else (90, 150 - 28 * m),
             ),
             10 * m,
             False,
             hug and m > 0.75,
-            None if hug else (229 - d) / scale,
+            None if hug else (165 - d) / scale,
             reach_out=not hug,
         )
         if hug:
@@ -779,15 +934,15 @@ def shot(a, u):
             359,
             1.3,
             -1,
-            ((-56, 171), (45 - 32 * v, 148)),
+            ((-36, 201), (40 - 25 * v, 169)),
             6 + 23 * v,
             False,
             v > 0.63,
             sit=True,
         )
-        bundle(381 + 84 * v, 563)
+        bundle(355 + 33 * v, 558)
     elif a in ["return", "palace", "welcome"]:
-        x = 68 + 378 * u if a == "return" else 115 + 39 * q
+        x = 94 + 324 * u if a == "return" else 115 + 39 * q
         if a == "palace":
             for i in range(45):
                 dot(
@@ -819,12 +974,12 @@ def shot(a, u):
             (
                 ((-59, 245), (60, 245))
                 if a == "return"
-                else ((-67, 197), blend((74, 177), (18, 118), q))
+                else ((-55, 240), blend((74, 177), (18, 118), q))
             ),
             (-19 if a == "palace" else 9) * q,
             False,
             False,
-            378 * u if a == "return" else 39 * q,
+            324 * u if a == "return" else 39 * q,
         )
     elif a == "prayer":
         sun(356, 249, 111)

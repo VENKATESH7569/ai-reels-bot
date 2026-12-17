@@ -26,9 +26,37 @@ def cast_details(script,scene):
         desc=IDENTITY.get(name) or chars.get(name,"")
         if name=="Krishna" and any(x in script.get("topic_title","") for x in ("Kaliya","Govardhana","Yashoda")):
             desc="young blue-skinned boy, black curls, peacock feather, yellow silk dhoti"
+        if script.get("topic_title")=="Krishna welcomes Sudama":
+            if name=="Krishna":
+                desc="adult, blue skin, black curls, peacock feather crown, yellow silk dhoti, flower garland"
+            elif name in ("Sudama","Kuchela"):
+                desc="elderly slender Brahmin, white topknot, short white beard, sacred thread, ivory dhoti"
         if desc:
             details.append(f"{name}: {desc}")
     return "; ".join(details)
+
+def framing(scene):
+    """Keep the action readable after portrait framing and subtitle placement."""
+    shot=scene.get("image_prompt","")
+    action = shot.lower()
+    if re.search(r"\bdanc(?:e|es|ing|er)\b", action):
+        return "Full body, crown to toes, distinct bent knees, show the surface under the supporting foot"
+    if re.search(r"\b(?:leap|jump)(?:s|ing|ed)?\b", action):
+        return "Full body, head and feet in frame, show the gap between the feet and the ground"
+    if re.search(r"\b(?:walks?|walking|runs?|running|strides?|striding|marches|marching|steps forward|stepping|sprints?|sprinting|strolling)\b(?! water| river| stream)", action):
+        return "Full body, head and both feet visible, clear ground below, separated legs mid-stride"
+    if re.search(r"\b(?:embrac|hug|grasp|hold|offer|lift|rais|hand|reach|touch|wash|prayi|bless|accept|receiv|tak|eat)\w*",action):
+        return "Show wrists, fingers and contact point clearly above the subtitle area, separated silhouettes"
+    return ""
+
+
+def compose_shot(scene):
+    shot=scene["image_prompt"]
+    guidance=framing(scene)
+    if guidance.startswith("Full body"):
+        shot=re.sub(r"^(?:extreme )?(?:close[- ]?up|close view|tight portrait)(?: of)?[,: ]*","",shot,flags=re.I)
+    return f"{shot}. {guidance}" if guidance else shot
+
 
 def full_prompt(script, scene):
     cdesc = cast_details(script,scene)
@@ -53,7 +81,7 @@ def full_prompt(script, scene):
         return (shot+" "+IDENTITY["Narasimha"]+". Premium realistic devotional illustration, symmetrical feline eyes, "
                 "bright white muzzle, sacred forehead mark, detailed amber fur, radiant blue-white aura, dark slate palace. "
                 "Only the requested people. New composition, no collage, text, symbols in corners, watermark or border.")
-    return (f"{scene['image_prompt']}. Characters: {cdesc}. {STYLE}. Single continuous scene, edge-to-edge portrait, clear silhouette, painted rim light. "
+    return (f"{compose_shot(scene)}. Characters: {cdesc}. {STYLE}. Single continuous scene, edge-to-edge portrait, clear silhouette, painted rim light. "
             "Masterpiece, sharp focus, rich detail, professional composition, vertical 9:16, no text, no letters, no watermark")[:1500]
 
 def action_prompt(script, scene, variant=0):
@@ -102,12 +130,12 @@ def repair_shots(script, pending):
 def short_prompt(script, scene):
     """Keep the depicted action ahead of optional lighting or style tokens."""
     if scene.get("_shot"):
-        return scene["_shot"]+". Indian devotional painting, saturated colours, golden light."
+        return compose_shot(dict(scene,image_prompt=scene["_shot"]))+". Indian devotional painting, saturated colours, golden light."
     action=action_prompt(script,scene,scene.get("_variant",0))
     if action:
-        return action+". Vibrant Indian devotional painting, gold rim lighting, intricate detail, vertical composition."
+        return compose_shot(dict(scene,image_prompt=action))+". Vibrant Indian devotional painting, gold rim lighting, intricate detail, vertical composition."
 
-    shot = scene["image_prompt"]
+    shot = compose_shot(scene)
     # Repeating the names in a second cast list often creates an extra figure.
     if script.get("topic_title")=="Krishna subdues Kaliya":
         shot=re.sub(r"(?i)(?:young )?(?:lord )?krishna\b","one small blue child Krishna in yellow dhoti with peacock feather",shot)
@@ -121,7 +149,8 @@ def short_prompt(script, scene):
                 # Keep the verb and location intact before adding cast detail.
                 if re.search(r"\b"+re.escape(name)+r"\b",shot,re.I):
                     shot+=". "+name+": "+" ".join(detail.split()[:9])
-    angle=("","Side view, ","Close view, ","Low angle, ")[scene.get("_variant",0)%4]
+    close="Wide view, " if framing(scene).startswith("Full body") else "Close view, "
+    angle=("","Side view, ",close,"Low angle, ")[scene.get("_variant",0)%4]
     return f"{angle}{shot}. Vibrant Indian devotional painting, golden rim light, jewel colours."
 
 
@@ -271,7 +300,7 @@ def reviewed(script, indexes, paths):
             desc=f"Scene {i+1}: {scene['narration']} | {full_prompt(script, scene)}"
             buf = io.BytesIO()
             with Image.open(paths[i]) as image:
-                image.thumbnail((448, 448))
+                image.thumbnail((512, 768))
                 pair,criteria=art_reference.compare(script,scene,image.convert("RGB"))
                 pair.save(buf,"JPEG",quality=91)
             parts.append({"text":desc+criteria})
@@ -281,6 +310,8 @@ def reviewed(script, indexes, paths):
                   "recognizable in the correct form, with appropriate age, features and attributes. "
                   "Reject dark blanks, placeholder cards, incorrect anatomy, generic people substituted "
                   "for gods, mismatched props, cropped heads, doubled bodies and unrelated seated portraits. "
+                  "For full-body walking and dancing shots verify both feet remain inside the frame, "
+                  "the weight-bearing foot meets the stated surface and the pose shows the requested action. "
                   "Trace each arm from shoulder through elbow to hand. Reject floating hands, disconnected limbs and extra people. Verify physical contact and exact positions. Reject a missing interaction even if the art is beautiful. Return JSON with approved as a list of accepted scene numbers.")
         prompt += ' Return exactly one JSON object like {"approved":[]} with only the accepted integer IDs. No explanation.'
         res = gemini_json(prompt, lambda r: isinstance(r.get("approved"), list) and
@@ -365,7 +396,7 @@ def generate_all(script, seed, workdir):
             guide=art_reference.guide(script,scene)
             kwargs={"guide":guide} if guide else {}
             if guide and attempt:
-                prompt=scene["image_prompt"]+". "+cast_details(script,scene)+". Gold and sapphire, dynamic Indian temple painting, complete figures."
+                prompt=compose_shot(scene)+". "+cast_details(script,scene)+". Gold and sapphire, dynamic Indian temple painting, complete figures."
             if not model.draw(scene if not attempt else {},prompt,path,run_seed+i+1009*attempt,**kwargs):
                 continue
             if portrait_candidate(path) and i in approved_shots(script,[i],{i:path}):
