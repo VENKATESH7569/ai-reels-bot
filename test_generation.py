@@ -21,6 +21,9 @@ class GenerationTests(unittest.TestCase):
                     self.assertIn(scriptgen.OPENING, prompt)
                     self.assertFalse(validate(result))
                     result["scenes"][0]["narration"] = "The ocean turns black!"
+                    self.assertFalse(validate(result))  # old 58-word version is too short
+                    for scene in result["scenes"][2:]:
+                        scene["narration"] = " ".join(["word"] * 15)
                     self.assertTrue(validate(result))
                     return result
                 api.reset_mock()
