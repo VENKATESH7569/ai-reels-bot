@@ -92,7 +92,9 @@ def main():
             script["hashtags"] = tags
             script["series_line"] = f"{act['series_title']} - {PART_WORD} {n}/{act['total_parts']}"
         else:
-            script["display_title"] = script["title"]
+            import discovery
+            script["display_title"] = discovery.title_for(script, LANGUAGE)
+        script["language"] = LANGUAGE
         print("[script]", script["display_title"], "| mood:", script["mood"], "| scenes:", len(script["scenes"]))
 
         publication.check(script, posted)
