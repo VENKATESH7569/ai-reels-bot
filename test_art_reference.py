@@ -29,3 +29,19 @@ class ReferenceTests(unittest.TestCase):
             self.assertIn("right picture",rule)
             self.assertIn("two muscular human arms",images.full_prompt({},scene))
             self.assertIn("behind little Prahlada",images.full_prompt({},scene))
+
+    def test_main_character_is_rendered_before_establishing_shots(self):
+        scenes=[dict(image_prompt="Empty palace"),dict(image_prompt="Praying boy",characters=["Prahlada"]),
+                dict(image_prompt="Narasimha protects Prahlada",characters=["Narasimha","Prahlada"])]
+        self.assertEqual(images.shot_order({"scenes":scenes}),[2,1,0])
+        self.assertEqual(scenes[0]["image_prompt"],"Empty palace")
+
+    @patch("images.reviewed",return_value={0,1})
+    @patch("images.gemini_json",return_value={"approved":[]})
+    def test_bad_contact_rejects_only_the_interaction(self,audit,initial):
+        scenes=[dict(image_prompt="Narasimha blesses Prahlada",characters=["Narasimha","Prahlada"]),
+                dict(image_prompt="Empty palace")]
+        path=refs.ROOT/"met688473.jpg"
+        self.assertEqual(images.approved_shots({"scenes":scenes},[0,1],{0:path,1:path}),{1})
+        audit.assert_called_once()
+        self.assertIn("Trace visible hands",audit.call_args.kwargs["image_parts"][0]["text"])

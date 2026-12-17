@@ -290,6 +290,39 @@ def reviewed(script, indexes, paths):
     return approved
 
 
+def shot_order(script):
+    """Prioritize the first deity appearance and interactions before establishing shots."""
+    scenes=script["scenes"]
+    return sorted(range(len(scenes)), key=lambda i: (
+        not bool(art_reference.match(script,scenes[i])),
+        not bool(scenes[i].get("characters"))))
+
+
+def approved_shots(script,indexes,paths):
+    accepted=reviewed(script,indexes,paths)
+    for i in sorted(accepted):
+        scene=script["scenes"][i]
+        if not art_reference.match(script,scene) or len(scene.get("characters",[]))<2:
+            continue
+        # Check the full candidate alone so a good guide cannot mask a bad hand or extra actor.
+        with Image.open(paths[i]) as image:
+            image.thumbnail((640,800))
+            buf=io.BytesIO()
+            image.convert("RGB").save(buf,"JPEG",quality=92)
+        text=(f"Scene {i+1}: Inspect the depicted interaction: {scene['image_prompt']}. "
+              "Trace visible hands to wrists, elbows and shoulders. Verify contact with the correct person or object. "
+              "Reject detached or extra limbs, duplicate people, and a character standing idle instead of acting.")
+        parts=[{"text":text},{"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(buf.getvalue()).decode()}}]
+        result=gemini_json("Audit anatomy and the exact interaction. Return JSON with approved containing only "
+                           f"the integer {i+1} if correct, otherwise an empty list.",
+                           lambda r:isinstance(r,dict) and r.get("approved") in ([],[i+1]),
+                           temperature=0,image_parts=parts)
+        if not result["approved"]:
+            print("[img] interaction needs repair",i+1)
+            accepted.discard(i)
+    return accepted
+
+
 def generate_all(script, seed, workdir):
     scenes = script["scenes"]
     art_dir = ART_DIRS.get(script.get("topic_title"))
@@ -315,8 +348,10 @@ def generate_all(script, seed, workdir):
         if path:
             model.remember(scenes[i],path)
     run_seed=int(seed)+int(os.getenv("GITHUB_RUN_ID","0"))%1000003
+    order=shot_order(script)
     for attempt in range(2):
-        for i,scene in enumerate(scenes):
+        for i in order:
+            scene=scenes[i]
             if backup_ai.exhausted or not model.left or model.failures>=2:
                 break
             if out[i]:
@@ -333,7 +368,7 @@ def generate_all(script, seed, workdir):
                 prompt=scene["image_prompt"]+". "+cast_details(script,scene)+". Gold and sapphire, dynamic Indian temple painting, complete figures."
             if not model.draw(scene if not attempt else {},prompt,path,run_seed+i+1009*attempt,**kwargs):
                 continue
-            if portrait_candidate(path) and i in reviewed(script,[i],{i:path}):
+            if portrait_candidate(path) and i in approved_shots(script,[i],{i:path}):
                 checkpoint.remember(root,i,path)
                 model.remember(scene,path)
                 out[i]=path
@@ -362,7 +397,7 @@ def generate_all(script, seed, workdir):
         candidates = [i for i in pending if portrait_candidate(paths[i])]
         print(f"[img] {name}: reviewing {len(candidates)} usable images")
         for start in range(0,len(candidates),2):
-            for i in reviewed(script, candidates[start:start+2], paths):
+            for i in approved_shots(script, candidates[start:start+2], paths):
                 checkpoint.remember(root,i,paths[i])
                 out[i] = paths[i]
     missing = [str(i + 1) for i, path in enumerate(out) if not path]
