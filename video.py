@@ -328,6 +328,46 @@ def check_picture(path, ffmpeg="ffmpeg"):
         raise RuntimeError("Rendered reel contains a dark interval: " + proc.stderr.split("black_start:")[1].splitlines()[0])
 
 
+def narration_tempo(seconds, count):
+    # Allow for clip tails, frame quantization and AAC packet boundaries.
+    if 76 <= seconds <= 83:
+        return 1.0
+    target = 76 if seconds < 76 else 83
+    factor = seconds / (target - count * 0.05)
+    if not 0.89 <= factor <= 1.12:
+        raise ValueError(f"Narration is {seconds:.1f}s, outside natural tempo adjustment")
+    return factor
+
+
+def paced_voice(script):
+    for attempt in range(2):
+        audios = voice.make_voice(script, WORK)
+        seconds = sum(duration(path) for path in audios)
+        try:
+            tempo = narration_tempo(seconds, len(audios))
+        except ValueError:
+            if attempt:
+                raise
+            print(f"[voice] Recording a fresh take after {seconds:.1f}s narration")
+            continue
+        script["narration_tempo"] = tempo
+        if tempo == 1:
+            return audios
+        # Adjust pitch-preserving tempo before captions, motion and music are timed.
+        adjusted = []
+        for i, src in enumerate(audios):
+            dst = f"{WORK}/paced_{i}.wav"
+            run(["ffmpeg", "-y", "-i", src, "-af", f"atempo={tempo:.7f}", dst])
+            adjusted.append(dst)
+        return adjusted
+
+
+def check_runtime(seconds):
+    if not 75 <= seconds <= 85:
+        raise RuntimeError(f"Finished video is {seconds:.2f}s, expected 75 to 85 seconds")
+    return seconds
+
+
 def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     shutil.rmtree(WORK, ignore_errors=True)
     os.makedirs(WORK); os.makedirs(os.path.dirname(out_path), exist_ok=True)
@@ -336,7 +376,7 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     scenes = script["scenes"]
     n = len(scenes)
     print(f"[video] mood={mood} scenes={n} seed={seed}")
-    audios = voice.make_voice(script, WORK)
+    audios = paced_voice(script)
     import kaliya_pipeline
     import checkpoint
     import art_reference
@@ -376,6 +416,7 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     script["audio_mix"] = audio_mix.mix(joined, bed, out_path)
     add_cover(out_path, script, artwork=None if all("art_id" in sc for sc in scenes) else imgs[cover_scene(script)])
     check_picture(out_path)
+    script["duration_seconds"] = check_runtime(duration(out_path))
     mb = os.path.getsize(out_path) / 1e6
     print(f"[video] done: {out_path} ({duration(out_path):.1f}s, {mb:.1f} MB)")
     return out_path

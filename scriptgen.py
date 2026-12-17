@@ -257,7 +257,7 @@ WHAT HAS ALREADY BEEN TOLD:
 {done}
 
 Write ONLY part {n}, following its outline entry. {position_rule}
-Length: 10 to 13 scenes, 7 to 10 words each, total 80 to 95 words (about 60 seconds when narrated slowly). Hook in the first line.
+Length: 12 to 13 scenes, total 128 to 140 words (about 80 seconds). Hook in the first line.
 Keep the same characters, style and tone. Do not repeat earlier parts.
 """ + RULES + """
 Return ONLY JSON:
@@ -283,7 +283,7 @@ def write_part(active, n, recent):
                                 category_note=CATEGORY_NOTES.get(active["category"], ""))
     episode = active["episode"]
     prompt += "\n" + episode_brief(episode) + "\nFixed cast: " + json.dumps(active["characters"])
-    d = gemini_json(prompt, lambda x: _scenes_ok(x) and cast_matches(x, active["characters"], episode))
+    d = gemini_json(prompt, lambda x: _scenes_ok(x, 10, 15, 115, 155) and cast_matches(x, active["characters"], episode))
     d.update(topic_title=episode["title"], source=episode["source"])
     return _finish(d, active)
 
@@ -294,7 +294,7 @@ Category: {category}
 Choose a fresh opening angle compared with these previous titles: {recent}
 
 Write 10 to 12 shots unless the supplied storyboard specifies a different count.
-Use 60 to 75 spoken words TOTAL. Keep the supplied shot count even for a longer storyboard.
+Aim for 128 to 140 spoken words TOTAL, about 80 seconds at a natural storytelling pace. Keep the supplied shot count even for a longer storyboard.
 Start with one 3 to 5 word question or action. Put the central problem in the first shot.
 Use your own words. Explain one specific choice or consequence using two concrete details from
 this episode. Give the audience an insight that would make no sense attached to another story.
@@ -303,7 +303,7 @@ Make one promise in the opening, then show evidence through action. By shot two,
 clear what could be lost. Show the obstacle, a surprising choice, and the visible result.
 Every 2-3 shots change what the viewer knows. Do not reveal a false mystery or make up dialogue.
 Each following image must advance the action. Drop greetings, generic praise, repeated setup and recaps.
-Use one short, speakable sentence per shot. Make the turning point visible and explain its consequence.
+Use one or two short, speakable sentences per shot. Make the turning point visible and explain its consequence.
 End with a concrete image that answers the opening. Keep the ending inside this video.
 For the description, give a vivid detail and a reason the choice mattered. No requests to
 like, share, follow or comment in any field. The separate discussion question is the only invitation. Avoid claims about what
@@ -363,9 +363,9 @@ def write_standalone(category, episode, recent):
     prompt += ("\nExactly 10 scenes. Use a single visible action and at most two foreground characters per image. "
                "Keep English image prompts under 22 words. Name each figure with a short defining visual trait. "
                "For unseen events show a place or object mentioned in narration. No multi-panel images. "
-               "Keep character descriptions under 15 words. Use 6 to 9 words per narration line after shot two.") + OPENING
+               "Keep character descriptions under 15 words. After the first two short shots, use about 15 to 16 words per shot. Explain the motivation, turning point and aftermath without repetition.") + OPENING
     def valid_story(candidate, *, fallback=False):
-        if not _scenes_ok(candidate, 10, 12, 55, 105):
+        if not _scenes_ok(candidate, 10, 12, 115, 155):
             return False
         scenes = candidate["scenes"]
         # Keep the prior safety margin on the last-resort runner. Never
@@ -378,11 +378,11 @@ def write_standalone(category, episode, recent):
 
     def compact_story(generate):
         brief = (episode_brief(episode) + OPENING + f"""
-Write an original {L['name']} devotional short for this episode. Build tension, finish with a concrete emotional consequence. Do not invent dialogue or events. Use exactly ten scenes.
+Write an original {L['name']} devotional short for this episode. Build tension, finish with a concrete emotional consequence. Do not invent dialogue or events. Use exactly ten scenes and 128 to 140 spoken words total for an 80-second story.
 {f"Show {reveal[1]} in scene {reveal[0]}." if reveal else ""}
 Return one JSON object. Use these keys and no commentary:
 title, cover_title, description, discussion_question in {L['name']}, hashtags (list), characters (object mapping names in English including {episode['deity']} to brief visible traits), scenes (10 objects).
-Each scene has two keys: narration (one natural {L['name']} sentence, 6 to 9 words after shot two), image_prompt (one matching action with exact English names of visible characters, under 20 words). Include {episode['deity']} by name in the image_prompt when visible. No text in images.
+Each scene has two keys: narration (one or two natural {L['name']} sentences, about 15 to 16 words per shot after shot two), image_prompt (one matching action with exact English names of visible characters, under 20 words). Include {episode['deity']} by name in the image_prompt when visible. No text in images.
 Show one main figure with visible joints and a clear action in at least four shots. Keep animal forms in profile.
 Avoid these titles: {_recent(recent[-4:])}""")
         def adapt(obj):
