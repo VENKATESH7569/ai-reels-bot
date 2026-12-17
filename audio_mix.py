@@ -51,10 +51,11 @@ def mix(joined, bed, out, ffmpeg="ffmpeg"):
                "[1:a]afade=t=in:d=0.45,areverse,afade=t=in:d=1.6,areverse[m];"
                "[voice][m]amix=inputs=2:duration=first:normalize=0,"
                "aresample=192000,alimiter=limit=0.68:level=false:latency=1,aresample=48000[a]")
-    run(["-i", str(quiet), "-filter_complex", filters, "-map", "0:v", "-map", "[a]",
+    run(["-i", str(quiet), "-filter_complex", filters, "-map", "0:v?", "-map", "[a]",
          "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
          "-movflags", "+faststart", str(out)])
     levels = dict(voice_target=VOICE_TARGET, original_voice_lufs=voice_i,
                   music_lufs=quiet_i, gap_lu=round(VOICE_TARGET-quiet_i, 1))
     print("[mix]", levels)
     return levels
+

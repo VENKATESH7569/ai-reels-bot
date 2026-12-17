@@ -2,66 +2,29 @@ name: Render reviewed story preview
 on:
   workflow_dispatch:
     inputs:
-      benchmark:
-        type: boolean
-        default: false
-        description: Compare the renderer against the exact saved slot. Produces a non-publishable sample only.
       story:
-        required: true
-        description: Saved artwork run ID
-      candidates:
-        required: true
-        description: Replacement illustration run ID
-      picks:
-        required: true
-        description: Comma separated approved file stems in scene order
+        description: Preview-only narration
+        default: sudama
 permissions:
   contents: read
-  actions: read
 jobs:
-  render:
+  narration:
     if: github.ref == 'refs/heads/preview/sudama-evening-1217' && github.repository == 'VENKATESH7569/ai-reels-bot' && github.actor == 'VENKATESH7569'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 publishing_state.py load
+        with: {persist-credentials: false}
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11", cache: pip }
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.story }}
-          github-token: ${{ github.token }}
-          name: progress
-          path: saved
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.candidates }}
-          github-token: ${{ github.token }}
-          pattern: options-*
-          merge-multiple: true
-          path: options
+        with: {python-version: '3.11', cache: pip}
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0 libegl1 libgles2 libgl1
-          pip install -r requirements.txt -r requirements-motion.txt
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/story-motion
-          key: story-motion-v1
-      - run: python -u assemble.py
+          bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
+          pip install requests numpy Pillow fonttools edge-tts
+      - run: python -u sudama_voice.py
         env:
-          PICKS: ${{ inputs.picks }}
-          BENCHMARK: ${{ inputs.benchmark }}
-          AUTO_CHARACTER_MOTION: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.benchmark && 'benchmark-only' || 'reel' }}
-          path: |
-            output/reel.mp4
-            output/cover.jpg
-            output/script.json
+          name: take
+          path: take/
           retention-days: 3
-          if-no-files-found: error
