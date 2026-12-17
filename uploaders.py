@@ -1,5 +1,6 @@
 import os, shutil, subprocess, tempfile, time
 import requests
+import discovery
 from config import *
 
 CHANNEL_INVITATION = {
@@ -13,28 +14,38 @@ CHANNEL_INVITATION = {
 
 
 def caption(script, platform="instagram"):
-    language = LANGUAGE if LANGUAGE in CHANNEL_INVITATION else "te"
-    description = (script.get("description") or "").strip()
-    hook = (script.get("instagram_hook") or script["display_title"]) if platform == "instagram" else ""
-    question = (script.get("discussion_question") or "").strip()
-    if question == hook.strip() or question in description:
-        question = ""
-    parts = [hook, script.get("series_line"), description or script["display_title"],
-             question or CHANNEL_INVITATION[language][platform], script.get("source")]
-    tags = []
-    seen = {"shorts", "reels", "viral", "trending", "fyp", "aigenerated"}
-    for raw in script.get("hashtags", []):
-        tag = raw.strip().lstrip("#")
-        if tag and not any(c.isspace() for c in tag) and tag.casefold() not in seen:
-            tags.append("#" + tag)
-            seen.add(tag.casefold())
-        if len(tags) == 3:
-            break
-    parts.append(" ".join(tags + ["#AIgenerated"]))
-    credit = script.get("music_credit") or ""
-    suffix = "\n\n" + credit if credit else ""
-    body = "\n\n".join(dict.fromkeys(p.strip() for p in parts if p and p.strip()))
-    return body[:2000-len(suffix)].rstrip() + suffix
+    language = script.get("language") or LANGUAGE
+    entry = discovery.episode(script, language)
+    title = discovery.title_for(script, language)
+    description = discovery.clean(script.get("description"))
+    question = discovery.clean(script.get("discussion_question"))
+    hook = discovery.clean(script.get("instagram_hook")) or title
+    if entry:
+        hook = entry.hook
+        if not discovery.on_topic(description, entry) or not 25 <= len(description) <= 350 or description == hook:
+            description = entry.summary
+        if not discovery.telugu(question) or len(question) > 100:
+            question = ""
+        if platform == "instagram" and "?" in hook and "?" in description:
+            description = description.rsplit(".", 1)[0] + "." if "." in description else ""
+    elif not question:
+        question = CHANNEL_INVITATION.get(language, CHANNEL_INVITATION["te"])[platform]
+    parts = [hook if platform == "instagram" else "", discovery.clean(script.get("series_line")),
+             description or title]
+    if question and not any("?" in part or question in part for part in parts):
+        parts.append(question)
+    tags = " ".join("#" + t for t in discovery.keywords(script, language, platform))
+    suffix = [discovery.clean(script.get("source")), tags, script.get("music_credit")]
+    tail = "\n\n".join(part for part in suffix if part)
+    if len(tail) > 2000:
+        raise ValueError("Source and credit exceed caption budget")
+    body = []
+    for part in dict.fromkeys(parts):
+        if part and len("\n\n".join(body + [part, tail])) <= 2000:
+            body.append(part)
+    if not body and len(title) + len(tail) + 2 <= 2000:
+        body.append(title)
+    return "\n\n".join(body + [tail])
 
 
 # ---------------- YouTube ----------------
@@ -46,9 +57,10 @@ def upload_youtube(path, script, publish_at=None):
                         client_secret=YT_CLIENT_SECRET, token_uri="https://oauth2.googleapis.com/token",
                         scopes=["https://www.googleapis.com/auth/youtube.upload"])
     yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
-    body = {"snippet": {"title": script["display_title"][:95],
+    language = script.get("language") or LANGUAGE
+    body = {"snippet": {"title": discovery.title_for(script, language),
                         "description": caption(script, "youtube"),
-                        "tags": [h.lstrip("#") for h in script.get("hashtags", [])][:15],
+                        "tags": discovery.youtube_tags(script, language),
                         "categoryId": "24", "defaultLanguage": L["code"], "defaultAudioLanguage": L["code"]},
             "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
                        "containsSyntheticMedia": True}}   # AI disclosure

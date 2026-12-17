@@ -149,10 +149,11 @@ STORY AND PUBLICATION COPY
 - Compose for a phone: one unmistakable focal action per frame. Alternate a wide view of the problem with
   a closer view of the deity's response. Keep the key gesture, face and identifying attributes in the middle
   of the portrait; leave the lower quarter quiet for subtitles. Maintain location, costume and screen direction.
-- Write an accurate short title naming the deity and the incident in natural {lang}. Write description as two
+- Lead the title with the deity and a concrete action or object in natural {lang}, under 60 characters.
+  Use a fresh angle grounded in this narration. Start the description with the specific turning point. Write two
   concise sentences naming the episode and explaining what the viewer learns. For instagram_hook, write a
   distinct opening question or vivid line in {lang} that the video actually answers. Use natural search terms.
-  Give three relevant hashtags about the deity, episode or language. Keep hashtags and calls to action out
+  Give relevant hashtags for the deity, episode, alternate name, tradition and language. Keep hashtags and calls to action out
   of the prose. Avoid invented dialogue, generic suspense, promised blessings and engagement bait.
 
 CATEGORY NOTES
@@ -381,7 +382,7 @@ def write_standalone(category, episode, recent):
 Write an original {L['name']} devotional short for this episode. Build tension, finish with a concrete emotional consequence. Do not invent dialogue or events. Use exactly ten scenes and 128 to 140 spoken words total for an 80-second story.
 {f"Show {reveal[1]} in scene {reveal[0]}." if reveal else ""}
 Return one JSON object. Use these keys and no commentary:
-title, cover_title, description, discussion_question in {L['name']}, hashtags (list), characters (object mapping names in English including {episode['deity']} to brief visible traits), scenes (10 objects).
+title (deity and specific action under 60 characters), cover_title, description (two sentences naming the turning point without hashtags), discussion_question in {L['name']}, hashtags (list), characters (object mapping names in English including {episode['deity']} to brief visible traits), scenes (10 objects).
 Each scene has two keys: narration (one or two natural {L['name']} sentences, about 15 to 16 words per shot after shot two), image_prompt (one matching action with exact English names of visible characters, under 20 words). Include {episode['deity']} by name in the image_prompt when visible. No text in images.
 Show one main figure with visible joints and a clear action in at least four shots. Keep animal forms in profile.
 Avoid these titles: {_recent(recent[-4:])}""")
