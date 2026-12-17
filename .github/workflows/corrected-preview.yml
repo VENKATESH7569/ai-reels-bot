@@ -1,0 +1,80 @@
+name: Preview corrected story
+on:
+  workflow_dispatch:
+    inputs:
+      story:
+        required: true
+        description: Saved story run ID
+      first:
+        required: true
+        description: First character study
+      second:
+        required: true
+        description: Second character study
+      third:
+        required: true
+        description: Third character study
+      picks:
+        required: true
+        description: Source per scene in order (saved, first, second or third)
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 publishing_state.py load
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.story }}
+          github-token: ${{ github.token }}
+          name: progress
+          path: saved
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.first }}
+          github-token: ${{ github.token }}
+          name: character-study
+          path: first
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.second }}
+          github-token: ${{ github.token }}
+          name: character-study
+          path: second
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.third }}
+          github-token: ${{ github.token }}
+          name: character-study
+          path: third
+      - run: |
+          bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0 libegl1 libgles2 libgl1
+          pip install -r requirements.txt -r requirements-motion.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/story-motion
+          key: story-motion-v1
+      - run: python -u corrected_preview.py
+        env:
+          PICKS: ${{ inputs.picks }}
+          GEMINI_NARRATOR: Achird
+          AUTO_CHARACTER_MOTION: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corrected-preview
+          path: |
+            output/reel.mp4
+            output/cover.jpg
+            output/script.json
+          retention-days: 3
+          if-no-files-found: error
