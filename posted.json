@@ -916,7 +916,8 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-17-morning",
   "superseded": {
@@ -930,7 +931,8 @@
   "youtube_video_id": "_1YOgxNkmL4",
   "time": 1797479225,
   "run_id": "49970344979",
-  "video_sha256": "324b1b4d84e8480d7f7a6ee0cb713c412e3b47422b2a6039d82300e7c3d17a30"
+  "video_sha256": "324b1b4d84e8480d7f7a6ee0cb713c412e3b47422b2a6039d82300e7c3d17a30",
+  "instagram_media_id": "17904422967678046"
  },
  {
   "youtube_video_id": "DYd78Y9Wi0c",
