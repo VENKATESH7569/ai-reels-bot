@@ -14,9 +14,12 @@ on:
       third:
         required: true
         description: Third character study
+      fourth:
+        required: false
+        description: Optional fourth character study
       picks:
         required: true
-        description: Source per scene in order (saved, first, second or third)
+        description: Source per scene in order (saved, first, second, third or fourth)
 permissions:
   contents: read
   actions: read
@@ -56,6 +59,13 @@ jobs:
           github-token: ${{ github.token }}
           name: character-study
           path: third
+      - uses: actions/download-artifact@v4
+        if: inputs.fourth != ''
+        with:
+          run-id: ${{ inputs.fourth }}
+          github-token: ${{ github.token }}
+          name: character-study
+          path: fourth
       - run: |
           bash .github/install-media.sh ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0 libegl1 libgles2 libgl1
           pip install -r requirements.txt -r requirements-motion.txt
