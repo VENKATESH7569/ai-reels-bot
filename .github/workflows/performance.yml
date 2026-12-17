@@ -1,29 +1,21 @@
-name: Reel performance
+name: Compare public Shorts views
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
   report:
+    if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 publishing_state.py load
+        with: {persist-credentials: false}
       - run: pip install requests
-      - name: Compare recent posts
-        env:
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      - env:
+          YOUTUBE_API_KEY: ${{ secrets.YT_DATA_API_KEY }}
           YOUTUBE_CHANNEL: ${{ vars.YT_CHANNEL_ID }}
-        run: python performance.py
-      - name: Test soundtrack thresholds
-        run: python -m unittest test_soundtrack
-      - name: Search for next episode music without publishing
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python soundtrack.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: music-report
-          path: music-report.json
-          retention-days: 3
+        run: |
+          python - <<'PY'
+          import performance
+          for v in performance.youtube():
+              print('Public Short', *v[:5])
+          PY
