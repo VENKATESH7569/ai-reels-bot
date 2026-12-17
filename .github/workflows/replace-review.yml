@@ -1,51 +1,42 @@
-name: Verify replacement media
+name: Approved Sudama once
 on: workflow_dispatch
 permissions:
-  contents: read
+  actions: read
+  contents: write
+concurrency: approved-sudama-1217
 jobs:
-  stage:
-    if: github.ref == 'refs/heads/main'
+  approved:
+    if: github.actor == 'VENKATESH7569' && github.repository == 'VENKATESH7569/ai-reels-bot' && github.ref == 'refs/heads/release/approved-sudama-1217'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          path: payload
-          ref: be30baf1097bab7174f422bc6d486dc5c2f058fe
-          persist-credentials: false
+          name: motion-preview
+          github-token: ${{ github.token }}
+          run-id: 50090153477
+          path: approved
       - run: |
-          python3 -m pip install cryptography requests
           command -v ffmpeg || bash .github/install-media.sh ffmpeg
-      - env:
-          REVIEW_KEY: ${{ secrets.REVIEW_B7B000E83306 }}
-        run: |
-          python3 - <<'PY'
-          import os, json, base64, hashlib, zipfile, io
-          from pathlib import Path
-          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-          from release_morning import record, target
-          import time
-          sha="b7b000e8330648527c56b12b45a5d52e8a3cd78f364f34439633803abf93aa44"
-          data=Path("payload/media.enc").read_bytes()
-          raw=AESGCM(base64.b64decode(os.environ["REVIEW_KEY"])).decrypt(data[:12],data[12:],sha.encode())
-          with zipfile.ZipFile(io.BytesIO(raw)) as src:
-              for name in ("reel.mp4","script.json"):
-                  Path(name).write_bytes(src.read(name))
-          script=json.loads(Path("script.json").read_text())
-          row=record(script["review_slot"])[1]
-          assert row["instagram_queued"] and target(row["slot_tag"]).timestamp()>time.time()
-          assert row["youtube_video_id"]=="-YcQ431AFMc" and row["title"]==script["display_title"]
-          assert hashlib.sha256(Path("reel.mp4").read_bytes()).hexdigest()==sha
-          print("Verified MP4, title and scheduled slot",sha)
-          PY
-          ffmpeg -loglevel error -ss 0.4 -i reel.mp4 -frames:v 1 -q:v 2 cover.jpg
+          python -m pip install requests google-api-python-client google-auth
+      - run: python -u approved_once.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          YT_DATA_API_KEY: ${{ secrets.YT_DATA_API_KEY }}
+          YT_CHANNEL_ID: ${{ vars.YT_CHANNEL_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          IG_PROVIDER: windsor
+          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
+          WINDSOR_INSTAGRAM_ACCOUNT: ${{ vars.WINDSOR_INSTAGRAM_ACCOUNT }}
+          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
+          LANGUAGE: te
       - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('receipt.json') != ''
         with:
-          name: reel
-          path: |
-            reel.mp4
-            script.json
-            cover.jpg
-          retention-days: 3
+          name: receipt
+          path: receipt.json
