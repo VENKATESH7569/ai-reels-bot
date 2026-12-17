@@ -5,6 +5,17 @@ import images
 
 part = int(sys.argv[1])
 script=json.loads(Path("saved/story.json").read_text(encoding="utf8"))["story"]
+shots=[
+    "Poor elderly Indian Brahmin woman with grey hair in faded ochre cotton sari, looking into an empty clay cooking pot in a humble mud hut, side view",
+    "Beautiful queen Rukmini in a deep crimson sari, tall gold crown and traditional gold jewelry, raises her right hand gently, looking to her left in a golden Dwaraka palace, close portrait",
+    "Elderly Indian woman with grey hair and ochre silk sari with a gold border, joyful tears in her eyes and palms joined in greeting at a grand golden palace doorway",
+    "Indian devotional still life, close up of a small pile of white flattened rice flakes on a torn cotton cloth on an earthen floor, soft sunlight in a mud hut",
+    "Two small Indian boys, one blue skinned Krishna and one brown skinned Sudama as young pupils in simple saffron robes gathering firewood in monsoon rain under a forest tree",
+    "Adult blue skinned Lord Krishna in a peacock feather golden crown, tear glistening on his cheek, smiling tenderly in a golden palace, close up, traditional Vaishnava portrait",
+    "An empty earthen cooking pot in doorway of thatched Indian mud hut, peaceful rural village at sunrise, mango tree, ancient India",
+    "Sunrise over the ancient golden city of Dwaraka on the shore of the Arabian sea, distant spires, ornate Hindu palace, glowing sky",
+]
+script["scenes"]=[dict(_shot=t,image_prompt=t,characters=[]) for t in shots]
 ids = list(range(part,len(script["scenes"]),4))
 Path("options").mkdir(exist_ok=True)
 if os.getenv("SAMPLE")=="true":
