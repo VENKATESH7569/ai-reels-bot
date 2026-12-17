@@ -37,6 +37,10 @@ def full_prompt(script, scene):
         shot=scene["image_prompt"]
         if "Prahlada" in shot and "protect" in shot:
             shot="The pillar splits behind Narasimha. He steps out towering directly behind little Prahlada, who prays with eyes closed and palms together in front of him. Frontal, both heads clear."
+        elif "Hiranyakashipu" in shot and "pins" in shot:
+            shot="Side view at sunset in the stone palace doorway. Exactly two figures: seated lion-headed Narasimha restrains one defeated adult king with black moustache and golden armour lying across his lap. Both hands visibly grip the king by the shoulders. Peaceful, no wounds."
+        elif "Prahlada" in shot and "bless" in shot:
+            shot="Side profile close-up. Narasimha bends down from the left and places his right palm directly on the black hair of a praying Indian boy on the right. His bent elbow and wrist connect naturally to his shoulder. Only two figures, intimate amber temple light."
         return (shot+" "+IDENTITY["Narasimha"]+". Premium realistic devotional illustration, symmetrical feline eyes, "
                 "bright white muzzle, sacred forehead mark, detailed amber fur, radiant blue-white aura, dark slate palace. "
                 "Only the requested people. New composition, no collage, text, symbols in corners, watermark or border.")
@@ -268,7 +272,7 @@ def reviewed(script, indexes, paths):
                   "recognizable in the correct form, with appropriate age, features and attributes. "
                   "Reject dark blanks, placeholder cards, incorrect anatomy, generic people substituted "
                   "for gods, mismatched props, cropped heads, doubled bodies and unrelated seated portraits. "
-                  "Reject a missing interaction even if the art is beautiful. Return JSON with approved as a list of accepted scene numbers.")
+                  "Trace each arm from shoulder through elbow to hand. Reject floating hands, disconnected limbs and extra people. Verify physical contact and exact positions. Reject a missing interaction even if the art is beautiful. Return JSON with approved as a list of accepted scene numbers.")
         prompt += ' Return exactly one JSON object like {"approved":[]} with only the accepted integer IDs. No explanation.'
         res = gemini_json(prompt, lambda r: isinstance(r.get("approved"), list) and
                           all(type(n) is int and n in [i+1 for i in group] for n in r["approved"]),

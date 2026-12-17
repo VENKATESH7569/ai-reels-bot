@@ -2,6 +2,9 @@ name: Review museum-guided character shots
 on:
   workflow_dispatch:
     inputs:
+      shots:
+        description: Optional comma separated scene numbers
+        required: false
       source:
         description: Existing reel run
         required: true
@@ -26,6 +29,7 @@ jobs:
       - run: pip install Pillow requests
       - run: python -u reference_study.py
         env:
+          SHOT_IDS: ${{ inputs.shots }}
           NARASIMHA_REFERENCE_JPEG: ${{ secrets.NARASIMHA_REFERENCE_JPEG }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}

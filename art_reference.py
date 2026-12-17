@@ -72,7 +72,14 @@ def guide(script,scene):
         return None
     name,code=ref
     buf=BytesIO()
-    detail(code).save(buf,"JPEG",quality=94)
+    image=detail(code)
+    if name=="Narasimha" and os.getenv("NARASIMHA_REFERENCE_JPEG") and "protect" not in scene.get("image_prompt","").lower():
+        # The configured guide is a frontal standing pose. Keep only the crown,
+        # face and mane when the next beat needs a different arm or body position.
+        w,h=image.size
+        image=image.crop((round(w*.30),round(h*.115),round(w*.73),round(h*.395)))
+        image=image.resize((336,352),Image.Resampling.LANCZOS)
+    image.save(buf,"JPEG",quality=94)
     return name,code,buf.getvalue()
 
 def compare(script,scene,frame):

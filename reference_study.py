@@ -10,7 +10,10 @@ def render():
     folder=Path("study")
     folder.mkdir(exist_ok=True)
     selected={}
+    requested=set(os.getenv("SHOT_IDS","").split(","))-{""}
     for i,sc in enumerate(script["scenes"]):
+        if requested and str(i+1) not in requested:
+            continue
         guide=art_reference.guide(script,sc)
         if not guide or len(selected)>=3:
             continue
@@ -22,7 +25,7 @@ def render():
         raise RuntimeError("No reference renders available")
     approved=images.reviewed(script,list(selected),selected)
     print("Reviewed scene numbers",sorted(i+1 for i in selected),"accepted",sorted(i+1 for i in approved))
-    if approved!=set(selected):
+    if approved!=set(selected) or (requested and requested!={str(i+1) for i in selected}):
         raise RuntimeError("Character or action mismatch. No publication.")
 if __name__=="__main__":
     render()
