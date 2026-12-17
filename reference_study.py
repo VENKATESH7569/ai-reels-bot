@@ -15,7 +15,7 @@ def render():
         if requested and str(i+1) not in requested:
             continue
         guide=art_reference.guide(script,sc)
-        if not guide or len(selected)>=3:
+        if (not guide and not requested) or len(selected)>=4:
             continue
         path=str(folder/f"scene-{i+1}.jpg")
         if model.draw(sc,images.full_prompt(script,sc),path,int(os.environ["GITHUB_RUN_ID"])+i,guide=guide):

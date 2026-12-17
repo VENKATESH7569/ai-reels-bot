@@ -33,6 +33,10 @@ def cast_details(script,scene):
 def full_prompt(script, scene):
     cdesc = cast_details(script,scene)
     ref=art_reference.match(script,scene)
+    if script.get("topic_title")=="Narasimha appears from the pillar" and not scene.get("characters"):
+        return (scene["image_prompt"]+". One enormous carved granite pillar alone in an EMPTY ancient Indian palace hall, "
+                "sparks and luminous dust, blue shadows, gold ornamentation, realistic richly painted devotional illustration. "
+                "No human figures, gods, statues, faces or text.")
     if ref and ref[0]=="Narasimha":
         shot=scene["image_prompt"]
         if "Prahlada" in shot and "protect" in shot:
