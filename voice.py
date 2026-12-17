@@ -11,15 +11,16 @@ BASE = "https://generativelanguage.googleapis.com/v1beta"
 TTS_MODELS = [m for m in (GEMINI_TTS_MODEL, "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts",
                           "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts") if m]
 VOICES = {("horror", "male"): "Algenib", ("horror", "female"): "Enceladus",
-          ("devotional", "male"): "Alnilam", ("devotional", "female"): "Sulafat",
+          ("devotional", "male"): "Achird", ("devotional", "female"): "Aoede",
           ("warm", "male"): "Achird", ("warm", "female"): "Kore"}
 DIRECTION = {
     "horror": ("A seasoned Telugu village storyteller narrating a terrifying ghost story late at night.",
                "Low, slow, hushed and ominous. Natural breathing, long dramatic pauses, a trembling whisper at the scary moments, "
                "sudden intensity at the twist. Never rushed, never robotic."),
-    "devotional": ("A wise, warm Telugu elder telling a sacred story from the epics, in the manner of a harikatha storyteller.",
-                   "Calm, resonant and reverent, with real emotion: awe at divine moments, sorrow at loss, strength in battle. "
-                   "Begin immediately, with curiosity. Use a lively conversational pace and short pauses between scenes. Let the resolution breathe."),
+    "devotional": ("A native Telugu storyteller speaking closely to one listener in a quiet room.",
+                   "Use everyday spoken Telugu rhythm. Let phrases flow together. No chanting, announcer cadence, "
+                   "or artificial deepening. Give each sentence its own melody. Begin with curiosity, lean into "
+                   "the pivotal action, then finish with quiet warmth. Leave a short breath between lines."),
     "warm": ("A friendly, expressive Telugu storyteller talking to a close friend.",
              "Natural conversational rhythm, warmth and curiosity, genuine emotion, small smiles in the voice. Never robotic."),
 }
@@ -41,13 +42,13 @@ def narration_text(scenes):
         if t and t[-1] not in ".!?…।":
             t += "."
         parts.append(t)
-    return " ".join(parts)
+    return "\n".join(parts)
 
 # ------------------------------------------------------------------ Gemini TTS
 def gemini_tts(text, mood, gender, out_wav, reveal=None):
     if not GEMINI_API_KEY:
         return False
-    voice = VOICES.get((mood, gender), "Charon")
+    voice = env("GEMINI_NARRATOR") or VOICES.get((mood, gender), "Charon")
     profile, notes = DIRECTION.get(mood, DIRECTION["warm"])
     if reveal:
         notes += (f" Build quiet tension. Pause briefly just before this moment: {reveal[1]}. "
@@ -105,15 +106,20 @@ def split_by_scenes(wav, scenes, outdir):
     acc, expected = 0, []
     for w in weights[:-1]:
         acc += w; expected.append(total * acc / sum(weights))
-    bounds = [0.0]
+    # Consider all nearby pauses together. Greedy cuts can strand the last line.
+    states={0.0:(0.0,[0.0])}
     for e in expected:
-        cand = [m for m in mids if abs(m - e) <= 1.4 and m > bounds[-1] + 1.0]
-        if not cand:
+        choices={}
+        for m in mids:
+            if abs(m-e)>1.75 or total-m<0.7:
+                continue
+            prev=[(cost+(m-e)**2,path+[m]) for last,(cost,path) in states.items() if m-last>=0.85]
+            if prev:
+                choices[m]=min(prev)
+        if not choices:
             return None
-        bounds.append(min(cand, key=lambda m: abs(m - e)))
-    if total - bounds[-1] < 0.7:
-        return None
-    bounds.append(total)
+        states=choices
+    bounds=min(states.values())[1]+[total]
     paths = []
     for i in range(len(scenes)):
         p = f"{outdir}/a_{i}.wav"
@@ -124,7 +130,7 @@ def split_by_scenes(wav, scenes, outdir):
 
 def voice_fx(src, dst, mood):
     fx = {"horror": "highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=5:release=90,aecho=0.85:0.5:50|110:0.14|0.08",
-          "devotional": "highpass=f=60,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=100,aecho=0.85:0.4:70:0.10",
+          "devotional": "highpass=f=65,acompressor=threshold=-18dB:ratio=1.6:attack=18:release=160",
           "warm": "highpass=f=60,acompressor=threshold=-20dB:ratio=2:attack=8:release=100"}[mood if mood in ("horror", "devotional") else "warm"]
     run(["ffmpeg", "-y", "-i", src, "-af", fx, "-ar", "44100", "-ac", "2", dst])
 
@@ -147,14 +153,40 @@ def make_voice(script, outdir):
     """Returns one audio file per scene."""
     scenes, mood = script["scenes"], script.get("mood", "warm")
     gender = script.get("voice_gender") if script.get("voice_gender") in ("male", "female") else "male"
-    whole = f"{outdir}/voice_full.wav"
-    if gemini_tts(narration_text(scenes), mood, gender, whole, REVEALS.get(script.get("topic_title"))):
-        fx = f"{outdir}/voice_fx.wav"
-        voice_fx(whole, fx, mood)
-        parts = split_by_scenes(fx, scenes, outdir)
-        if parts:
-            return parts
-        print("[tts] no safe pause between scenes, switching to individually timed speech")
+    def perform():
+        whole=f"{outdir}/voice_full.wav"
+        if not gemini_tts(narration_text(scenes),mood,gender,whole,REVEALS.get(script.get("topic_title"))):
+            return None
+        # Find breaths in the clean take before compression changes the noise floor.
+        parts=split_by_scenes(whole,scenes,outdir)
+        if not parts:
+            print("[tts] retrying in short connected passages")
+            parts=[]
+            for i in range(0,len(scenes),3):
+                group=scenes[i:i+3]
+                folder=f"{outdir}/take_{i}"
+                os.makedirs(folder,exist_ok=True)
+                take=folder+"/voice.wav"
+                if not gemini_tts(narration_text(group),mood,gender,take):
+                    return None
+                clips=split_by_scenes(take,group,folder)
+                if not clips:
+                    return None
+                parts.extend(clips)
+        return parts
+
+    parts=perform()
+    if parts:
+        paths=[]
+        for i,raw in enumerate(parts):
+            out=f"{outdir}/clean_{i}.wav"
+            voice_fx(raw,out,mood)
+            paths.append(out)
+        script["narrator"]=env("GEMINI_NARRATOR") or VOICES.get((mood,gender),"Charon")
+        return paths
+    if LANGUAGE=="te" and mood=="devotional" and not VOICE_OVERRIDE:
+        raise RuntimeError("Natural Telugu narration unavailable or mistimed. Retry before publishing.")
+    script["narrator"]=VOICE_OVERRIDE or L["voices"][gender]
     print("[tts] falling back to Edge voices")
     paths = []
     for i, s in enumerate(scenes):
