@@ -838,10 +838,7 @@
   "instagram_media_id": "18133244566963823"
  },
  {
-  "youtube_video_id": "YYfUOkpg3ZI",
-  "youtube_publish_at": "2026-12-17T02:15:00Z",
   "instagram_provider": "windsor",
-  "video_sha256": "11442ef60e06a049c0cdfa4ea0c6e5e126843d42bde0f8bcb62ebfb03587f3c1",
   "topic": "Narasimha appears from the pillar",
   "title": "నరసింహావతారం: ప్రహ్లాదుడి రక్షణ",
   "narration_hashes": [
@@ -905,27 +902,35 @@
    "fba800448e19a308"
   ],
   "frame_hashes": [
-   "6aa2ccee977c9893",
-   "0b3cee5423920196",
-   "faa23f97eef945c3",
-   "11c8c93bb7df6784",
-   "942c7ff6c7a628ec",
-   "eac58ee79534f33e",
-   "4353645fcd5bc5f1",
-   "6fc5a6987a353db0",
-   "7a5c79626f6d420b",
-   "3394c1aa30a47243"
+   "4d8a1e8ded6fdb95",
+   "e6ff88ad1361e2cb",
+   "68068774339767e2",
+   "d2b0e4d9a18f5713",
+   "b5d78d5190fdec71",
+   "a370b7d2fd738f6b",
+   "9827845bbc904e09",
+   "cb07fad4814e3d97",
+   "5a93f102f8032a5d",
+   "6f58deb181810a60"
   ],
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube",
-   "instagram"
+   "youtube"
   ],
   "slot_tag": "reels-slots/2026-12-17-morning",
-  "run_id": "49941867926",
-  "time": 1797470358,
-  "instagram_media_id": "18086297819441771"
+  "superseded": {
+   "youtube_video_id": "YYfUOkpg3ZI",
+   "instagram_media_id": "18086297819441771",
+   "youtube_publish_at": "2026-12-17T02:15:00Z",
+   "run_id": "49941867926",
+   "video_sha256": "11442ef60e06a049c0cdfa4ea0c6e5e126843d42bde0f8bcb62ebfb03587f3c1",
+   "time": 1797470358
+  },
+  "youtube_video_id": "_1YOgxNkmL4",
+  "time": 1797479225,
+  "run_id": "49970344979",
+  "video_sha256": "324b1b4d84e8480d7f7a6ee0cb713c412e3b47422b2a6039d82300e7c3d17a30"
  },
  {
   "youtube_video_id": "DYd78Y9Wi0c",
