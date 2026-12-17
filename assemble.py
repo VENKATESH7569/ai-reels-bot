@@ -34,6 +34,33 @@ if __name__=="__main__":
     script["review_frames"]=picks
     history=json.loads(Path("posted.json").read_text(encoding="utf8"))
     paths=selected(picks)
+    assert script["review_slot"]=="reels-slots/2026-12-17-evening"
+    row,=[r for r in history if r.get("slot_tag")==script["review_slot"]]
+    assert row["topic"]==script["topic_title"]=="Krishna welcomes Sudama"
+    assert row["youtube_video_id"]=="DYd78Y9Wi0c" and row["instagram_queued"]
+    assert row["frame_hashes"]==publication.frames(paths)
+    history.remove(row)
+    order=[1,2,3,4,5,6,0,8,9]
+    lines=[
+        "కృష్ణుడికి కానుక పిడికెడు అటుకులా?",
+        "రాజభవనం ముందు సుదాముడు తటపటాయించాడు.",
+        "అంతలోనే కృష్ణుడు పరుగున వచ్చి మిత్రుణ్ణి హత్తుకున్నాడు!",
+        "ద్వారకకు రాజైన కృష్ణుడే సుదాముడి పాదాలు కడిగాడు.",
+        "సుదాముడు సిగ్గుతో దాచిన అటుకుల మూటను కృష్ణుడు విప్పాడు.",
+        "ఒక్క గుప్పెడు అటుకులు ఎంతో ఇష్టంగా తిన్నాడు.",
+        "సుదాముడు ఏమీ అడగకుండానే ఇంటికి తిరిగొచ్చాడు.",
+        "తన గుడిసె ఉన్న చోట అద్భుతమైన భవనం!",
+        "సుదాముడు అడగలేకపోయాడు. కృష్ణుడు అడిగేదాకా ఆగలేదు."
+    ]
+    script.update(scenes=[dict(script["scenes"][i],narration=line) for i,line in zip(order,lines)],
+        review_frames=[picks[i] for i in order],title="సుదాముడి పిడికెడు అటుకులు | కృష్ణుడి స్నేహం",
+        cover_title="సుదాముడి పిడికెడు అటుకులు",instagram_hook=lines[0],
+        description="అటుకుల మూటను దాచుకున్న సుదాముడి పాదాలను శ్రీకృష్ణుడు స్వయంగా కడిగాడు. అడగకుండానే మిత్రుడి అవసరం తెలుసుకున్న కృష్ణుడి కథ.",
+        discussion_question="మీ మనసును తాకింది కృష్ణుడి కౌగిలా, సుదాముడి మౌనమా?")
+    script["display_title"]=script["title"]
+    paths=[paths[i] for i in order]
+    script["scenes"][6]["image_prompt"]="Sudama walking home along the village path"
+    script["scenes"][8]["image_prompt"]="Sudama with folded hands, moved by Krishna's kindness"
     if os.getenv("BENCHMARK")=="true":
         tag=script.pop("review_slot")
         row,=[r for r in history if r.get("slot_tag")==tag]

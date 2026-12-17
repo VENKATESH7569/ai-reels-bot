@@ -20,7 +20,7 @@ permissions:
   actions: read
 jobs:
   render:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/preview/sudama-evening-1217' && github.repository == 'VENKATESH7569/ai-reels-bot' && github.actor == 'VENKATESH7569'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
