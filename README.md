@@ -8,6 +8,19 @@
 
 The daily video batch checks the latest saved upload records at 04:00, 05:00 and 06:00 IST. It starts the morning build first when both are missing, then the evening build using fresh story history. Once both videos are staged, later checks skip generation. A failed 06:00 build immediately opens an assigned GitHub issue for that slot. The 07:25 check separately audits preparation. It opens a GitHub issue assigned to the repository owner if any video, YouTube schedule or Instagram container is unconfirmed. A failed Instagram release also raises an issue. Notifications follow GitHub settings. Public issues include only the affected slot, check result and links.
 
+### Catch-up scheduler
+
+GitHub may delay or drop any single `schedule` event, by minutes or by hours, so no build depends on one cron event landing inside a one-hour window. `.github/workflows/catchup.yml` ticks every 10 minutes from 03:37 to 08:27 IST and every 30 minutes until 19:13 IST, then every 10 minutes through 21:13 IST. Each tick runs `python3 batch.py catchup`, which looks only at the IST clock, the saved receipts and the `reels-slots` tags, and dispatches at most one missing build. Ticks are idempotent: they share the `reels-batches` claims used by the 04:00, 05:00 and 06:00 timers, so an armed timer and a tick never build the same attempt twice.
+
+| IST time | Missing slot | Action |
+| --- | --- | --- |
+| 04:00 to 06:59 | morning, or evening when the morning exists | Same 04:00, 05:00 and 06:00 attempts as the timers, morning first |
+| 07:00 to 17:59 | evening | Rebuild with `attempt=recovery`, still staged for 19:30 |
+| 07:45 to 11:59 | morning | Late build, published immediately |
+| 19:30 to 21:19 | evening | Late build, published immediately |
+
+Morning and evening preparation retries use three-hour windows. Evening posting retries use 30-minute windows until 21:20 IST. Active renders and existing reservations block new attempts. Set the repository variables `LATE_MORNING_UNTIL` or `LATE_EVENING_UNTIL` (HH:MM, IST) to move those limits, or `off` to disable late publishing. A claim is released only when `gh workflow run` itself failed, so a failed lookup cannot burn an attempt. The publishing tags `reels-slots/*` and `instagram-publish/*` are never created or removed by the scheduler. To see what the next tick would do without dispatching, run **Catch-up scheduler** manually with `dry_run` left on.
+
 The project uses Gemini for scripts and image review, with Cloudflare Workers AI Gemma and Llama as backups. On a hosted GitHub runner an on-demand Ollama container can run Gemma 3 4B for text and image checks when cloud requests fail. It binds only to localhost and receives no platform credentials. The runner needs sufficient disk space, CPU time and outbound access to pull the model. Both must pass the same checks. FLUX or a local model generates images. Speech uses Gemini TTS with Edge TTS as backup. YouTube receives private scheduled uploads. Instagram containers are released at 07:45 and 19:30 IST. A partial upload never authorizes a second upload of the whole video. Platform delays, outages and free quotas can affect publication.
 
 For a personal fork, enable Issues, provide CF_ACCOUNT_ID and CF_API_TOKEN with Workers AI access, and set GitHub environment wait timers in minutes for ist-batch-{26,23,20,16,7}h, ist-release-{12,11,10}h and ist-morning-{8,5,2}h (hours times 60), with no wait on ist-morning-ready. Set DAILY_BATCH_ENABLED=true and dispatch Daily video batch with the next IST date within 24 hours. The 04:00 check arms the following date. Cron backups and timers share one claim per date and hour. Manual Auto AI Reels runs default to preview only.

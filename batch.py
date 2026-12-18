@@ -5,7 +5,7 @@ import json
 import sys
 
 from morning import IST, timer
-from checks import eligible, alert, wake, audit, TIMES, instant
+from checks import eligible, alert, wake, audit, catchup, TIMES, instant
 
 
 def plan(now, day):
@@ -41,6 +41,8 @@ def run(action):
     repo = os.environ["GITHUB_REPOSITORY"]
     if action=="audit":
         audit(repo,datetime.now(IST))
+    elif action=="catchup":
+        catchup(repo,datetime.now(IST),dry_run=os.getenv("DRY_RUN")=="1")
     elif action=="timer-failure":
         # A failed final audit already sent the more specific preparation notice.
         date = day or str(datetime.now(IST).date())

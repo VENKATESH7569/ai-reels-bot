@@ -73,6 +73,8 @@ def upload_youtube(path, script, publish_at=None):
         while resp is None:
             _, resp = req.next_chunk()
         return resp
+    from publishing_slot import guard_request
+    guard_request(os.getenv("PUBLISH_TAG"))
     resp = go(body)
     if publish_at:
         print("[youtube] scheduled response", resp.get("status", {}).get("privacyStatus"),
@@ -198,6 +200,8 @@ def publish_instagram(api, user_id, headers, cid, release_at=None):
         from morning import wait_until
         wait_until(release_at)
         print("[instagram] publish request offset in seconds:", round(time.time()-release_at, 3))
+    from publishing_slot import guard_request
+    guard_request(tag)
     r = requests.post(f"{api}/{user_id}/media_publish", headers=headers,
                       data={"creation_id": cid}, timeout=60)
     r.raise_for_status()

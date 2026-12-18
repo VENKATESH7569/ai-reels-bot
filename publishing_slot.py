@@ -14,3 +14,14 @@ def current_slot(now):
 
 if __name__ == "__main__":
     print(current_slot(datetime.now().astimezone()))
+
+
+def guard_request(tag, now=None):
+    """Never start a late write after the day or publishing window has closed."""
+    if not tag:
+        return
+    local=(now or datetime.now(IST)).astimezone(IST)
+    day,slot=tag.rsplit("-",1)
+    if (day!=f"reels-slots/{local.date()}" or slot not in ("morning","evening")
+            or local.hour*60+local.minute >= (1170 if slot=="morning" else 1280)):
+        raise RuntimeError("Publishing cutoff reached before upload")

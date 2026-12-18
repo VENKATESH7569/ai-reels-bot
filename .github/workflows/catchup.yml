@@ -1,0 +1,41 @@
+name: Catch-up scheduler
+run-name: "Catch-up ${{ github.event_name }}"
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true only prints what would be dispatched. Set false to dispatch."
+        default: "true"
+  schedule:
+    # GitHub may delay or drop any single schedule event, by minutes or by hours. These ticks are
+    # dense and every one re-derives what is missing from the clock and the saved receipts, so
+    # one late tick is enough. Minutes avoid :00 and :30, when GitHub is busiest.
+    - cron: "7-57/10 22,23,0,1,2 * * *"   # 03:37-08:27 IST every 10 minutes, covers the 04:00-07:00 builds
+    - cron: "13,43 3-13 * * *"            # 08:43-19:13 IST every 30 minutes, recovery and late publishing
+    - cron: "3-53/10 14,15 * * *"         # Evening catch-up through 21:13 IST
+permissions:
+  contents: read
+jobs:
+  catchup:
+    if: github.ref == 'refs/heads/main' && vars.DAILY_BATCH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Ticks are idempotent. If delayed events arrive together, run them one at a time.
+    concurrency:
+      group: catchup
+      cancel-in-progress: false
+    permissions:
+      contents: write   # reels-batches/* claim tags
+      actions: write    # dispatch reels.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Dispatch only what is missing and still allowed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false' && '1' || '' }}
+          LATE_MORNING_UNTIL: ${{ vars.LATE_MORNING_UNTIL }}
+          LATE_EVENING_UNTIL: ${{ vars.LATE_EVENING_UNTIL }}
+        run: python3 -u batch.py catchup
