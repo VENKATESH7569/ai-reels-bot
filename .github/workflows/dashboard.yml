@@ -17,6 +17,22 @@ permissions:
   contents: read
   actions: read
 jobs:
+  audit-publishing:
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.DAILY_BATCH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: audit-publishing
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 batch.py audit
   build:
     if: >-
       vars.DASHBOARD_REPOSITORY == github.repository && github.ref == 'refs/heads/main' &&
