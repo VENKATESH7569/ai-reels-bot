@@ -327,7 +327,13 @@ Shot 1 (3 to 5 spoken words): show the defining action or obstacle already in mo
 Name the concrete object or action in the first breath. No vague warning, greeting or title.
 For example, show poison rising as the ocean churns instead of announcing danger.
 Shot 2 (4 to 6 words): show the immediate effect on a specific person or place.
+By shot 2 name the central character and pose one short, specific question about
+the apparent impossibility or heartfelt choice. Use conversational spoken Telugu for te.
+Never invent a number, a quotation or a motive to strengthen a hook.
 Shot 3: show a decision or a new clue that starts answering the question. No recap.
+Answer the opening question through a visible turning point. End on the human
+consequence of that choice, without a generic moral, repeated hook or spoken CTA.
+Plan a distinct physical beat every 2-4 seconds in longer scenes: intent, movement, reaction.
 Use only events in the assigned episode, in order. For quiet stories open on a meaningful gesture.
 Keep every face and the key action above the bottom third, clear of the subtitle band.
 """

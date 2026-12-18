@@ -9,7 +9,7 @@ from surasa_motion import verify_segments, prepare
 def dhanush(x,y,s,angle,pull=0,split=0):
     with at(x,y,s,angle):
         for side in (-1,1):
-            with at(0,side*(6+53*split),1,side*44*split):
+            with at(0,side*(6-55*split),1,side*44*split):
                 g.C.scale(1, side)
                 # A mirrored recurve, wound in gold and set with emeralds.
                 with at(0,0):
@@ -74,7 +74,13 @@ def shot(i,u):
     w=sin(t*2.8)
     g.C.save()
     zoom=1+.085*(v if i%2 else 1-v)
-    g.C.translate(270*(1-zoom),355*(1-zoom))
+    # Cut to a detail on the gesture, keeping the subtitles in screen space.
+    close = {2:(270,491),3:(111,315),4:(191,280),5:(260,368),8:(183,300),9:(270,292)}
+    detail = i in close and (.34 < u < .68 if i in (2,5,9) else u < .36)
+    cx,cy=close[i] if detail else (270,355)
+    if detail:
+        zoom*=1.39
+    g.C.translate(max(540*(1-zoom),min(0,270-cx*zoom)),max(960*(1-zoom),min(0,355-cy*zoom)))
     g.C.scale(zoom,zoom)
     g.background("hall")
     g.courtyard()
@@ -83,7 +89,10 @@ def shot(i,u):
             actor('s',-118+150*v+j*112,293,.75,walk=200*v,hands=((54,145),(131,133)))
         cart(114+161*v,566,1.1,161*v)
     elif i==1:
-        elder(266,300,1.61,11-21*v,True,.34+.17*w)
+        lift=ease(u*1.32)
+        g.sun(170,253,100+16*lift)
+        actor('k',159,243,1.47,hands=((-42,138),(128,166-94*lift)),nod=11-19*lift,peacock=False)
+        dhanush(159+128*1.47,243+(166-94*lift+2*sin(t*2))*1.47,.99,64-64*lift)
     elif i==2:
         for j in range(5):
             actor('r' if j%2 else 'w',70+j*101,253,.59,nod=7*sin(t+j))
@@ -122,7 +131,9 @@ def shot(i,u):
         shock=sin(58*t)*10*(1-v)
         with at(shock,abs(shock)):
             for j in range(5):
-                actor('w',64+j*103,241+.5*shock,.58,nod=11*sin(t+j),hands=((-60,31+w*16),(66,38-w*16)))
+                fall=ease((u-.12-.036*j)*3.1)
+                with at(64+j*103,241+.5*shock+132*fall,.58,(-1)**j*57*fall):
+                    actor('w',0,0,1,eyes=fall>.45,nod=11*sin(t+j),hands=((-60,31+w*16+133*fall),(66,38-w*16+133*fall)))
             elder(117,347,.88,-9+w*5,True,.77)
             elder(422,355,.72,-9*w,False,.86)
             dhanush(269,561+44*ease(4*u),.77,90,0,1)
@@ -130,7 +141,8 @@ def shot(i,u):
             oval(260,453,10+((t*120+112*j)%370),8+((t*120+112*j)%370)*.6,'68ffe6af',2)
     elif i==8:
         elder(178,270,1.08,9*w,True,ease(3*u),True)
-        actor('r',382,298,.87,face=-1,nod=10+6*w,hands=((-12,116),(13,116)))
+        with at(395,302,1,0,-1):
+            elder(0,0,.82,8*w,False,.72)
         flowers(t)
     elif i==9:
         g.sun(269,270,113)
@@ -149,8 +161,8 @@ g.shot=shot
 
 def load_take(root):
     return prepare(root,[
-        ("script.json","01805b95aafac2d407e89591c3b59a9933b45f71525d5d79d618aa62094d1926"),
-        ("story.m4a","ff246c1c190b05af8153ed030ad58c1f2937cd5c1e0d846a14a7bdb6cae8e7c5")
+        ("script.json","0cbf2878f28cb6991a0009b414840e087670df7f5e3f62be7f3fa6897a140cfc"),
+        ("story.m4a","f61e0af672c78582de880377ef6d843237e29f5935185fec46092b32a7ccd407")
     ],"reels-slots/2026-12-18-evening")
 
 if __name__=="__main__":
