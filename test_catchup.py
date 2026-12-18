@@ -10,7 +10,7 @@ import morning
 import publishing_slot
 from checks import IST, instant
 
-DAY = "2026-12-18"
+DAY = "2026-12-19"
 
 
 def row(slot, day=DAY):
@@ -117,8 +117,8 @@ class DecisionTests(TestCase):
         self.assertIsNone(first("12:00", [row("evening")]))
         self.assertEqual(first("17:59", [row("morning")])["attempt"], "recovery")
         self.assertIsNone(first("18:00", [row("morning")]))
-        self.assertIsNone(first("19:29", [row("morning")]))
-        self.assertEqual(first("19:30", [row("morning")]), dict(slot="evening", dry_run="false",
+        self.assertIsNone(first("19:59", [row("morning")]))
+        self.assertEqual(first("20:00", [row("morning")]), dict(slot="evening", dry_run="false",
                                                                  attempt="late", follow_evening="false"))
         self.assertIsNotNone(first("21:19", [row("morning")]))
         self.assertIsNone(first("21:20", [row("morning")]))
@@ -168,11 +168,11 @@ class IdempotenceTests(TestCase):
     def test_active_job_and_evening_cutoff(self):
         infra=Infrastructure([row("morning")])
         infra.busy=True
-        run_ticks(infra,[instant(DAY,"19:40")])
+        run_ticks(infra,[instant(DAY,"20:00")])
         self.assertFalse(infra.dispatched)
         infra.busy=False
         run_ticks(infra,[instant(DAY,x) for x in ("19:42","19:52","20:01","20:39","21:02","21:20","21:45")])
-        self.assertEqual(len(infra.dispatched),4)
+        self.assertEqual(len(infra.dispatched),3)
 
     def test_each_attempt_is_claimed_once(self):
         infra = Infrastructure()

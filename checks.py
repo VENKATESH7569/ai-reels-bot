@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 from datetime import datetime, timedelta
+from publishing_slot import EVENING_RELEASE
 from morning import IST, target, wait_until
 
 TIMES = ("04:00","05:00","06:00","07:25")
@@ -13,9 +14,8 @@ GENERATION_TIMES = TIMES[:-1]   # 04:00, 05:00, 06:00 build attempts; 07:25 only
 BATCH_START = 240               # 04:00, batch builds are refused earlier
 MORNING_BATCH_END = 420         # 07:00, morning.resolve cutoff for a batch morning build
 EVENING_RECOVERY_START = 420    # evening can be rebuilt (attempt=recovery) once the morning batch window is over
-EVENING_RECOVERY_END = 1080     # 18:00, latest start that can still be staged for the 19:30 release
+EVENING_RECOVERY_END = 1080     # 18:00, latest start that can still be staged for the 20:00 release
 MORNING_RELEASE = 465           # 07:45, publishing_slot "morning" window opens (late, immediate publish)
-EVENING_RELEASE = 1170          # 19:30, publishing_slot "evening" window opens (late, immediate publish)
 LATE_MORNING_DEFAULT = "12:00"  # a missed morning reel is still published immediately until this time
 LATE_EVENING_DEFAULT = "21:20"  # a missed evening reel is still published immediately until this time
 RETRY_HOURS = 3                 # recovery/late builds are retried at most once per 3 hour bucket
@@ -122,8 +122,9 @@ def audit(repo, now, rows=None):
                 reason += " Generation was attempted but preparation was not confirmed."
         alert(repo, f"Posting failed | {day} IST | Preparation incomplete",
               "**Reason** — " + reason + " Check the linked runs before retrying.")
-    for slot, deadline in (("morning","08:05"),("evening","19:50")):
-        if slot in missing or now < instant(day, deadline):
+    for slot in ("morning","evening"):
+        deadline = target(f"reels-slots/{day}-{slot}") + timedelta(minutes=20)
+        if slot in missing or now < deadline:
             continue
         row = next(r for r in reversed(rows) if r.get("slot_tag")==f"reels-slots/{day}-{slot}")
         absent = [name for name, key in (("YouTube","youtube_video_id"),("Instagram","instagram_media_id"))

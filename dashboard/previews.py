@@ -77,7 +77,7 @@ def schedule(repo,history,rows,previous,now,build_site):
     entries={}
     slot=os.getenv('PREPARED_SLOT','')
     if re.fullmatch(r'\d{4}-\d{2}-\d{2}-(morning|evening)',slot):
-        when=slot[:10]+('T07:45:00' if slot.endswith('morning') else 'T19:30:00')+'+05:30'
+        when=slot[:10]+('T07:45:00' if slot.endswith('morning') else 'T20:00:00')+'+05:30'
         if datetime.fromisoformat(when)>now and not any(r['slot']==slot for r in rows):
             entries[slot]=dict(date=when,topic='Prepared video',run=os.getenv('PREPARED_REEL_RUN'))
     for raw in history:

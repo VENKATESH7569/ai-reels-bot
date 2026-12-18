@@ -15,18 +15,18 @@ GitHub may delay or drop any single `schedule` event, by minutes or by hours, so
 | IST time | Missing slot | Action |
 | --- | --- | --- |
 | 04:00 to 06:59 | morning, or evening when the morning exists | Same 04:00, 05:00 and 06:00 attempts as the timers, morning first |
-| 07:00 to 17:59 | evening | Rebuild with `attempt=recovery`, still staged for 19:30 |
+| 07:00 to 17:59 | evening | Rebuild with `attempt=recovery`, still staged for 20:00 |
 | 07:45 to 11:59 | morning | Late build, published immediately |
-| 19:30 to 21:19 | evening | Late build, published immediately |
+| 20:00 to 21:19 | evening | Late build, published immediately |
 
 Morning and evening preparation retries use three-hour windows. Evening posting retries use 30-minute windows until 21:20 IST. Active renders and existing reservations block new attempts. Set the repository variables `LATE_MORNING_UNTIL` or `LATE_EVENING_UNTIL` (HH:MM, IST) to move those limits, or `off` to disable late publishing. A claim is released only when `gh workflow run` itself failed, so a failed lookup cannot burn an attempt. The publishing tags `reels-slots/*` and `instagram-publish/*` are never created or removed by the scheduler. To see what the next tick would do without dispatching, run **Catch-up scheduler** manually with `dry_run` left on.
 
-The project uses Gemini for scripts and image review, with Cloudflare Workers AI Gemma and Llama as backups. On a hosted GitHub runner an on-demand Ollama container can run Gemma 3 4B for text and image checks when cloud requests fail. It binds only to localhost and receives no platform credentials. The runner needs sufficient disk space, CPU time and outbound access to pull the model. Both must pass the same checks. FLUX or a local model generates images. Speech uses Gemini TTS with Edge TTS as backup. YouTube receives private scheduled uploads. Instagram containers are released at 07:45 and 19:30 IST. A partial upload never authorizes a second upload of the whole video. Platform delays, outages and free quotas can affect publication.
+The project uses Gemini for scripts and image review, with Cloudflare Workers AI Gemma and Llama as backups. On a hosted GitHub runner an on-demand Ollama container can run Gemma 3 4B for text and image checks when cloud requests fail. It binds only to localhost and receives no platform credentials. The runner needs sufficient disk space, CPU time and outbound access to pull the model. Both must pass the same checks. FLUX or a local model generates images. Speech uses Gemini TTS with Edge TTS as backup. YouTube receives private scheduled uploads. Instagram containers are released at 07:45 and 20:00 IST. A partial upload never authorizes a second upload of the whole video. Platform delays, outages and free quotas can affect publication.
 
 For a personal fork, enable Issues, provide CF_ACCOUNT_ID and CF_API_TOKEN with Workers AI access, and set GitHub environment wait timers in minutes for ist-batch-{26,23,20,16,7}h, ist-release-{12,11,10}h and ist-morning-{8,5,2}h (hours times 60), with no wait on ist-morning-ready. Set DAILY_BATCH_ENABLED=true and dispatch Daily video batch with the next IST date within 24 hours. The 04:00 check arms the following date. Cron backups and timers share one claim per date and hour. Manual Auto AI Reels runs default to preview only.
 
 ## v4: one complete story per video (no parts)
-- **Two posts a day** (07:45 and 19:30 IST) on YouTube and Instagram. Each video is ONE complete story, about 90 to 120 seconds, with a real ending.
+- **Two posts a day** (07:45 and 20:00 IST) on YouTube and Instagram. Each video is ONE complete story, about 90 to 120 seconds, with a real ending.
 - **Content:** Every reel retells a Hindu deity story from an assigned episode in the Bhagavata Purana or Valmiki Ramayana. The bot rotates through the episode list using posted history.
 - **Visuals:** Each narration line gets its own 2D devotional illustration. Cloudflare, Pollinations and the local model can fill missing scenes. If all three miss a scene, the reel stops before upload.
 - **Voice:** Google Gemini voices with acting directions (backup: Microsoft voices). **Edit:** camera moves, colour grade, shaped Telugu captions, generated music and sound effects.

@@ -161,7 +161,7 @@ def step_github(secrets):
         say("  Started." if r.returncode == 0 else "  Could not start it; use Actions > Run workflow.")
     say(f"\nDONE.  Watch runs here: https://github.com/{repo}/actions")
     say("Dry run video: open the finished run and download the 'reel' artifact to review it.")
-    say("From now on it posts automatically (08:00 IST trending remix, 19:30 IST story, both in Telugu).")
+    say("From now on it posts automatically (07:45 and 20:00 IST devotional stories, both in Telugu).")
 
 def main():
     say("Keys are kept in memory only and sent directly to GitHub Secrets.\n")

@@ -26,6 +26,7 @@ class MorningTests(unittest.TestCase):
             for dt in [local,start.replace(hour=8 if slot=="evening" else 7,minute=30),start.replace(day=16)]:
                 with self.assertRaises(ValueError):
                     morning.resolve(dt,slot,"2026-12-15")
+        self.assertEqual(morning.target("reels-slots/2026-12-19-evening"),datetime(2026,12,19,14,30,tzinfo=timezone.utc))
         self.assertEqual(morning.target(self.tag),datetime(2026,12,15,2,15,tzinfo=timezone.utc))
         self.assertEqual(morning.target(self.tag.replace("morning","evening")),datetime(2026,12,15,14,tzinfo=timezone.utc))
         self.assertEqual(morning.current_slot(start.replace(hour=7,minute=44)),"")
