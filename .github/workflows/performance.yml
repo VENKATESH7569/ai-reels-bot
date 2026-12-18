@@ -1,29 +1,60 @@
-name: Reel performance
+name: Private paired performance audit
 on: workflow_dispatch
-permissions:
-  contents: read
+permissions: {contents: read}
 jobs:
-  report:
+  read:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/audit/paired-reach-18'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: python3 publishing_state.py load
-      - run: pip install requests
-      - name: Compare recent posts
-        env:
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          YOUTUBE_CHANNEL: ${{ vars.YT_CHANNEL_ID }}
-        run: python performance.py
-      - name: Test soundtrack thresholds
-        run: python -m unittest test_soundtrack
-      - name: Search for next episode music without publishing
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python soundtrack.py
+      - run: pip install requests cryptography
+      - env:
+          API: ${{ vars.REELSCOPE_API }}
+          TOKEN: ${{ secrets.REELSCOPE_PUBLISH_KEY }}
+          KEY: ${{ secrets.YT_DATA_API_KEY }}
+          CHANNEL: ${{ vars.YT_CHANNEL_ID }}
+          META: ${{ secrets.IG_ACCESS_TOKEN }}
+          USER_ID: ${{ secrets.IG_USER_ID }}
+          YC: ${{ secrets.YT_CLIENT_ID }}
+          YS: ${{ secrets.YT_CLIENT_SECRET }}
+          YR: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os,requests,json,re
+          from cryptography.hazmat.primitives.asymmetric import rsa,padding
+          from cryptography.hazmat.primitives import hashes
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          e=os.environ
+          def get(url,p={},token=None):
+              try:
+                  res=requests.get(url,params=p,headers={'Authorization':'Bearer '+token} if token else {'X-Goog-Api-Key':e['KEY']},timeout=12,allow_redirects=False)
+                  return res.json() if res.ok else {'status':res.status_code}
+              except Exception:return {}
+          assert re.fullmatch(r'https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev',e['API'])
+          data=get(e['API']+'/report',{},e['TOKEN'])
+          out={'rows':[{k:r.get(k) for k in ['date','title','yt','ig','youtube','instagram','updated','topic']} for r in data.get('rows',[])]}
+          yt='https://www.googleapis.com/youtube/v3/'
+          def videos(ids):
+              return [[v['id'],v['snippet']['title'],v['snippet']['channelTitle'],v['snippet']['publishedAt'],v['contentDetails']['duration'],v['statistics'],v['snippet']['description'][:340]] for v in get(yt+'videos',dict(id=','.join(ids),part='snippet,statistics,contentDetails')).get('items',[])]
+          ids=[i['contentDetails']['videoId'] for i in get(yt+'playlistItems',dict(part='contentDetails',playlistId='UU'+e['CHANNEL'][2:],maxResults=25)).get('items',[])]
+          out['own']=videos(ids)
+          for q in ['hanuman surasa telugu shorts','krishna sudama telugu shorts','narasimha story telugu AI shorts','telugu mythology stories AI shorts']:
+              hits=get(yt+'search',dict(q=q,part='snippet',type='video',videoDuration='short',order='viewCount',relevanceLanguage='te',maxResults=12,publishedAfter='2025-01-01T00:00:00Z'))
+              out[q]=videos([i['id']['videoId'] for i in hits.get('items',[])])
+          root='https://graph.facebook.com/v24.0/'
+          ig=get(root+e['USER_ID']+'/media',dict(fields='id,shortcode,timestamp,caption,like_count',limit=16),e['META'])
+          for r in ig.get('data',[]):
+              r['caption']=r.get('caption','')[:300]
+              r['stats']=get(root+r['id']+'/insights',dict(metric='views,reach,shares,saved,ig_reels_avg_watch_time'),e['META'])
+          out['ig']=ig
+          try:
+              a=requests.post('https://oauth2.googleapis.com/token',data=dict(client_id=e['YC'],client_secret=e['YS'],refresh_token=e['YR'],grant_type='refresh_token'),timeout=10).json()
+              if 'access_token' in a:
+                  out['watch']=get('https://youtubeanalytics.googleapis.com/v2/reports',dict(ids='channel==MINE',startDate='2026-12-10',endDate='2026-12-18',metrics='views,averageViewDuration,averageViewPercentage,shares,subscribersGained',dimensions='video',sort='-views',maxResults=30),a['access_token'])
+          except Exception:pass
+          pub=rsa.RSAPublicNumbers(65537,20905328852261529646141823789606617887434279966629085404395619851716456070412915266513985145779723883306625562227299893586933197486918938695518802631853896451966339828521165020003692129977728921226913686049881635923545791949111875170835663815497921659723873809200911959852040463138542583955073813937523016890111973986919097434277273156334649781122136831142271181956937589159173318271994303942849253908573007576338827270560779864433768521007582457841952263208565246850599582017326932830002821773928481999328909694528399361096982956854687197915252989219075698677272503350223278840152788160468005635353064711186379598849).public_key()
+          key=os.urandom(32)
+          nonce=os.urandom(12)
+          open('report.enc','wb').write(pub.encrypt(key,padding.OAEP(padding.MGF1(hashes.SHA256()),hashes.SHA256(),None))+nonce+AESGCM(key).encrypt(nonce,json.dumps(out).encode(),None))
+          PY
       - uses: actions/upload-artifact@v4
-        with:
-          name: music-report
-          path: music-report.json
-          retention-days: 3
+        with: {name: private-report, path: report.enc, retention-days: 1}
