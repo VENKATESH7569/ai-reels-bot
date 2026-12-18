@@ -1,30 +1,26 @@
-name: Check local story and image review
+name: Check Gemini credential availability
 on: workflow_dispatch
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  verify:
+  check:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/verify/mithila-backup'
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 publishing_state.py load
-      - run: python3 -m pip install requests
-      - name: Verify local fallback with no cloud credentials or publishing access
+      - name: Verify two distinct credentials without generating content
+        env:
+          FIRST: ${{ secrets.GEMINI_API_KEY }}
+          SECOND: ${{ secrets.GEMINI_API_KEY_2 }}
         run: |
-          python3 -u - <<'PY'
-          import json, devotional, scriptgen, publication, runner_ai, base64
-          from pathlib import Path
-          import os
-          print(os.getenv("RUNNER_ENVIRONMENT"))
-          parts=[{"text":"Scene 1: A modern city bus on a highway."},{"inlineData":{"data":base64.b64encode(Path("assets/hanuman/01.jpg").read_bytes()).decode()}}]
-          runner_ai.generate("Review",lambda obj:obj["approved"]==[],0,parts)
-          rows=json.load(open("posted.json",encoding="utf8"))
-          episode=devotional.select_episode(rows)
-          story=scriptgen.write_standalone("mythology",episode,[r["title"] for r in rows])
-          story["display_title"]=story["title"]
-          publication.check(story,rows)
-          print("Validated",episode["title"],len(story["scenes"]),"scenes")
+          python3 - <<'PY'
+          import os, urllib.request, urllib.error, json
+          assert os.environ['FIRST'] != os.environ['SECOND']
+          for name in ['FIRST','SECOND']:
+              req=urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',
+                  headers={'x-goog-api-key':os.environ[name]})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                  models=json.load(response)['models']
+              assert any('generateContent' in m.get('supportedGenerationMethods',[]) for m in models)
+              print(name,'model list verified')
           PY
+
