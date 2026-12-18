@@ -115,9 +115,9 @@ def caption_plan(i, text, dur, mood, timing=None, bottom=1470):
         return []
     cues = []
     while words:
-        size = 62
+        size = 69 if i < 2 else 64
         font = _get_font(size)
-        count = min(5, len(words))
+        count = min(4 if i < 2 else 5, len(words))
         # Keep a short spoken clause together when punctuation gives a natural pause.
         for stop in range(2, count + 1):
             if words[stop - 1].endswith((",", ".", "?", "!", "।", "…")):
@@ -153,7 +153,7 @@ def caption_plan(i, text, dur, mood, timing=None, bottom=1470):
         draw.rounded_rectangle((0, 0, width-1, height-1), 18, fill=(12, 14, 19, 176))
         y = 15
         for line, (l, t, r, b) in zip(lines, boxes):
-            draw.text(((width-r-l)/2, y-t), line, font=font, fill="white",
+            draw.text(((width-r-l)/2, y-t), line, font=font, fill="#FFE49A" if i < 2 and line == lines[-1] else "white",
                       stroke_width=2, stroke_fill=(15, 17, 20))
             y += b-t+12
         path = f"{WORK}/cap_{i}_{k}.png"
