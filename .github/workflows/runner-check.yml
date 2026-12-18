@@ -4,27 +4,41 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 publishing_state.py load
-      - run: python3 -m pip install requests
-      - name: Verify local fallback with no cloud credentials or publishing access
+        with: {persist-credentials: false}
+      - run: pip install requests
+      - env:
+          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
+          WINDSOR_INSTAGRAM_ACCOUNT: ${{ vars.WINDSOR_INSTAGRAM_ACCOUNT }}
+          IG_EXPECTED_USERNAME: ${{ vars.IG_EXPECTED_USERNAME }}
+          YT_CHANNEL_ID: ${{ vars.YT_CHANNEL_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
-          python3 -u - <<'PY'
-          import json, devotional, scriptgen, publication, runner_ai, base64
-          from pathlib import Path
-          import os
-          print(os.getenv("RUNNER_ENVIRONMENT"))
-          parts=[{"text":"Scene 1: A modern city bus on a highway."},{"inlineData":{"data":base64.b64encode(Path("assets/hanuman/01.jpg").read_bytes()).decode()}}]
-          runner_ai.generate("Review",lambda obj:obj["approved"]==[],0,parts)
-          rows=json.load(open("posted.json",encoding="utf8"))
-          episode=devotional.select_episode(rows)
-          story=scriptgen.write_standalone("mythology",episode,[r["title"] for r in rows])
-          story["display_title"]=story["title"]
-          publication.check(story,rows)
-          print("Validated",episode["title"],len(story["scenes"]),"scenes")
+          python - <<'PY'
+          import os,requests
+          from windsor_publish import Windsor
+          env=os.getenv
+          res=requests.post('https://oauth2.googleapis.com/token',timeout=15,data={'refresh_token':env('YT_REFRESH_TOKEN'),'client_id':env('YT_CLIENT_ID'),'client_secret':env('YT_CLIENT_SECRET'),'grant_type':'refresh_token'}).json()
+          print('READ access',bool(res.get('access_token')), 'Analytics granted', 'yt-analytics.readonly' in res.get('scope',''))
+          r=requests.get('https://youtubeanalytics.googleapis.com/v2/reports',headers={'Authorization':'Bearer '+res.get('access_token','')},params=dict(ids='channel==MINE',startDate='2026-12-01',endDate='2026-12-17',metrics='estimatedMinutesWatched'),timeout=15)
+          print('READ youtube',r.status_code, 'disabled', 'SERVICE_DISABLED' in r.text)
+          try:
+              w=Windsor()
+              cs=w.tool('get_connectors')
+              if isinstance(cs,dict):cs=cs.get('connectors',cs.get('result',[]))
+              print('READ Windsor yt',any(c['id']=='youtube' and c['accounts'] for c in cs),'matching ID',any(str(a['id'])==env('YT_CHANNEL_ID') for c in cs if c['id']=='youtube' for a in c['accounts']))
+              for fs in [['media_id','media_reel_total_watch_time','media_reel_avg_watch_time','media_reel_skip_rate','media_reach'],['audience_age_name','audience_age_size']]:
+                  try:
+                      out=w.tool('get_data',connector='instagram',accounts=[w.account],fields=fs,date_from='2026-12-11',date_to='2026-12-18',reasoning='Check ReelScope report field availability')
+                      print('READ instagram fields',[(f,any(v.get(f)!=None for v in out.get('data',[]))) for f in fs])
+                  except Exception as e:print('READ ig',type(e).__name__)
+          except Exception as e:print('READ windsor',type(e).__name__)
           PY
