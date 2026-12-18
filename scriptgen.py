@@ -348,6 +348,12 @@ def concise_opening(scenes):
 def write_standalone(category, episode, recent):
     from storyboards import shot_order
     order = shot_order(episode["title"])
+    if episode.get("episode_id"):
+        order += ("\nGive each scene a different physical action matching the Telugu narration. "
+            "Write each image_prompt in English naming the visible actors, setting and action. "
+            "Use Krishna, Rama, Sita, Balarama, Hanuman, Shiva or Vishnu only when present. "
+            "Name boy, sage, mother, king, guard and other supporting roles explicitly. "
+            "Show the actual episode and never insert an unrelated god. No graphic violence.")
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
     repeat = episode.get("appearances", 0) > 0

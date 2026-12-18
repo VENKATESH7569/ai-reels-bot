@@ -23,7 +23,7 @@ function restore(){
     if(typeof saved.sessionID==='string')sessionID=saved.sessionID
     if(platforms.includes(saved.network))network=saved.network
     if([0,1,2].includes(saved.metric))metric=saved.metric
-    if(['0','1','7','30'].includes(saved.range))$('range').value=saved.range
+    if(['0','1','7','30','90'].includes(saved.range))$('range').value=saved.range
     return true
   }catch{forget();return false}
 }

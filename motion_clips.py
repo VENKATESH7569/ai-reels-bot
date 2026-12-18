@@ -668,7 +668,7 @@ def prepare(script, timings, folder):
     import signal
     import threading
     from storyboards import BOARDS
-    if script.get("topic_title") not in BOARDS or not 10 <= len(script["scenes"]) <= 12:
+    if (script.get("topic_title") not in BOARDS and not script.get("episode_id")) or not 10 <= len(script["scenes"]) <= 12:
         return remote_clips(script, timings, folder)
 
     def expired(*_):

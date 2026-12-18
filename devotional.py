@@ -41,17 +41,16 @@ EPISODES = [
 
 
 def select_episode(posted):
-    last = {p.get("topic"): i for i, p in enumerate(posted)}
-    # Interleave two dramatic stories with a quieter one, without repeating a topic early.
-    counts = {e[0]:sum(p.get("topic")==e[0] for p in posted) for e in EPISODES}
-    available = [e for e in EPISODES if counts[e[0]]==min(counts.values())]
-    dramatic = sum(counts.values()) % 3 != 2
+    from episode_library import key, extend
+    seen = {key(r.get("topic")) for r in posted}
+    available = [e for e in EPISODES if key(e[0]) not in seen]
+    if not available:
+        return extend(posted)
+    dramatic = (len(EPISODES)-len(available))%3 != 2
     prior = next((e[1] for e in EPISODES if posted and e[0]==posted[-1].get("topic")),None)
     title, deity, source, beats = min(available, key=lambda e: (
-        (e[0] in REVEALS) != dramatic, e[1]==prior, last.get(e[0], -1)))
-    appearances = sum(p.get("topic") == title for p in posted)
-    return {"title": title, "deity": deity, "source": source, "beats": beats,
-            "appearances": appearances}
+        (e[0] in REVEALS) != dramatic, e[1]==prior))
+    return dict(title=title,deity=deity,source=source,beats=beats,appearances=0)
 
 ART_DIRS = {"Krishna lifts Govardhana": "govardhana", "Shiva drinks the poison": "neelakantha", "Vishnu frees Gajendra": "gajendra", "Hanuman crosses the ocean": "hanuman", "Varaha raises the earth": "varaha"}
 
@@ -78,7 +77,15 @@ def slot_episode(posted, tag):
         return select_episode(posted)
     prefix,slot=tag.rsplit("-",1)
     before=[r for r in posted if not (r.get("slot_tag") or "").startswith(prefix+"-")]
-    morning=next((r.get("topic") for r in posted if r.get("slot_tag")==prefix+"-morning"),None)
+    morning=next((r for r in posted if r.get("slot_tag")==prefix+"-morning"),None)
     if slot=="morning":
-        return select_episode(before)
-    return select_episode(before+[{"topic":morning or select_episode(before)["title"]}])
+        plan=select_episode(before)
+        evening=next((r for r in posted if r.get("slot_tag")==prefix+"-evening"),None)
+        if not evening or (evening.get("topic")!=plan["title"] and
+                (not plan.get("episode_id") or evening.get("episode_id")!=plan["episode_id"])):
+            return plan
+        return select_episode([r for r in posted if r.get("slot_tag")!=tag])
+    if not morning:
+        plan=select_episode(before)
+        morning={"topic":plan["title"],"episode_id":plan.get("episode_id")}
+    return select_episode(before+[morning])

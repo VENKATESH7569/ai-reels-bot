@@ -150,11 +150,13 @@ def youtube(rows):
         token=response.json().get('access_token')
     if not (token or key):return
     for offset in range(0,len(ids),50):
-        params=dict(id=','.join(list(ids)[offset:offset+50]),part='statistics,status')
+        params=dict(id=','.join(list(ids)[offset:offset+50]),part='statistics,status,contentDetails')
         if key:params['key']=key
         result=get(api,params,token)
         for v in result.get('items',[]):
             if v['status']['privacyStatus']!='public':continue
+            duration=re.fullmatch(r'PT(?:(\d+)M)?(?:(\d+)S)?',v.get('contentDetails',{}).get('duration',''))
+            if duration:ids[v['id']]['length']='%02d:%02d'%tuple(int(t or 0) for t in duration.groups())
             s=v['statistics']
             fill(ids[v['id']],'youtube',numbers(s.get('viewCount'),s.get('likeCount'),s.get('commentCount')),'YouTube')
 
@@ -246,7 +248,7 @@ def build():
         dt=datetime.fromisoformat(when)
         if dt>now or dt.astimezone(IST).date().isoformat()<start:continue
         if not raw['platforms']:continue
-        row={k:m[k] for k in ('yt','ig','length','youtube','instagram','sources','updated','igSnapshot','saves','shares') if k in m}
+        row={k:m[k] for k in ('yt','ig','length','youtube','instagram','sources','updated','igSnapshot','saves','shares','ytStats','igStats') if k in m}
         if raw.get('youtube_video_id'):row['yt']=raw['youtube_video_id']
         if raw.get('instagram_media_id'):
             media[raw['title']]=raw['instagram_media_id']
@@ -294,6 +296,8 @@ def build():
     output=dict(rows=rows,repo=repo,channel=env('CHANNEL_NAME') or repo.split('/')[0],handle=env('IG_EXPECTED_USERNAME'),
                 upcoming=upcoming,prepared=None,generation=generation_status(repo,previous),
                 sync=time.time(),online=True,asof=max(dates,default=None))
+    import insights
+    output["audience"]=insights.refresh(rows,previous,now,get)
     # A short-lived signing key fallback needs far fewer refreshes than the counters.
     key_sync=previous.get('key_sync',0)
     if now.timestamp()-key_sync>=3600:
@@ -320,7 +324,7 @@ def build():
     site.mkdir(exist_ok=False)
     for name,encrypted in assets.items():
         (site/name).write_bytes(encrypted)
-    for file in ['index.html','app.js','account.js','preview.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
+    for file in ['index.html','app.js','insights.js','account.js','preview.js','style.css','manrope.ttf','OFL.txt','icon.svg']:
         shutil.copy(Path('dashboard')/file,site/file)
     for art in ART.values():
         out=site/(art+'.jpg')

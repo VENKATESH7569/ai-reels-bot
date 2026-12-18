@@ -43,6 +43,8 @@ def check(script, history, rendered=False):
                 track not in script.get("music_search", {}).get("qualified", [])):
             raise ValueError("Music selection is missing its credit or match record")
     for row in history:
+        if script.get("episode_id") and row.get("episode_id")==script["episode_id"]:
+            raise ValueError("Previously used scripture episode")
         if title == words(row.get("title") or ""):
             raise ValueError("Previously published title. Regenerate this episode.")
         previous = set(row.get("narration_hashes", []))

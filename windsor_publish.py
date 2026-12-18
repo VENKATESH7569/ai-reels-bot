@@ -55,7 +55,7 @@ class Windsor:
         except ValueError:
             return result.get("structuredContent") or text
 
-    def verify(self):
+    def verify_profile(self):
         connected=self.tool("get_connectors")
         if isinstance(connected,dict):
             connected=connected.get("connectors",connected.get("result",[]))
@@ -63,6 +63,9 @@ class Windsor:
                for c in connected if c["id"]=="instagram" for a in c["accounts"])
         if not ok:
             raise RuntimeError("Windsor connection does not match intended Instagram profile")
+
+    def verify(self):
+        self.verify_profile()
         actions=self.tool("list_actions",connector="instagram")
         if isinstance(actions,dict):
             actions=actions.get("actions",actions.get("result",[]))

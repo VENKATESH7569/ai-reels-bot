@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 
-const source=['account.js','preview.js','app.js'].map(name=>readFileSync(new URL(name,import.meta.url),'utf8')).join('\n')
+const source=['account.js','preview.js','insights.js','app.js'].map(name=>readFileSync(new URL(name,import.meta.url),'utf8')).join('\n')
 const posts=[
  {platforms:['instagram','youtube'],instagram:[40,2,0],youtube:[10,1,0]},
  {platforms:['youtube'],youtube:[5,0,0]},
