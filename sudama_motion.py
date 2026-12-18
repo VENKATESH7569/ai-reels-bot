@@ -447,7 +447,7 @@ def crown(krishna):
     gem(4, -38, 9)
 
 
-def head(who, nod, talk, closed):
+def head(who, nod, talk, closed, peacock=True):
     k = who == "k"
     old = who == "s"
     woman = who in "rw"
@@ -503,7 +503,7 @@ def head(who, nod, talk, closed):
             path(LIGHT, (-2, -24), (2, -1, 12, 0, 16, -24), w=3)
             line((7, -24), (7, -11), 3, RUBY)
         if who in "kr":
-            crown(k)
+            crown(k and peacock)
         blink = (
             0
             if closed
@@ -603,6 +603,7 @@ def actor(
     wash=False,
     reach_out=False,
     palm=None,
+    peacock=True,
 ):
     hi, lo = SKIN[who]
     k = who == "k"
@@ -716,7 +717,7 @@ def actor(
                 line((-48, 205), (48, 205), 1.7, LIGHT)
                 line((-48, 219), (48, 219), 1.7, HONEY)
                 gem(0, 213, 10)
-            head(who, nod, (0.5 + 0.5 * sin(T * 17)) if talk else 0, eyes)
+            head(who, nod, (0.5 + 0.5 * sin(T * 17)) if talk else 0, eyes, peacock)
             for i, p in zip([-1, 1], hands):
                 if p is not None:
                     if moving:

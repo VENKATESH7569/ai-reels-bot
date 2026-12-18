@@ -207,7 +207,7 @@ def frame(i,u,width=540):
     return surface.makeImageSnapshot()
 
 
-def verify_segments(movie,s):
+def verify_segments(movie,s,source="surasa_motion.py"):
     import cv2
     import numpy as np
     reader=cv2.VideoCapture(str(movie))
@@ -240,21 +240,21 @@ def verify_segments(movie,s):
             raise ValueError("Insufficient animation "+str(i))
         print("Motion", i, round(float(np.median(changes)),3))
         row.update(camera_renderer="verified-motion", clip_source=dict(
-            license="original",source="surasa_motion.py",sha256=digest.hexdigest(),format="bgr24"))
+            license="original",source=source,sha256=digest.hexdigest(),format="bgr24"))
         for cue in row["captions"]:
             for key in ("startMs","endMs"):
                 cue[key]+=round(row["start"]*1000)
     reader.release()
     s["animated_scene_count"]=len(rows)
 
-def prepare(root):
-    for name,expected in [
+def prepare(root, pins=None, slot="reels-slots/2026-12-18-morning"):
+    for name,expected in pins or [
         ("script.json","c0783d4c2dcf6660e06313496902334b962c26bd876e800a302923c5faf7e1ce"),
         ("story.m4a","e580bceb5e8b32387bcae85cf4f02bcfb491cc436c75a603089e9e90b515c07f")]:
         if hashlib.sha256((root/name).read_bytes()).hexdigest()!=expected:
             raise ValueError("Wrong take")
     s=json.loads((root/"script.json").read_text(encoding="utf8"))
-    assert len(s["scenes"])==10 and s["review_slot"]=="reels-slots/2026-12-18-morning"
+    assert len(s["scenes"])==10 and s["review_slot"]==slot
     for i,row in enumerate(s["scenes"]):
         row["action"]=i
         assert row["captions"][0]["startMs"]==0

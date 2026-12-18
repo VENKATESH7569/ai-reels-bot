@@ -5,6 +5,7 @@ from devotional import REVEALS
 import asyncio, base64, re, subprocess, time, wave
 import requests, edge_tts
 from config import *
+import gemini_pool
 from textutil import clean_text
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
@@ -73,8 +74,8 @@ def gemini_tts(text, mood, gender, out_wav, reveal=None, target=None):
             if time.monotonic() >= deadline:
                 return False
             try:
-                r = requests.post(f"{BASE}/models/{model}:generateContent", params={"key": GEMINI_API_KEY},
-                                  json=body, timeout=(10, min(100,max(1,deadline-time.monotonic()))))
+                r = gemini_pool.generate(f"{BASE}/models/{model}:generateContent", GEMINI_API_KEY,
+                                         body, 100, deadline)
             except requests.exceptions.RequestException as e:
                 print(f"[tts] {model}: {type(e).__name__}"); break
             if r.status_code == 429:
