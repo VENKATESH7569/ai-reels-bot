@@ -9,7 +9,7 @@ from checks import gh, alert
 def reason(log):
     missing_clip=re.search(r"No matching motion clip for scene ([0-9]+)",log)
     if missing_clip:
-        return "No matching animated video passed review for scene "+missing_clip[1][:2]+". Upload held."
+        return "No matching motion clip passed review for scene "+missing_clip[1][:2]+". Upload held."
     if "Runner model output failed validation" in log and ("write_standalone" in log or "validation for story" in log):
         cause = "Gemini timed out or returned HTTP 503. " if re.search(r"\[gemini\].*(503|ReadTimeout)",log) else ""
         return cause + "The backup story failed validation. Video generation stopped before either upload."

@@ -2,6 +2,8 @@
 
 import base64
 import hashlib
+import math
+import re
 import json
 import os
 from pathlib import Path
@@ -39,19 +41,115 @@ def download(url, host, out):
         raise ValueError("Not a video file")
 
 
+def direction(scene):
+    shot = scene["image_prompt"].lower()
+    if "surasa" in shot and ("emerg" in shot or "blocking" in shot):
+        return (
+            "Surasa surges upward from the sea and tilts her head to block the path. "
+            "Hanuman brakes midflight by lifting his forearms, bending his knees and leaning back. "
+            "Show each stage of this movement, both figures centered in a locked wide shot."
+        )
+    for pattern, motion in (
+        (
+            r"mouth|jaws",
+            "The jaw hinges open and the head moves forward. The body follows naturally.",
+        ),
+        (
+            r"draws|bowstring|pulls|tightens",
+            "The fingers tighten. The elbow pulls back while the other hand holds steady. The shoulders turn.",
+        ),
+        (
+            r"bless|raises a hand",
+            "The elbow flexes. The hand rises in a blessing and the palm turns outward.",
+        ),
+        (
+            r"bowing|folded hands|praying",
+            "The palms meet, the elbows bend and the head lowers respectfully.",
+        ),
+        (
+            r"fly|flying|soar|leap",
+            "The body pitches forward, the lead arm extends and the trailing leg bends during flight.",
+        ),
+        (
+            r"lift|rais|hold.*aloft",
+            "The knees flex then straighten as the hands lift the weight and the gaze follows it.",
+        ),
+        (
+            r"walk|stride|run",
+            "The weight shifts between feet as alternate knees bend and the opposite arms swing.",
+        ),
+    ):
+        if re.search(pattern, shot):
+            return motion
+    return "Show the beginning, execution and follow-through of the requested action in a steady shot."
+
+
+def pose_motion(poses):
+    """Compare joints in a torso-relative frame to cancel zoom, roll and translation."""
+    import numpy as np
+
+    tracks = {}
+    for pose in poses:
+        for side in (0, 1):
+            a, b = pose[11 + side], pose[23 + side]
+            if min(a[2], b[2]) < 0.65:
+                continue
+            dx, dy = b[:2] - a[:2]
+            length = dx * dx + dy * dy
+            if length < 40**2:
+                continue
+            axes = np.array([[dy, -dx], [dx, dy]]) / length
+            for idx, origin in ((13, a), (15, a), (25, b), (27, b)):
+                pt = pose[idx + side]
+                if pt[2] >= 0.65:
+                    tracks.setdefault(idx + side, []).append(
+                        axes @ (pt[:2] - origin[:2])
+                    )
+    scores = []
+    for points in tracks.values():
+        if len(points) >= 4:
+            delta = np.percentile(points, 80, axis=0) - np.percentile(
+                points, 20, axis=0
+            )
+            scores.append(float(np.linalg.norm(delta)))
+    if len(scores) < 2:
+        return None
+    return max(scores)
+
+
+def stationary(parts):
+    import cv2
+    import numpy as np
+    import story_motion
+
+    poses = []
+    for part in parts:
+        raw = base64.b64decode(part["inlineData"]["data"])
+        img = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+        detected = list(story_motion.human_pose(img[:, :, ::-1]))
+        if len(detected) != 1:
+            return False  # use semantic review for nonhuman, close and multi-character shots
+        poses.append(detected[0][0])
+    score = pose_motion(poses)
+    print("[clips] relative joint movement", score)
+    return score is not None and score < 0.08
+
+
 def animate_prompt(script, scene):
     shot = scene["image_prompt"]
     for name, traits in script.get("characters", {}).items():
         if name in shot:
             shot = shot.replace(name, name + " (" + traits[:110] + ")", 1)
-    return dict(scene, image_prompt=shot)
+    return dict(scene, image_prompt=shot, movement=direction(scene))
 
 
 def generate(scene, seconds, out):
     prompt = (
         "Dynamic action sequence, cinematic 3D animation, realistic Indian epic. "
         + scene["image_prompt"][:450]
-        + ". The figure turns and moves through the scene, expressive eyes, flowing cloth. Detailed anatomy. Single shot, no text."
+        + ". "
+        + scene["movement"]
+        + " Detailed anatomy. Single shot, no text."
     )
     args = [
         prompt,
@@ -79,14 +177,15 @@ WAN = "https://prithivmlmods-wan2-2-fast.hf.space"
 
 def job(space, endpoint, args):
     url = space + "/gradio_api/call/" + endpoint
-    reply = requests.post(url, json={"data": args}, timeout=25, allow_redirects=False)
+    client = requests.Session()
+    reply = client.post(url, json={"data": args}, timeout=25, allow_redirects=False)
     print("[clips]", endpoint, reply.status_code, flush=True)
     reply.raise_for_status()
     event = reply.json()["event_id"]
     if not isinstance(event, str) or not event.isalnum():
         raise ValueError("Invalid video job ID")
     until = time.monotonic() + 165
-    with requests.get(
+    with client.get(
         url + "/" + event, stream=True, timeout=(8, 80), allow_redirects=False
     ) as r:
         r.raise_for_status()
@@ -131,6 +230,60 @@ def wan(script, scene, seconds, out):
         + ";base64,"
         + base64.b64encode(r.content).decode()
     )
+    # Extend longer actions using the prior segment's last frame for continuity.
+    count = math.ceil(seconds / 5)
+    if count > 3:
+        raise ValueError("Scene too long for continuous motion")
+    streams = []
+    for i in range(count):
+        part = Path(out).with_suffix(f".part{i}.mp4")
+        wan_segment(data, shot + ". " + direction(scene), seconds / count, part)
+        streams.extend(["-i", str(part)])
+        if i + 1 < count:
+            jpg = ff(
+                [
+                    "-sseof",
+                    "-0.3",
+                    "-i",
+                    str(part),
+                    "-vf",
+                    "reverse",
+                    "-frames:v",
+                    "1",
+                    "-f",
+                    "image2pipe",
+                    "-vcodec",
+                    "mjpeg",
+                    "-",
+                ]
+            )
+            if not jpg:
+                raise ValueError("No continuation frame")
+            data = "data:image/jpeg;base64," + base64.b64encode(jpg).decode()
+    if count == 1:
+        part.replace(out)
+    else:
+        inputs = "".join(f"[{i}:v]" for i in range(count))
+        ff(
+            [
+                *streams,
+                "-filter_complex",
+                inputs + f"concat=n={count}:v=1:a=0[v]",
+                "-map",
+                "[v]",
+                "-an",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "18",
+                out,
+            ]
+        )
+
+
+def wan_segment(data, shot, seconds, out):
     response = job(
         WAN,
         "generate_video",
@@ -329,8 +482,11 @@ def verify(script, scene, parts):
             },
         },
     }
-    for model in scriptgen.discover_models()[:3]:
-        response = scriptgen._call(model, body)
+    import backup_ai
+
+    secondary = bool(parts and backup_ai.CF_ACCOUNT_ID and backup_ai.CF_API_TOKEN)
+    for model in scriptgen.discover_models()[: 1 if secondary else 3]:
+        response = scriptgen._call(model, body, read_timeout=25 if secondary else 65)
         if response is None or not response.ok:
             continue
         try:
@@ -348,9 +504,7 @@ def verify(script, scene, parts):
                 return all(obj[k] for k in keys)
         except (KeyError, TypeError, IndexError, ValueError):
             continue
-    import backup_ai
-
-    if parts and backup_ai.CF_ACCOUNT_ID and backup_ai.CF_API_TOKEN:
+    if secondary:
         try:
             verdict = backup_ai.generate(
                 instructions,
@@ -421,9 +575,7 @@ def prepare(script, timings, folder):
         choices = [*pool]
         if saved and saved.is_file() and saved.with_suffix(".json").is_file():
             choices.insert(0, "cached")
-        if seconds <= 7:
-            choices.append("wan")
-        choices.append("ltx")
+        choices.extend(["wan", "ltx"])
         print("[clips] scene", i + 1, flush=True)
         for choice in choices:
             try:
@@ -451,7 +603,7 @@ def prepare(script, timings, folder):
                 length = min(seconds, raw)
                 parts = sample(path, length, poster)
                 digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
-                if digest in used:
+                if digest in used or stationary(parts):
                     continue
                 try:
                     accepted = verify(script, scene, parts)

@@ -70,6 +70,7 @@ class MotionTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "review unavailable"):
                     mc.verify(self.s, self.scene, [])
 
+    @patch("motion_clips.stationary", new=lambda p: False)
     @patch("motion_clips.search", return_value=[])
     @patch("motion_clips.subprocess.check_output", return_value=b"5.1")
     @patch("motion_clips.sample", return_value=[{}])
@@ -126,3 +127,33 @@ class MotionTests(unittest.TestCase):
         self.assertTrue(mc.verify(self.s, self.scene, [{}]))
         fields["body_motion"] = False
         self.assertFalse(mc.verify(self.s, self.scene, [{}]))
+
+    def test_camera_only_and_wrist_action(self):
+        import numpy as np
+
+        pose = np.zeros((33, 3))
+        pose[[11, 23, 13, 15]] = [[80, 60, 1], [80, 200, 1], [40, 130, 1], [30, 190, 1]]
+        frames = []
+        for i in range(5):
+            f = pose.copy()
+            f[:, :2] = pose[:, :2] * (1 + 0.08 * i) + [12 * i, 20 * i]
+            frames.append(f)
+        self.assertLess(mc.pose_motion(frames), 0.01)
+        for i, f in enumerate(frames):
+            f[15, 1] -= i * 25
+        self.assertGreater(mc.pose_motion(frames), 0.18)
+        self.assertIsNone(mc.pose_motion([]))
+
+    @patch("motion_clips.job", return_value=[{"url": mc.FLUX + "/frame.png"}])
+    @patch("motion_clips.requests.get")
+    @patch("motion_clips.wan_segment")
+    @patch("motion_clips.ff")
+    def test_continuation(self, ff, segment, get, job):
+        get.return_value.content = b"first"
+        get.return_value.headers = {"Content-Type": "image/png"}
+        ff.return_value = b"last"
+        mc.wan(self.s, self.scene, 9, "out.mp4")
+        self.assertEqual(segment.call_count, 2)
+        self.assertEqual(segment.call_args_list[0].args[2], 4.5)
+        self.assertTrue(segment.call_args_list[1].args[0].endswith("bGFzdA=="))
+        self.assertIn("concat=n=2", str(ff.call_args))

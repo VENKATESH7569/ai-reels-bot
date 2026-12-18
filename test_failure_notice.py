@@ -20,3 +20,12 @@ class Alerts(unittest.TestCase):
         self.assertIn("blocked",notice.reason("5258005"))
         self.assertIn("duplicate",notice.reason("Unmatched Reel"))
         self.assertIn("not confirmed",notice.reason("execute_action"))
+
+    @patch.dict("os.environ",GITHUB_RUN_ID="100")
+    @patch("failure_notice.alert")
+    @patch("failure_notice.gh")
+    def test_changed_clip_failure_subject(self,gh,alert):
+        gh.side_effect=['{"jobs":[{"name":"make-and-post","conclusion":"failure","id":1}]}',
+                        'RuntimeError: No matching motion clip for scene 1']
+        notice.notify("owner/repo","morning")
+        self.assertIn("scene 1",alert.call_args.args[1])
