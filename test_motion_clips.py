@@ -44,7 +44,7 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(len(list(mc.commons("hanuman"))), 1)
 
     @patch("scriptgen.discover_models", return_value=["mock"])
-    @patch("scriptgen._call")
+    @patch("scriptgen._call",autospec=True)
     def test_motion_guard(self, call, models):
         import json
 
@@ -157,3 +157,15 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(segment.call_args_list[0].args[2], 4.5)
         self.assertTrue(segment.call_args_list[1].args[0].endswith("bGFzdA=="))
         self.assertIn("concat=n=2", str(ff.call_args))
+
+    @patch("backup_ai.CF_ACCOUNT_ID","configured")
+    @patch("backup_ai.CF_API_TOKEN","configured")
+    @patch("scriptgen.discover_models",return_value=["example"])
+    @patch("scriptgen.requests.post")
+    def test_real_review_adapter(self,post,models):
+        import json
+        fields=dict.fromkeys(("identity","action","body_motion","anatomy","composition","original_animation"),True)
+        post.return_value.status_code=200
+        post.return_value.json.return_value={"candidates":[{"content":{"parts":[{"text":json.dumps(fields)}]}}]}
+        self.assertTrue(mc.verify(self.s,self.scene,[{}]))
+        self.assertEqual(post.call_args.kwargs["timeout"],(10,25))
