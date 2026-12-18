@@ -34,7 +34,11 @@ def compose(script, starts, seconds, path, *, gentle=False):
     bpm, root, motif, accents = SCORES.get(topic, (70, 131, (0, 2, 5, 7, 9, 7, 5, 2), (0,)))
     if not gentle and topic in REVEALS:
         scene, event = REVEALS[topic]
-        climax = starts[min(scene - 1, len(starts) - 1)]
+        index = min(scene - 1, len(starts) - 1)
+        climax = starts[index]
+        if topic == "Rama lifts the bow at Mithila" and index+1 < len(starts):
+            # The first clause describes the draw, then the bow snaps.
+            climax += .54 * (starts[index+1]-climax)
         print(f"[music] {event} at {climax:.2f}s")
         return cinematic(root, motif, max(86, bpm + 10), climax, starts[-1], seconds, path)
     beat = 60 / (bpm + rng.randint(-3, 3))
@@ -144,6 +148,15 @@ def cinematic(root, motif, bpm, climax, ending, seconds, path):
                 continue
             drum(when, 73 if pos in (0, 2) else 133, (.48 if active else .23) * (1 if pos == 0 else .64))
 
+    # A short opening pulse, space for the question and a soft flute answer.
+    drum(.08, 72, .31)
+    drum(.38, 111, .13)
+    for j, degree in enumerate(motif[:5]):
+        length = beat * (1.7 if j == 4 else .85)
+        z = np.arange(round(length * RATE)) / RATE
+        phase = 2*np.pi*root*2**((degree+12)/12)*z+.09*np.sin(2*np.pi*5*z)
+        breath = np.sin(np.pi*z/length)**.7
+        add(ending+j*beat, .095*breath*(np.sin(phase)+.12*np.sin(2*phase)))
     for i in range(12):
         drum(climax - (3.6-i*.25)*beat, 115+26*(i%2), .08+.018*i)
     # Leave a breath of silence before the impact. No bells or stock sound effects.

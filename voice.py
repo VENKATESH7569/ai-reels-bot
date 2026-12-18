@@ -21,7 +21,7 @@ DIRECTION = {
     "devotional": ("A native Telugu storyteller speaking closely to one listener in a quiet room.",
                    "Use everyday spoken Telugu rhythm. Let phrases flow together. No chanting, announcer cadence, "
                    "or artificial deepening. Give each sentence its own melody. Begin with curiosity, lean into "
-                   "the pivotal action, then finish with quiet warmth. Leave a short breath between lines."),
+                   "the pivotal action, then finish with quiet warmth. Ask the first question directly as if sharing a secret. Emphasize the contrasting words. Leave a short natural breath between scenes and a tiny pause before the turning point."),
     "warm": ("A friendly, expressive Telugu storyteller talking to a close friend.",
              "Natural conversational rhythm, warmth and curiosity, genuine emotion, small smiles in the voice. Never robotic."),
 }
