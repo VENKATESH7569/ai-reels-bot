@@ -8,11 +8,14 @@ from PIL import features
 
 def build():
     assert features.check("raqm")
-    s = json.loads(Path("sudama.json").read_text(encoding="utf8"))
+    s = json.loads(Path("saved/story.json").read_text(encoding="utf8"))["story"]
+    s["display_title"]=s["title"]
+    s["language"]="te"
+    s["review_slot"]="reels-slots/2026-12-18-evening"
     Path("work").mkdir(exist_ok=True)
     Path("take").mkdir(exist_ok=True)
     video.WORK = "take"
-    audio = voice.make_voice(s, "work")
+    audio = video.paced_voice(s)
     assert len(audio) == len(s["scenes"])
     marks = []
     t = 0
@@ -28,7 +31,7 @@ def build():
         for cue, item in zip(scene["captions"], plan):
             cue["file"] = Path(item[0]).name
         t += d
-        print(i, scene["action"], round(d, 2), flush=True)
+        print(i, scene["image_prompt"], round(d, 2), flush=True)
     Path("work/list.txt").write_text(
         "".join("file '" + str(Path(a).resolve()) + "'\n" for a in audio)
     )
@@ -50,7 +53,7 @@ def build():
         ],
         check=True,
     )
-    music.compose(s, marks, t, "work/bed.wav", gentle=True)
+    music.compose(s, marks, t, "work/bed.wav", gentle=False)
     s["audio_mix"] = audio_mix.mix(
         "work/narration.wav", "work/bed.wav", "take/story.m4a"
     )

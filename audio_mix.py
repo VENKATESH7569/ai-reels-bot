@@ -51,7 +51,7 @@ def mix(joined, bed, out, ffmpeg="ffmpeg"):
                "[1:a]afade=t=in:d=0.45,areverse,afade=t=in:d=1.6,areverse[m];"
                "[voice][m]amix=inputs=2:duration=first:normalize=0,"
                "alimiter=limit=0.79:level=false:latency=1[a]")
-    run(["-i", str(quiet), "-filter_complex", filters, "-map", "0:v", "-map", "[a]",
+    run(["-i", str(quiet), "-filter_complex", filters, "-map", "0:v?", "-map", "[a]",
          "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
          "-movflags", "+faststart", str(out)])
     levels = dict(voice_target=VOICE_TARGET, original_voice_lufs=voice_i,
