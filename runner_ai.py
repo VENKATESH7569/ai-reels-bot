@@ -39,6 +39,36 @@ def ask(text, schema, temperature, image=None):
     return json.loads(response.json()["message"]["content"])
 
 
+def story(prompt, validator, temperature):
+    """Constrain the runner's output shape, then retry once with length feedback."""
+    start()
+    text = {"type":"string"}
+    scene = {"type":"object", "properties":{"narration":text, "image_prompt":text},
+             "required":["narration","image_prompt"], "additionalProperties":False}
+    deity = re.search(r"Central deity: ([^.]+)\.", prompt)
+    cast = {"type":"object","additionalProperties":text}
+    if deity:
+        cast.update(properties={deity[1]:text}, required=[deity[1]])
+    fields = {"title":text, "cover_title":text, "description":text,
+              "characters":cast,
+              "scenes":{"type":"array","items":scene,"minItems":10,"maxItems":10}}
+    schema = {"type":"object","properties":fields,"required":list(fields),"additionalProperties":False}
+    feedback = ""
+    for temp in (temperature, 0.35):
+        try:
+            candidate = ask(prompt+feedback, schema, temp)
+            if isinstance(candidate,dict) and validator(candidate):
+                return candidate
+            count = sum(len(s["narration"].split()) for s in candidate["scenes"])
+            print("[runner] rejected story, word count",count)
+            feedback = (f"\nPrevious story rejected ({count} words). Rewrite with 130 words. "
+                        "Use the exact central deity as an English cast key and in the image prompts. "
+                        "Keep the first narration under six words and use the requested language in every shot.")
+        except (ValueError, KeyError, TypeError, AttributeError, requests.RequestException) as exc:
+            print("[runner] story unavailable",type(exc).__name__)
+    raise RuntimeError("Runner model output failed validation for story")
+
+
 def generate(prompt, validator, temperature=0.5, image_parts=()):
     start()
     print("[runner] using",MODEL)

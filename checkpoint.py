@@ -7,7 +7,7 @@ import shutil
 
 
 def folder():
-    if os.getenv("STAGE_RELEASE")=="1" and os.getenv("PUBLISH_TAG"):
+    if os.getenv("PUBLISH_TAG") and (os.getenv("STAGE_RELEASE")=="1" or os.getenv("SAVE_SLOT_PROGRESS")=="1"):
         return Path("render-progress")
     return None
 

@@ -101,10 +101,10 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=(), backup=None)
             print(f"[gemini] {model} bad output: {e}")
     if models:
         _cooldown = time.monotonic()+300
-    if os.getenv("RUNNER_ENVIRONMENT")=="github-hosted" and os.getenv("SAVE_IMAGE_QUOTA")=="1":
+    if not backup and os.getenv("RUNNER_ENVIRONMENT")=="github-hosted" and os.getenv("SAVE_IMAGE_QUOTA")=="1":
         from runner_ai import generate as local
         print("[backup] using runner for text and review to reserve Workers AI for art")
-        return backup(local) if backup else local(prompt,validator,temperature,image_parts)
+        return local(prompt,validator,temperature,image_parts)
     from backup_ai import generate
     print("[backup] switching to Workers AI")
     try:
@@ -115,7 +115,10 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=(), backup=None)
         if os.getenv("RUNNER_ENVIRONMENT")!="github-hosted":
             raise
         from runner_ai import generate as local
-        return backup(local) if backup else local(prompt,validator,temperature,image_parts)
+        if not backup:
+            return local(prompt,validator,temperature,image_parts)
+        from runner_ai import story
+        return backup(story)
 
 # ---------------------------------------------------------------- shared rules
 RULES = """
@@ -390,11 +393,15 @@ Avoid these titles: {_recent(recent[-4:])}""")
             cast = obj.get("characters")
             if not isinstance(cast,dict) or not all(isinstance(x,str) for x in cast.values()):
                 return False
-            for scene in obj.get("scenes",[]):
+            if not isinstance(obj.get("scenes"),list):
+                return False
+            for scene in obj["scenes"]:
+                if not isinstance(scene,dict) or not all(isinstance(scene.get(k),str) for k in ("image_prompt","narration")):
+                    return False
                 scene["characters"] = [name for name in cast if name.lower() in scene["image_prompt"].lower()]
                 if LANGUAGE=="te" and not re.search("[అ-౿]",scene["narration"]):
                     return False
-            if not valid_story(obj, fallback=True):
+            if not isinstance(obj.get("title"),str) or not valid_story(obj, fallback=True):
                 return False
             obj["instagram_hook"]=obj["scenes"][0]["narration"]
             return True
