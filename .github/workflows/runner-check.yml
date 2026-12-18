@@ -2,29 +2,30 @@ name: Check local story and image review
 on: workflow_dispatch
 permissions:
   contents: read
+  actions: read
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 publishing_state.py load
-      - run: python3 -m pip install requests
-      - name: Verify local fallback with no cloud credentials or publishing access
-        run: |
-          python3 -u - <<'PY'
-          import json, devotional, scriptgen, publication, runner_ai, base64
-          from pathlib import Path
-          import os
-          print(os.getenv("RUNNER_ENVIRONMENT"))
-          parts=[{"text":"Scene 1: A modern city bus on a highway."},{"inlineData":{"data":base64.b64encode(Path("assets/hanuman/01.jpg").read_bytes()).decode()}}]
-          runner_ai.generate("Review",lambda obj:obj["approved"]==[],0,parts)
-          rows=json.load(open("posted.json",encoding="utf8"))
-          episode=devotional.select_episode(rows)
-          story=scriptgen.write_standalone("mythology",episode,[r["title"] for r in rows])
-          story["display_title"]=story["title"]
-          publication.check(story,rows)
-          print("Validated",episode["title"],len(story["scenes"]),"scenes")
-          PY
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '50303438376'
+          github-token: ${{ github.token }}
+          name: take
+          path: take
+      - run: |
+          bash .github/install-media.sh libegl1 libgl1 ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
+          pip install -r requirements.txt
+          python -u stage_rehearsal.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal
+          path: output/
+          retention-days: 2
+          if-no-files-found: error
