@@ -45,7 +45,7 @@ def narration_text(scenes):
     return "\n".join(parts)
 
 # ------------------------------------------------------------------ Gemini TTS
-def gemini_tts(text, mood, gender, out_wav, reveal=None):
+def gemini_tts(text, mood, gender, out_wav, reveal=None, target=None):
     if not GEMINI_API_KEY:
         return False
     voice = env("GEMINI_NARRATOR") or VOICES.get((mood, gender), "Charon")
@@ -53,6 +53,10 @@ def gemini_tts(text, mood, gender, out_wav, reveal=None):
     if reveal:
         notes += (f" Build quiet tension. Pause briefly just before this moment: {reveal[1]}. "
                   "Deliver that line with power and awe, without shouting. Soften at the end.")
+    if target:
+        notes += (f" Finish the transcript in about {target:.1f} seconds at a lively conversational pace."
+                  " Read only the transcript. Use a quick breath at line breaks and no long pauses.")
+        text = re.sub(r"\.{3,}|…+", ",", text)
     prompt = (f"# AUDIO PROFILE\n{profile}\n\n## DIRECTOR'S NOTES\n{notes}\nLanguage: {L['name']}, "
               f"native, authentic and natural pronunciation.\n\n## TRANSCRIPT\n{text}")
     body = {"contents": [{"parts": [{"text": prompt}]}],
@@ -61,7 +65,10 @@ def gemini_tts(text, mood, gender, out_wav, reveal=None):
     words = max(len(text.split()), 1)
     deadline = time.monotonic()+150
     limited=0
-    for model in dict.fromkeys(TTS_MODELS):
+    models = list(dict.fromkeys(TTS_MODELS))
+    if target:
+        models.sort(key=lambda m: (m != GEMINI_TTS_MODEL, "2.5" not in m, "3.1" not in m))
+    for model in models:
         for attempt in range(2):
             if time.monotonic() >= deadline:
                 return False
@@ -86,6 +93,9 @@ def gemini_tts(text, mood, gender, out_wav, reveal=None):
                 with wave.open(out_wav, "wb") as w:
                     w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(pcm)
                 d = duration(out_wav)
+                if target and not 0.85 * target <= d <= 1.16 * target:
+                    print(f"[tts] {model}: {d:.1f}s outside target for {target:.1f}s passage")
+                    break
                 if not 0.25 * words <= d <= 1.8 * words:      # model read the directions aloud or failed
                     print(f"[tts] {model}: odd length {d:.1f}s for {words} words, rejecting"); break
                 print(f"[tts] using Gemini voice {voice} ({model}), {d:.1f}s")
@@ -155,10 +165,12 @@ def make_voice(script, outdir):
     gender = script.get("voice_gender") if script.get("voice_gender") in ("male", "female") else "male"
     def perform():
         whole=f"{outdir}/voice_full.wav"
-        if not gemini_tts(narration_text(scenes),mood,gender,whole,REVEALS.get(script.get("topic_title"))):
+        target = 79 if mood=="devotional" and LANGUAGE=="te" and 10 <= len(scenes) <= 12 else None
+        ok = gemini_tts(narration_text(scenes),mood,gender,whole,REVEALS.get(script.get("topic_title")),target=target)
+        if not ok and not target:
             return None
         # Find breaths in the clean take before compression changes the noise floor.
-        parts=split_by_scenes(whole,scenes,outdir)
+        parts=split_by_scenes(whole,scenes,outdir) if ok else None
         if not parts:
             print("[tts] retrying in short connected passages")
             parts=[]
@@ -167,9 +179,19 @@ def make_voice(script, outdir):
                 folder=f"{outdir}/take_{i}"
                 os.makedirs(folder,exist_ok=True)
                 take=folder+"/voice.wav"
-                if not gemini_tts(narration_text(group),mood,gender,take):
+                budget = target * speech_weight(group) / speech_weight(scenes) if target else None
+                if not gemini_tts(narration_text(group),mood,gender,take,target=budget):
                     return None
                 clips=split_by_scenes(take,group,folder)
+                if not clips and target and len(group)>1:
+                    # Re-record only a passage without safe cuts. Never split inside words.
+                    clips=[]
+                    for j, scene in enumerate(group):
+                        path=f"{folder}/line_{j}.wav"
+                        seconds=target*speech_weight([scene])/speech_weight(scenes)
+                        if not gemini_tts(narration_text([scene]),mood,gender,path,target=seconds):
+                            return None
+                        clips.append(path)
                 if not clips:
                     return None
                 parts.extend(clips)
@@ -195,3 +217,7 @@ def make_voice(script, outdir):
         voice_fx(raw, out, mood)
         paths.append(out)
     return paths
+
+
+def speech_weight(scenes):
+    return sum(max(1,len(re.sub(r"[\s.…!?]+","",s["narration"]))) for s in scenes)
