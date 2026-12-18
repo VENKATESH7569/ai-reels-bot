@@ -95,6 +95,7 @@ jobs:
           fi
           tag="reels-slots/$day-$SLOT"
           echo "PUBLISH_TAG=$tag" >> "$GITHUB_ENV"
+          echo "SAVE_SLOT_PROGRESS=1" >> "$GITHUB_ENV"
           stage=false
           release=07:45
           if [[ "$SLOT" == evening ]]; then release=19:30; fi
@@ -147,7 +148,7 @@ jobs:
           KALIYA_RIG_KEY: ${{ secrets.KALIYA_RIG_KEY }}
         run: python restore_rig.py
       - name: Restore reviewed scenes for the same batch slot
-        if: env.STAGE_RELEASE == '1' && steps.slot.outputs.skip != 'true'
+        if: env.SAVE_SLOT_PROGRESS == '1' && steps.slot.outputs.skip != 'true' && env.PREPARED_RUN == '' && env.RESUME_RUN == ''
         uses: actions/cache/restore@v4
         with:
           path: render-progress
@@ -198,7 +199,7 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
         run: python -u main.py
       - name: Preserve approved work after a failed render
-        if: failure() && env.STAGE_RELEASE == '1' && hashFiles('render-progress/story.json') != ''
+        if: failure() && env.SAVE_SLOT_PROGRESS == '1' && hashFiles('render-progress/story.json') != ''
         uses: actions/cache/save@v4
         continue-on-error: true
         with:

@@ -7,10 +7,14 @@ from checks import gh, alert
 
 
 def reason(log):
+    if "Runner model output failed validation" in log and ("write_standalone" in log or "validation for story" in log):
+        cause = "Gemini timed out or returned HTTP 503. " if re.search(r"\[gemini\].*(503|ReadTimeout)",log) else ""
+        return cause + "The backup story failed validation. Video generation stopped before either upload."
     match=re.search(r"Could not verify illustrations for scenes ([0-9, ]+)",log)
     if match:
         return "Illustration review failed for scene(s) "+match[1][:40].strip()+". Rendering stopped before upload."
     for pattern,message in [
+        ("Runner model output failed validation","The local AI response failed validation."),
         ("No usable character joints","The artwork had no reliable character poses to animate. The video was held for a fresh render."),
         ("slot already reserved","The slot is already reserved. Check existing posts before retrying."),
         ("5258005|Meta API access blocked","Meta blocked Instagram API access."),
