@@ -54,4 +54,6 @@ def notify(repo,slot,instagram=False):
         detail+=" GitHub has no error details available yet."
     platform="Instagram" if instagram else "YouTube and Instagram workflow"
     title=f"Posting failed | {platform} | {slot} IST"
+    if "clip" in detail.lower() or "quota" in detail.lower():
+        title+=" | "+detail.split(".")[0][:85]
     alert(repo,title,"**Reason** — "+detail+"\n\nCheck platform receipts before rerunning. A partial upload may already be live.")

@@ -64,7 +64,7 @@ class MotionTests(unittest.TestCase):
             call.return_value.json.return_value = {
                 "candidates": [{"content": {"parts": [{"text": json.dumps(fields)}]}}]
             }
-            if isinstance(val,bool):
+            if isinstance(val, bool):
                 self.assertEqual(mc.verify(self.s, self.scene, []), val)
             else:
                 with self.assertRaisesRegex(RuntimeError, "review unavailable"):
@@ -99,3 +99,30 @@ class MotionTests(unittest.TestCase):
             "scene 2", failure_notice.reason("No matching motion clip for scene 2")
         )
         self.assertIn("quota", failure_notice.reason("GPU quota unavailable"))
+
+    @patch("scriptgen.discover_models", return_value=[])
+    @patch("backup_ai.CF_ACCOUNT_ID", "mock")
+    @patch("backup_ai.CF_API_TOKEN", "mock")
+    @patch("backup_ai.generate")
+    def test_cloud_backup(self, cloud, models):
+        fields = dict.fromkeys(
+            (
+                "identity",
+                "action",
+                "body_motion",
+                "anatomy",
+                "composition",
+                "original_animation",
+            ),
+            True,
+        )
+
+        def review(prompt, validator, temp, parts):
+            self.assertTrue(validator(fields))
+            self.assertFalse(validator({"identity": True}))
+            return fields
+
+        cloud.side_effect = review
+        self.assertTrue(mc.verify(self.s, self.scene, [{}]))
+        fields["body_motion"] = False
+        self.assertFalse(mc.verify(self.s, self.scene, [{}]))
