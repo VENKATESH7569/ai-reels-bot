@@ -51,3 +51,17 @@ class MissedBatchTests(TestCase):
         checks.audit("owner/project",now,rows)
         alert.assert_called_once()
         self.assertIn("Instagram",alert.call_args.args[2])
+
+    @patch("checks.alert")
+    def test_evening_grace_period(self, alert):
+        day = "2026-12-19"
+        rows = [dict(slot_tag=f"reels-slots/{day}-{slot}",youtube_video_id="test",
+                     instagram_media_id="ig",platforms=["youtube","instagram"])
+                for slot in ("morning","evening")]
+        rows[1].update(instagram_media_id="",instagram_queued=True, video_sha256="abc",
+                       youtube_publish_at=checks.target(rows[1]["slot_tag"]).isoformat())
+        for clock in ["19:50", "20:00", "20:19"]:
+            checks.audit("owner/project",checks.instant(day,clock),rows)
+        alert.assert_not_called()
+        checks.audit("owner/project",checks.instant(day,"20:20"),rows)
+        alert.assert_called_once()

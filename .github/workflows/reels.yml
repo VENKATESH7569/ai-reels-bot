@@ -97,8 +97,7 @@ jobs:
           echo "PUBLISH_TAG=$tag" >> "$GITHUB_ENV"
           echo "SAVE_SLOT_PROGRESS=1" >> "$GITHUB_ENV"
           stage=false
-          release=07:45
-          if [[ "$SLOT" == evening ]]; then release=19:30; fi
+          release=$(python3 -c 'from morning import target, IST; import sys; print(target(sys.argv[1]).astimezone(IST).strftime("%H:%M"))' "$tag")
           if [[ "$(date +%s)" -lt "$(TZ=Asia/Kolkata date -d "$day $release" +%s)" ]]; then
             stage=true
             echo "STAGE_RELEASE=1" >> "$GITHUB_ENV"

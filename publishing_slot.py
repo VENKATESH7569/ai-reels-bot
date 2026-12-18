@@ -3,10 +3,13 @@ from datetime import datetime, timedelta, timezone
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
+EVENING_RELEASE = 20 * 60  # minutes after midnight IST
+
+
 def current_slot(now):
     local = now.astimezone(IST)
     minute = local.hour * 60 + local.minute
-    for name, start, end in (("morning", 465, 1170), ("evening", 1170, 1440)):
+    for name, start, end in (("morning", 465, EVENING_RELEASE), ("evening", EVENING_RELEASE, 1440)):
         if start <= minute < end:
             return f"{local.date()} {name}"
     return ""
@@ -23,5 +26,5 @@ def guard_request(tag, now=None):
     local=(now or datetime.now(IST)).astimezone(IST)
     day,slot=tag.rsplit("-",1)
     if (day!=f"reels-slots/{local.date()}" or slot not in ("morning","evening")
-            or local.hour*60+local.minute >= (1170 if slot=="morning" else 1280)):
+            or local.hour*60+local.minute >= (EVENING_RELEASE if slot=="morning" else 1280)):
         raise RuntimeError("Publishing cutoff reached before upload")

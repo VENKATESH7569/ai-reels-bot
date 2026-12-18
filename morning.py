@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import os
 import time
-from publishing_slot import IST, current_slot
+from publishing_slot import IST, current_slot, EVENING_RELEASE
 
 def resolve(now, slot, day, recovery=False):
     local = now.astimezone(IST)
@@ -17,7 +17,9 @@ def resolve(now, slot, day, recovery=False):
 def target(tag):
     day, slot = tag.rsplit("-", 1)
     dt = datetime.strptime(day, "reels-slots/%Y-%m-%d")
-    hour, minute = {"morning": (7, 45), "evening": (19, 30)}[slot]
+    # Keep old receipts comparable during audits.
+    evening = 1170 if dt.date().isoformat() < "2026-12-19" else EVENING_RELEASE
+    hour, minute = {"morning": (7, 45), "evening": divmod(evening, 60)}[slot]
     return dt.replace(hour=hour, minute=minute, tzinfo=IST).astimezone(timezone.utc)
 
 
