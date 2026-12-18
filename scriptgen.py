@@ -37,13 +37,13 @@ def discover_models():
 
 def _call(model, body):
     url = f"{BASE}/models/{model}:generateContent"
-    for attempt in range(3):
+    for attempt in range(1):
         try:
-            response = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(10,65))
+            response = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(10,135))
         except requests.RequestException as e:
             print(f"[gemini] {model}: {type(e).__name__}")
             return None
-        if attempt == 2 or response.status_code not in (429,500,502,503,504):
+        if attempt == 0 or response.status_code not in (429,500,502,503,504):
             return response
         delay = 3 * 2**attempt + random.random()
         retry = response.headers.get("Retry-After", "")
@@ -81,7 +81,7 @@ def gemini_json(prompt, validator, temperature=0.9, image_parts=(), backup=None)
     models = []
     if GEMINI_API_KEY and time.monotonic() >= _cooldown:
         try:
-            models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:3]
+            models = [MODEL_OVERRIDE] if MODEL_OVERRIDE else discover_models()[:6]
         except (ValueError, KeyError, TypeError, AttributeError):
             models = ["gemini-flash-latest"]
     print("[gemini] models to try:", models)

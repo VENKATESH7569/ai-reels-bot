@@ -12,19 +12,30 @@ jobs:
           persist-credentials: false
       - run: python3 publishing_state.py load
       - run: python3 -m pip install requests
-      - name: Verify local fallback with no cloud credentials or publishing access
+      - name: Generate a backup story without publishing
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LANGUAGE: te
+          PUBLISH_TAG: reels-slots/2026-12-18-morning
+          SAVE_SLOT_PROGRESS: '1'
         run: |
           python3 -u - <<'PY'
-          import json, devotional, scriptgen, publication, runner_ai, base64
-          from pathlib import Path
-          import os
-          print(os.getenv("RUNNER_ENVIRONMENT"))
-          parts=[{"text":"Scene 1: A modern city bus on a highway."},{"inlineData":{"data":base64.b64encode(Path("assets/hanuman/01.jpg").read_bytes()).decode()}}]
-          runner_ai.generate("Review",lambda obj:obj["approved"]==[],0,parts)
+          import json, devotional, scriptgen, publication, checkpoint, os, discovery
           rows=json.load(open("posted.json",encoding="utf8"))
-          episode=devotional.select_episode(rows)
-          story=scriptgen.write_standalone("mythology",episode,[r["title"] for r in rows])
-          story["display_title"]=story["title"]
-          publication.check(story,rows)
-          print("Validated",episode["title"],len(story["scenes"]),"scenes")
+          tag=os.environ["PUBLISH_TAG"]
+          episode=devotional.slot_episode(rows,tag)
+          available=scriptgen.discover_models()
+          stable=[m for m in available if "lite" in m and not any(x in m for x in ("image","audio","tts","live","vision"))]
+          models=list(dict.fromkeys(stable[:2]+["gemini-2.5-flash","gemini-flash-latest"]+available[:3]))
+          scriptgen.discover_models=lambda:models
+          obj=checkpoint.story(episode,"te",lambda:scriptgen.write_standalone("mythology",episode,[r["title"] for r in rows]))
+          obj["display_title"]=discovery.title_for(obj,"te")
+          publication.check(obj,rows)
+          print("Validated",episode["title"],len(obj["scenes"]),"scenes")
           PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: progress
+          path: render-progress/story.json
+          retention-days: 1
+          if-no-files-found: error
