@@ -274,7 +274,11 @@ def grounded(episode):
 
 
 def discover():
-    known = {row[0] for row in RESERVE}
+    # Birth prologues, Yashoda's cosmic vision and alternate tellings of
+    # the forest fire, Mandara and Sudama already have their own episodes.
+    known = {"sb10.1", "sb10.2", "sb10.8", "sb10.17", "sb10.80", "sb10.81",
+             "sb8.6", "sb8.7", "sb8.8"}
+    known.update(row[0] for row in RESERVE)
     known.update(prefix + str(n) for prefix, _, lst in SOURCES for n in lst)
     for b in (10, 4, 8, 3, 6, 5, 9, 1, 7, 11, 12, 2):
         try:
