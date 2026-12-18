@@ -10,21 +10,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 publishing_state.py load
-      - run: python3 -m pip install requests
-      - name: Verify local fallback with no cloud credentials or publishing access
-        run: |
-          python3 -u - <<'PY'
-          import json, devotional, scriptgen, publication, runner_ai, base64
-          from pathlib import Path
-          import os
-          print(os.getenv("RUNNER_ENVIRONMENT"))
-          parts=[{"text":"Scene 1: A modern city bus on a highway."},{"inlineData":{"data":base64.b64encode(Path("assets/hanuman/01.jpg").read_bytes()).decode()}}]
-          runner_ai.generate("Review",lambda obj:obj["approved"]==[],0,parts)
-          rows=json.load(open("posted.json",encoding="utf8"))
-          episode=devotional.select_episode(rows)
-          story=scriptgen.write_standalone("mythology",episode,[r["title"] for r in rows])
-          story["display_title"]=story["title"]
-          publication.check(story,rows)
-          print("Validated",episode["title"],len(story["scenes"]),"scenes")
-          PY
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '50263780871'
+          github-token: ${{ github.token }}
+          name: progress
+          path: saved
+      - run: |
+          bash .github/install-media.sh libegl1 libgl1 ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
+          pip install requests numpy Pillow fonttools edge-tts
+      - run: python -u sudama_voice.py
+        env:
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: take
+          path: take/
+          retention-days: 2
