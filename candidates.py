@@ -14,33 +14,24 @@ if os.getenv("SAMPLE")=="true":
     if not images.portrait_candidate(path):
         raise RuntimeError("No usable portrait")
     sys.exit()
+
+assert script["topic_title"]=="Hanuman meets Surasa"
+prompts=[
+"Enormous dark haired Indian demon queen rising from the stormy blue sea, hooded cobras behind her, gushing waves, lightning",
+"Closeup Hanuman monkey god looking determined, golden crown orange silk scarf in the wind, ocean below",
+"Terrifying Indian demon queen opening wide fanged mouth, hooded cobra crown, crashing turquoise waves",
+"Colossal Hanuman monkey god standing tall above the sea, gold crown orange silk dhoti, golden sunlight",
+"Extreme close up cavernous open mouth of a gigantic sea serpent, two fangs, ocean waves, sunlight",
+"Indian monkey god Hanuman with folded hands in prayer, crown, expressive eyes, side portrait, ocean",
+"Tiny glowing golden silhouette flying from the jaws of an enormous open mouthed serpent over stormy waves",
+"Hanuman monkey god in prayer with folded hands above blue ocean waves, side profile in gold crown and saffron dhoti",
+"Beautiful Indian serpent goddess smiling, Indian woman in gold crown and red silk sari, cobra hood, blessing gesture above ocean",
+"Flying Hanuman monkey god above a vast blue ocean heading to a distant tropical island, golden sunlight"]
+assert len(script["scenes"])==len(prompts)
 for variant in range(3):
-    selection = [dict(script["scenes"][i],_variant=variant) for i in ids]
-    item = dict(script,scenes=selection)
-    if variant==1:
-        for scene in selection:
-            if "Kaliya" in str(script["scenes"]):
-                scene["image_prompt"] = (scene["image_prompt"]
-                    .replace("Lord Krishna","blue-skinned child Krishna with peacock feather and golden yellow dhoti")
-                    .replace("serpent Kaliya","giant hooded cobra Kaliya")
-                    .replace("Weak cows and young cowherds collapsing","Exhausted white Indian cows lying beside seated cowherd boys"))
-            scene["image_prompt"]=scene["image_prompt"].replace("King Bali","mature mustached Indian king in gold crown").replace("Vamana","small Indian Brahmin boy with parasol")
-        images.STYLE="Dramatic Indian temple mural, vibrant hand painted devotional illustration"
-    if variant==2:
-        images.STYLE="Detailed Hindu mythology calendar art, traditional Indian painting, golden light"
+    selection=[dict(script["scenes"][i],_shot=prompts[i],_variant=variant) for i in ids]
     paths=[f"options/{i:02}-{variant}.jpg" for i in ids]
-    if variant==0 and images.CF_ACCOUNT_ID and images.CF_API_TOKEN:
-        from portrait_model import PortraitModel
-        model=PortraitModel(images.CF_ACCOUNT_ID,images.CF_API_TOKEN)
-        for sc,path in zip(selection,paths):
-            prompt=images.action_prompt(script,sc,1)
-            if prompt:
-                model.draw(sc,prompt+". Detailed Indian devotional painting, ornate golden light, single portrait panel, no text",path,int(os.environ["GITHUB_RUN_ID"])+int(Path(path).stem[:2]))
-        pending=[(sc,path) for sc,path in zip(selection,paths) if not images.portrait_candidate(path)]
-        if not pending:
-            continue
-        item["scenes"],paths=map(list,zip(*pending))
-    images.local_sd(item,paths,int(os.getenv("GITHUB_RUN_ID","1000"))%100000+100*variant+part*10)
+    images.local_sd(dict(script, scenes=selection),paths,int(os.environ["GITHUB_RUN_ID"])%100000+100*variant+part*10)
     for path in paths:
         if not images.portrait_candidate(path):
             Path(path).unlink(missing_ok=True)

@@ -130,7 +130,7 @@ def repair_shots(script, pending):
 def short_prompt(script, scene):
     """Keep the depicted action ahead of optional lighting or style tokens."""
     if scene.get("_shot"):
-        return compose_shot(dict(scene,image_prompt=scene["_shot"]))+". Indian devotional painting, saturated colours, golden light."
+        return scene["_shot"]+". Indian devotional painting, saturated colours, golden light."
     action=action_prompt(script,scene,scene.get("_variant",0))
     if action:
         return compose_shot(dict(scene,image_prompt=action))+". Vibrant Indian devotional painting, gold rim lighting, intricate detail, vertical composition."
