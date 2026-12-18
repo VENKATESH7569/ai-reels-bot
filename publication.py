@@ -1,4 +1,5 @@
 """Local publication checks. These are editorial safeguards, not YouTube thresholds."""
+import os
 import hashlib
 from pathlib import Path
 import unicodedata
@@ -28,6 +29,10 @@ def check(script, history, rendered=False):
     tokens = set(signature(script))
     art = script.get("frame_hashes", [])
     if rendered:
+        if os.getenv("REQUIRE_MOTION_CLIPS")=="1" and (not script.get("scenes") or any(
+                scene.get("camera_renderer")!="verified-motion" or not scene.get("clip_source",{}).get("sha256")
+                for scene in script["scenes"])):
+            raise ValueError("Unverified motion scene")
         if len(art) != len(script["scenes"]) or len(set(art)) < len(art)*0.8:
             raise ValueError("Review required: missing or repetitive illustrations")
         if script.get("audio_mix", {}).get("gap_lu", 0) < 21.5:

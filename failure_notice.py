@@ -7,6 +7,9 @@ from checks import gh, alert
 
 
 def reason(log):
+    missing_clip=re.search(r"No matching motion clip for scene ([0-9]+)",log)
+    if missing_clip:
+        return "No matching animated video passed review for scene "+missing_clip[1][:2]+". Upload held."
     if "Runner model output failed validation" in log and ("write_standalone" in log or "validation for story" in log):
         cause = "Gemini timed out or returned HTTP 503. " if re.search(r"\[gemini\].*(503|ReadTimeout)",log) else ""
         return cause + "The backup story failed validation. Video generation stopped before either upload."
@@ -14,6 +17,8 @@ def reason(log):
     if match:
         return "Illustration review failed for scene(s) "+match[1][:40].strip()+". Rendering stopped before upload."
     for pattern,message in [
+        ("GPU quota unavailable","Free video generation quota exhausted. No verified replacement clip available."),
+        ("Clip review unavailable|Unverified motion scene","A motion clip could not be verified. Upload held."),
         ("Natural Telugu narration unavailable|outside natural tempo adjustment|expected 75 to 85 seconds",
          "The narrator could not produce a safely timed 75–85 second video. Rendering stopped before upload."),
         ("Runner model output failed validation","The local AI response failed validation."),
