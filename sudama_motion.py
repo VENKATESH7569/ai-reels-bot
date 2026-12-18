@@ -1029,9 +1029,6 @@ def shot(a, u):
     finish()
 
 
-sudama_shot = shot
-
-
 def draw(s, t, w):
     global C, T
     T = t

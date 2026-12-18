@@ -1,4 +1,5 @@
 """Shared ten-shot blocking for the writer and the offline animation stage."""
+
 BOARDS = {
     "Krishna lifts Govardhana": "Rain lashes Vraja|Families run|The pasture floods|Cattle gather|Villagers ask Krishna|Krishna turns to the hill|Krishna reaches up|Krishna lifts Govardhana|Everyone shelters beneath it|Rain stops and Krishna lowers the hill",
     "Shiva drinks the poison": "Poison rises|The ocean darkens|Poison spreads|Sages retreat|They appeal to Shiva|Shiva listens|He gathers the poison|Shiva drinks|His throat turns blue|The air clears",
@@ -17,10 +18,13 @@ BOARDS = {
     "Shiva receives the Ganga": "Ganga rushes down|The land is at risk|Bhagiratha prays|Shiva responds|Ganga falls|Shiva catches Ganga in his locks|Water circles in the locks|Bhagiratha prays again|Shiva releases gentle streams|The river flows",
     "Kurma supports Mount Mandara": "The ocean churns|Mandara tilts|Both sides pull|The mountain sinks|The churning stalls|Kurma swims below|Kurma raises Mandara|The mountain steadies|The churning resumes|Kurma supports the turning peak",
 }
+
+
 def shot_order(title):
     if title not in BOARDS:
         return ""
     beats = BOARDS[title].split("|")
-    return "\nMatch each narration and image prompt to this exact shot order. Keep the opening question within these actions. " + " ".join(
-        f"{i}. {beat}." for i, beat in enumerate(beats, 1))
-
+    return (
+        "\nMatch each narration and image prompt to this exact shot order. Keep the opening question within these actions. "
+        + " ".join(f"{i}. {beat}." for i, beat in enumerate(beats, 1))
+    )

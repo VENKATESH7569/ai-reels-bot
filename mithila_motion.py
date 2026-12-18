@@ -156,7 +156,6 @@ def shot(i,u):
     g.C.restore()
     g.finish()
 
-g.shot=shot
 
 
 def load_take(root):
@@ -166,6 +165,7 @@ def load_take(root):
     ],"reels-slots/2026-12-18-evening")
 
 if __name__=="__main__":
+    g.shot=shot
     import video,publication
     root=Path("take")
     s=load_take(root)
