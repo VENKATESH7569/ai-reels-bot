@@ -14,6 +14,8 @@ def reason(log):
     if match:
         return "Illustration review failed for scene(s) "+match[1][:40].strip()+". Rendering stopped before upload."
     for pattern,message in [
+        ("Natural Telugu narration unavailable|outside natural tempo adjustment|expected 75 to 85 seconds",
+         "The narrator could not produce a safely timed 75–85 second video. Rendering stopped before upload."),
         ("Runner model output failed validation","The local AI response failed validation."),
         ("No usable character joints","The artwork had no reliable character poses to animate. The video was held for a fresh render."),
         ("slot already reserved","The slot is already reserved. Check existing posts before retrying."),
