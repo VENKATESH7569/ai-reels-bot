@@ -33,7 +33,7 @@ FONT = L["font"]
 VOICE_OVERRIDE = env("VOICE")             # optional: force one voice name
 VOICE_RATE = env("VOICE_RATE", "+0%")
 
-GEMINI_API_KEY = env("GEMINI_API_KEY")
+GEMINI_API_KEY = env("GEMINI_API_KEY") or env("GEMINI_API_KEY_2") or env("GEMINI_API_KEY_3")
 GEMINI_MODEL = env("GEMINI_MODEL")        # empty = auto-detect
 YOUTUBE_API_KEY = env("YOUTUBE_API_KEY")  # recommended: finds trending Shorts for inspiration
 PEXELS_API_KEY = env("PEXELS_API_KEY")

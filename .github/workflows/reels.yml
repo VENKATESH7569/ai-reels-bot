@@ -189,6 +189,8 @@ jobs:
         if: steps.slot.outputs.skip != 'true'
         env:
           PUBLISH_SLOT: ${{ inputs.slot || 'auto' }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YOUTUBE_ONLY: ${{ inputs.reviewed_run != '' && inputs.youtube_only == 'true' && 'true' || 'false' }}
           YT_DATA_API_KEY: ${{ secrets.YT_DATA_API_KEY }}

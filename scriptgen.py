@@ -3,6 +3,7 @@ from devotional import STYLE, REVEALS
 import json, os, random, re, time, requests
 from functools import lru_cache
 from config import *
+import gemini_pool
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 MODEL_OVERRIDE = os.environ.get("GEMINI_MODEL", "").strip()
@@ -39,7 +40,7 @@ def _call(model, body, read_timeout=65):
     url = f"{BASE}/models/{model}:generateContent"
     for attempt in range(3):
         try:
-            response = requests.post(url, params={"key": GEMINI_API_KEY}, json=body, timeout=(10,read_timeout))
+            response = gemini_pool.generate(url, GEMINI_API_KEY, body, read_timeout)
         except requests.RequestException as e:
             print(f"[gemini] {model}: {type(e).__name__}")
             return None
