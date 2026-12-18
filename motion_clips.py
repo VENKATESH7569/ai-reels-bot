@@ -321,10 +321,15 @@ def verify(script, scene, parts):
         "generationConfig": {
             "temperature": 0,
             "responseMimeType": "application/json",
-            "maxOutputTokens": 1024,
+            "maxOutputTokens": 4096,
+            "responseSchema": {
+                "type": "OBJECT",
+                "properties": {k: {"type": "BOOLEAN"} for k in keys},
+                "required": list(keys),
+            },
         },
     }
-    for model in scriptgen.discover_models()[:2]:
+    for model in scriptgen.discover_models()[:3]:
         response = scriptgen._call(model, body)
         if response is None or not response.ok:
             continue
@@ -343,6 +348,24 @@ def verify(script, scene, parts):
                 return all(obj[k] for k in keys)
         except (KeyError, TypeError, IndexError, ValueError):
             continue
+    import backup_ai
+
+    if parts and backup_ai.CF_ACCOUNT_ID and backup_ai.CF_API_TOKEN:
+        try:
+            verdict = backup_ai.generate(
+                instructions,
+                lambda obj: isinstance(obj, dict)
+                and all(isinstance(obj.get(k), bool) for k in keys),
+                0,
+                parts,
+            )
+            print(
+                "[clips] Workers AI review failed fields",
+                [k for k in keys if not verdict[k]],
+            )
+            return all(verdict[k] is True for k in keys)
+        except RuntimeError:
+            pass
     raise RuntimeError("Clip review unavailable")
 
 
@@ -428,7 +451,19 @@ def prepare(script, timings, folder):
                 length = min(seconds, raw)
                 parts = sample(path, length, poster)
                 digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
-                if digest in used or not verify(script, scene, parts):
+                if digest in used:
+                    continue
+                try:
+                    accepted = verify(script, scene, parts)
+                except RuntimeError:
+                    if saved:
+                        saved.parent.mkdir(exist_ok=True, parents=True)
+                        saved.write_bytes(Path(path).read_bytes())
+                        saved.with_suffix(".json").write_text(
+                            json.dumps(dict(url=source, license=license, sha256=digest))
+                        )
+                    raise
+                if not accepted:
                     continue
                 used.add(digest)
                 if choice in pool:
