@@ -86,7 +86,20 @@ def inspect(path, poster, frames):
 
 def render(script, timings, folder):
     title = script["topic_title"]
-    beats = BOARDS[title].split("|")
+    original = title in BOARDS
+    if original:
+        beats = BOARDS[title].split("|")
+    else:
+        from live_stage import compose
+
+        shots = [compose(sc["image_prompt"], script["central_deity"]) for sc in script["scenes"]]
+        if len(set(shots)) < 4 or not any(
+            script["central_deity"].lower() in shot.cast
+            or (script["central_deity"] == "Krishna" and "infant" in shot.cast)
+            for shot in shots
+        ):
+            raise ValueError("No distinct supported actions or central figure for new episode")
+        beats = [sc["image_prompt"] for sc in script["scenes"]]
     scenes = script["scenes"]
     if len(scenes) != len(timings) or not 10 <= len(scenes) <= 12:
         raise ValueError("Unsupported storyboard length")
@@ -95,11 +108,11 @@ def render(script, timings, folder):
     for i, (scene, seconds) in enumerate(zip(scenes, timings)):
         if not 0.4 <= seconds <= 30:
             raise ValueError("Invalid scene duration")
-        beat = round(i * 9 / (len(scenes) - 1))
+        beat = round(i * 9 / (len(scenes) - 1)) if original else i
         path = Path(folder) / f"source-{i}.mp4"
         poster = Path(folder) / f"clipref-{i}.jpg"
         print("[stage]", title, i + 1, beats[beat], flush=True)
-        frames = encode(title, beat, start, seconds, path)
+        frames = encode(title if original else shots[i], beat, start, seconds, path)
         inspect(path, poster, frames)
         scene["clip_source"] = dict(
             url="project:devotional_stage.py",

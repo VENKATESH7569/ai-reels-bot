@@ -66,3 +66,28 @@
 .copy p{white-space:pre-line;font-size:14px}
 @media(max-width:1050px){.slot .badges{flex-wrap:wrap;font-size:12px;gap:5px}.slot.illustrated{gap:12px;padding:17px}}
 @media(max-width:570px){.planned .info{max-height:none}.slot .story h3{font-size:16px}.slot.illustrated h2{font-size:25px}.watch{padding:8px;font-size:12px}.slot.illustrated{grid-template-columns:minmax(0,1fr) 32%}}
+.insights{padding:4px 0 14px}.insFilters,.insKpis,.insPanels,.insTable>*{display:grid;gap:15px;grid-template-columns:1fr 1fr 1fr 2fr auto;align-items:end}
+.insights label,.insights small,.insMeta,.insights p{display:block;color:var(--muted);font-size:13px;line-height:1.55}
+.insights label,.insights select,.insPanels>*{min-width:0}
+.insights select{position:static;appearance:auto;display:block;border:1px solid #393a48;border-radius:11px;padding:0 12px;color:#f4f4fd;background:#191a23;width:100%;height:46px;cursor:pointer;margin-top:6px;font-size:14px}
+.insights button.control{height:46px}.insMeta{margin:18px 0}
+.insKpis{grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}
+.insKpis article,.reportPane{padding:21px}.insKpis strong,.skipNumbers strong{display:block;font-size:clamp(23px,2vw,34px);font-weight:800;margin:10px 0;letter-spacing:-1px}
+.insKpis article:first-child{background:linear-gradient(125deg,#2f264b,#1c1b2b);border-color:#675392}
+.insPanels{grid-template-columns:1.3fr 1fr;align-items:stretch;margin-top:20px}.insights h2{margin:0 0 5px;font-size:19px}.reportPane small{overflow-wrap:anywhere}
+.skipNumbers,.insHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 14px}
+.skipNumbers>div:first-child strong{color:#56e5ca}.skipNumbers>div+div{text-align:right;color:#ff93b3}
+.splitBar{background:#ef759e;border-radius:9px;overflow:hidden}.splitBar i{display:block;height:14px;transform-origin:left;background:#49d5ba;animation:fillBar .45s ease-out}
+@keyframes fillBar{from{transform:scaleX(0)}}
+.insights .noReport{background:#111219;border:1px dashed #3d4052;border-radius:12px;padding:26px;line-height:1.65;margin:22px 0 2px}
+.ageList{margin:15px 0}.ageList div{display:grid;grid-template-columns:58px 1fr 55px;gap:12px;align-items:center;font-variant-numeric:tabular-nums;padding:5px 0}
+.ageList strong{text-align:right}.ageList meter{width:100%;height:17px}.ageList meter::-webkit-meter-bar{background:#302f40;border:none}.ageList meter::-webkit-meter-optimum-value{background:#b79aff}
+.insHead label{display:flex;gap:10px;align-items:center;white-space:nowrap}.insHead select{margin:0}
+.insTable>*{grid-template-columns:minmax(0,2.4fr) repeat(5,minmax(0,1fr));padding:16px 20px;width:100%;align-items:center;text-align:right;line-height:1.5;font-variant-numeric:tabular-nums}
+.insTable>div{font-size:13px;color:#babccc;background:#202129}.insTable span:first-child{text-align:left;overflow-wrap:anywhere}.insTable button{border-top:1px solid var(--border);transition:background .2s}.insTable button:hover{background:#282637}
+.retention{padding:14px 0}.retention input,.retention svg{width:100%;accent-color:var(--purple);margin:0}.retention input{min-height:44px;cursor:pointer}.retention output{color:#6aebd3}
+.insights :focus-visible{outline:2px solid var(--purple);outline-offset:-2px}
+@media(max-width:1000px){.insKpis{grid-template-columns:repeat(3,1fr)}.insFilters{grid-template-columns:repeat(3,minmax(0,1fr))}.insFilters label:last-of-type{grid-column:span 2}nav{gap:15px}}
+@media(max-width:760px){.insPanels{grid-template-columns:1fr}.insTable>*{grid-template-columns:1.7fr .8fr 1fr 1fr;padding:12px;gap:8px;font-size:12px}.insTable span:nth-child(4),.insTable span:nth-child(6){display:none}.insKpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.insKpis article{padding:15px}.insKpis article:first-child{grid-column:span 2}.insFilters{grid-template-columns:1fr 1fr;gap:10px}.insFilters label:last-of-type{grid-column:1/-1;grid-row:3}.insHead label{font-size:0;gap:0}.insHead select{max-width:130px}.insHead h2{font-size:17px}.insights .noReport{padding:16px}.insights label{max-width:100%}.insights select{font-size:16px;padding:0 7px}.insTable small{font-size:12px}}
+@media(max-width:570px){nav{gap:0;justify-content:space-between}nav a{font-size:12px;min-height:44px}nav a .icon{display:none}.insights .insHead select{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.splitBar i{animation:none}}

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReelScope • Creator dashboard</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=overview9"><script defer src="./config.js"></script><script defer src="./account.js?v=insights11"></script><script defer src="./preview.js?v=counts8"></script><script defer src="./app.js?v=direct12"></script></head>
+<title>ReelScope • Creator dashboard</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=insights20"><script defer src="./config.js"></script><script defer src="./account.js?v=insights20"></script><script defer src="./preview.js?v=counts8"></script><script defer src="./insights.js?v=insights20"></script><script defer src="./app.js?v=insights20"></script></head>
 <body class="locked">
 <section id="gate" class="card">
 <img src="./icon.svg" width="54" alt="">
@@ -10,11 +10,11 @@
 </section>
 <header><div class="wrap bar">
 <a href="#overview" class="brand"><img src="./icon.svg" alt="" width="34" height="34">ReelScope</a>
-<nav><a href="#overview" data-icon="grid">Overview</a><a href="#uploads" data-icon="library">Uploads</a><a href="#schedule" data-icon="calendar">Schedule</a></nav>
+<nav><a href="#overview" data-icon="grid">Overview</a><a href="#insights" data-icon="eye">Insights</a><a href="#uploads" data-icon="library">Uploads</a><a href="#schedule" data-icon="calendar">Schedule</a></nav>
 <button class="profile" id="profile" aria-label="Account"><i data-icon="grid"></i><span>Account</span></button>
 </div></header>
 <main class="wrap"><div class="heading"><div><h1 id="title">Channel overview</h1><div id="status" role="status">Checking uploads…</div></div>
-<div class="actions"><label id="dates" class="control"><i data-icon="calendar"></i><select id="range" aria-label="Date range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="1">Today</option><option value="0">All uploads</option></select><i data-icon="down"></i></label>
+<div class="actions"><label id="dates" class="control"><i data-icon="calendar"></i><select id="range" aria-label="Date range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="1">Today</option><option value="0">All uploads</option></select><i data-icon="down"></i></label>
 <button class="control" id="refresh" title="Refresh platform counts" aria-label="Refresh platform counts" data-icon="refresh"></button></div></div>
 <section id="connections" hidden class="card"></section><div id="body"></div>
 <footer hidden id="sources"></footer><footer id="foot"></footer></main>

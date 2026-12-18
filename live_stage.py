@@ -1,0 +1,251 @@
+"""Compile narrated scene descriptions into a constrained two-character stage."""
+
+import re
+from typing import NamedTuple
+from math import sin, pi
+import sudama_motion as g
+import surasa_motion as sea
+from sudama_motion import at, path, oval, line, dot, GOLD, LIGHT, actor
+
+
+class Shot(NamedTuple):
+    cast: tuple
+    location: str
+    gesture: str
+    prop: str
+
+
+def choice(text, rules, default):
+    return next((name for name, pattern in rules if re.search(pattern, text)), default)
+
+
+def compose(prompt, deity):
+    t = prompt.lower()
+    aliases = {
+        "yasoda": "mother",
+        "yashoda": "mother",
+        "devaki": "mother",
+        "queen": "mother",
+        "woman": "mother",
+        "vasudeva": "father",
+        "akrura": "sage",
+        "durvasa": "sage",
+        "dhruva": "boy",
+        "lankini": "guard",
+        "ambarisha": "king",
+        "nanda": "father",
+        "brahmin": "sage",
+        "guru": "sage",
+        "child": "boy",
+        "lakshmana": "prince",
+        "vanaras": "monkey",
+        "hanuma": "hanuman",
+        "sri rama": "rama",
+        "indra": "king",
+        "sri krishna": "krishna",
+        "demon": "guard",
+        "ravana": "king",
+        "devotee": "sage",
+        "narayana": "vishnu",
+    }
+    names = "rama hanuman sita shiva vishnu krishna balarama king mother father guard boy sage prince monkey".split()
+    found = re.findall(r"\b(" + "|".join(names + list(aliases)) + r")\b", t)
+    cast = list(dict.fromkeys(aliases.get(a, a) for a in found))
+    if deity.lower() in cast and cast.index(deity.lower()) >= 2:
+        cast[1] = deity.lower()
+    location = choice(
+        t,
+        [
+            ("sea", "river|ocean|water|lake|wave|bridge|flood|shore"),
+            ("palace", "hall|palace|gate|lanka|prison|city|throne|court"),
+            ("sky", "sky|heaven|cloud|flight"),
+        ],
+        "grove",
+    )
+    gesture = choice(
+        t,
+        [
+            ("pray", "pray|bow[s ]+in|kneel|meditat|folded|namaste|worship"),
+            ("leap", "leap|jump|fly|flies|soar|spring"),
+            ("embrace", "embrac|hug|reunit|cradle"),
+            ("walk", "walk|enter|approach|cross|journey|arrive|stride|runs|flee|chase"),
+            ("lift", "rais|lift|hold.*high|throw|pull|shake|break|strike|swing"),
+            ("give", "offer|give|present|touch|hand[s ]+over|return|receive|carry|bless|takes"),
+            ("look", "look|glance|gaze|see|appear|reveal|turn|shine"),
+        ],
+        "speak",
+    )
+    prop = choice(
+        t,
+        [
+            ("bridge", "bridge|boulder"),
+            ("fire", "fire|flame|burn"),
+            ("rope", "rope|binding|ties|mortar"),
+            ("pot", "pot|curd|butter"),
+            ("discus", "discus|chakra"),
+            ("conch", "conch"),
+            ("flute", "flute"),
+            ("trees", "trees|palm|grove"),
+            ("bow", r"arrow|bowstring|bow in|a bow\b"),
+            ("lotus", "lotus|flower"),
+            ("ring", "ring|jewel|gem"),
+            ("baby", "infant|baby|newborn"),
+            ("vision", "divine|vision|cosmic"),
+            ("fruit", "fruit|mango"),
+        ],
+        "",
+    )
+    if prop == "baby" and "krishna" in cast:
+        cast[cast.index("krishna")] = "infant"
+    return Shot(tuple(cast[:2] or (deity.lower(),)), location, gesture, prop)
+
+
+def draw(shot, i, u, v, w):
+    from devotional_stage import grove, cosmos, water
+    from mithila_motion import dhanush, flowers
+
+    cast, place, act, prop = shot
+    zoom = 1 + 0.06 * (v if i % 2 else 1 - v) + (0.16 if i in (1, 4, 8) else 0)
+    with at(270 * (1 - zoom), 332 * (1 - zoom), zoom):
+        if place in ("sea", "sky"):
+            sea.ocean(i % 5)
+            if prop == "bridge":
+                for j in range(12):
+                    oval(
+                        16 + 48 * j,
+                        583 + 9 * sin(j) + 93 * (1 - g.ease(3 * v - j / 6)),
+                        37,
+                        24,
+                        ("fed68c", "89504b", -24, 24),
+                    )
+            else:
+                water(272, 597, 0.45)
+        elif place == "palace":
+            g.background("hall")
+            g.courtyard()
+        else:
+            grove()
+        if prop == "vision":
+            cosmos(266, 244, 0.91)
+        if prop == "fire":
+            for j in range(21):
+                x = (j * 101) % 540
+                h = 243 + 62 * sin(j + g.T * 4)
+                path(
+                    ("ff4621", "fff89f", h, 610),
+                    (x - 53, 610),
+                    (x + 65, h + 58, x + 36 * w, h),
+                    (x + 72, 561),
+                    (x + 43, 612),
+                )
+        for j, who in enumerate(cast):
+            sign = 1 - 2 * j
+            x = 270 - sign * (115 if len(cast) > 1 else 0)
+            if act == "walk":
+                x -= sign * (1 - v) * 84
+            if act == "embrace":
+                x += sign * 72 * v
+            if act == "leap":
+                x += sign * (v - 0.5) * 117
+            scale = 0.9 if len(cast) > 1 else 1.03
+            if who in ("boy", "infant"):
+                scale = 0.55 if who == "boy" else 0.34
+            y = 632 - 397 * scale - 118 * sin(pi * u) * (act == "leap")
+            if who == "infant":
+                y -= 91
+            with at(x, y, scale, 0, sign):
+                if who in ("hanuman", "monkey"):
+                    fly = act == "leap"
+                    sea.hero(
+                        0,
+                        172,
+                        0.98,
+                        47 if fly else 5 * w,
+                        "fly" if fly else "bow" if act == "pray" else "stop",
+                    )
+                    continue
+                role = {
+                    "boy": "boy",
+                    "guard": "boy",
+                    "father": "boy",
+                    "shiva": "shiva",
+                    "prince": "boy",
+                    "king": "boy",
+                }.get(who)
+                skin = (
+                    "w"
+                    if who == "mother"
+                    else (
+                        "r"
+                        if who == "sita"
+                        else (
+                            "s"
+                            if who in ("sage", "boy", "father", "king", "guard", "prince", "balarama")
+                            else "k"
+                        )
+                    )
+                )
+                emphasis = g.ease(2 * u) if j == 0 else g.ease(2 * u - 0.7)
+                a = sin(pi * emphasis)
+                left = (-73, 168 + 21 * w)
+                right = (93, 131 + 26 * w)
+                if act == "lift":
+                    right = (110, 168 - 164 * emphasis)
+                if act == "give":
+                    right = (66 + 74 * emphasis, 161 - 58 * emphasis)
+                if act == "look":
+                    right = (95, 147 - 82 * v)
+                if act == "pray":
+                    left, right = (-10, 124), (10, 124)
+                if act == "embrace":
+                    right = (136, 154 - 61 * v)
+                if act == "walk":
+                    right = (72, 215)
+                if act == "leap":
+                    left, right = (-132, 68), (139, 51)
+                actor(
+                    skin,
+                    0,
+                    0,
+                    1,
+                    hands=(left, right),
+                    role=role,
+                    peacock=who in ("krishna", "infant"),
+                    walk=193 * v if act == "walk" else None,
+                    talk=act == "speak" and j == 0,
+                    eyes=act == "pray",
+                    nod=(14 * a if act == "pray" else 6 * w - 9 * emphasis),
+                )
+                if who in ("king", "guard", "balarama"):
+                    g.crown(False)
+                if j:
+                    continue
+                hx, hy = right
+                if prop == "lotus":
+                    g.lotus(hx, hy, 2.1)
+                if prop == "bow":
+                    dhanush(hx, hy, 0.62, 10 * w)
+                if prop == "ring":
+                    oval(hx, hy - 24, 20, 20, GOLD, 7)
+                if prop == "flute":
+                    line((-43, 31), (131, 57), 10, GOLD)
+                if prop == "discus":
+                    with at(hx, hy - 51, 1, g.T * 360):
+                        oval(0, 0, 42, 42, GOLD, 8)
+                        for j2 in range(10):
+                            with at(0, 0, 1, 36 * j2):
+                                line((0, 0), (0, 48), 4, LIGHT)
+                if prop == "conch":
+                    for k in range(6):
+                        oval(hx + k * 3, hy - 49 + 8 * k, 26 - 4 * k, 11, LIGHT)
+                if prop == "pot":
+                    oval(hx, hy - 22, 49, 43, "bf592e")
+                    oval(hx, hy - 57, 40, 12, LIGHT)
+                if prop == "fruit":
+                    dot(hx, hy - 21, 24, "ff9937")
+                if prop == "rope":
+                    for k in range(3):
+                        oval(0, 178 + 10 * k, 79 - 20 * v, 12, GOLD, 5)
+        if i == 9:
+            flowers(g.T)
+    g.finish()

@@ -520,7 +520,10 @@ def frame(title, i, u, t, width=720):
     g.T = t
     g.C.scale(width / 540, width / 540)
     v, w = ease(u), sin(t * 2.8)
-    if title == "Rama lifts the bow at Mithila":
+    if not isinstance(title,str):
+        from live_stage import draw
+        draw(title,i,u,v,w)
+    elif title == "Rama lifts the bow at Mithila":
         court.shot(i, u)
     elif title == "Hanuman meets Surasa":
         sea.shot(i, u)

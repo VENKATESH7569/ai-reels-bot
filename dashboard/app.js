@@ -153,9 +153,9 @@ function render(){
  if(!data)return
  refreshDetails()
  remember()
- page=(isOwner?['uploads','schedule']:['uploads']).includes(location.hash.slice(1))?location.hash.slice(1):'overview'
+ page=(isOwner?['insights','uploads','schedule']:['insights','uploads']).includes(location.hash.slice(1))?location.hash.slice(1):'overview'
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('selected',a.hash==='#'+page))
- $('title').textContent={overview:'Channel overview',uploads:'Uploads',schedule:'Schedule'}[page]
+ $('title').textContent={overview:'Channel overview',insights:'Audience insights',uploads:'Uploads',schedule:'Schedule'}[page]
  $('dates').hidden=page==='schedule'
  let days=+$('range').value,from=day(Date.now()-86400000*(days-1))
  rows=data.rows.filter(r=>new Date(r.date)<=new Date()&&(!days||day(r.date)>=from))
@@ -174,7 +174,8 @@ function render(){
    const cached=data.rows.some(r=>r.sources?.instagram0==='Windsor.ai')
    $('sources').textContent=descriptions.join('   /   ')+(cached?'. Some Instagram views come from Windsor.':'.')
  }
- $('body').innerHTML=page==='schedule'?schedule():page==='uploads'?library():allRows.length?overview(allRows):!isOwner&&!data.rows.length?'':'<p class="card empty">No uploads in this period. Try All uploads.</p>'
+ $('body').innerHTML=page==='insights'?insights(rows):page==='schedule'?schedule():page==='uploads'?library():allRows.length?overview(allRows):!isOwner&&!data.rows.length?'':'<p class="card empty">No uploads in this period. Try All uploads.</p>'
+ if(page==='insights')bindInsights()
  if(page==='schedule')showPosters()
  if(page==='uploads'){
  $('sort').value=sort;$('network').value=network

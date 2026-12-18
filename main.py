@@ -84,7 +84,10 @@ def main():
         else:
             import checkpoint
             episode = slot_episode(posted,os.getenv("PUBLISH_TAG"))
-            script = checkpoint.story(episode, LANGUAGE, lambda: scriptgen.write_standalone(plan["category"], episode, recent))
+            from episode_library import grounded
+            script = checkpoint.story(episode, LANGUAGE, lambda: scriptgen.write_standalone(plan["category"], grounded(episode), recent))
+            if episode.get("episode_id"):
+                script.update(episode_id=episode["episode_id"],central_deity=episode["deity"])
 
         if plan["kind"] != "standalone":
             act = state["active"]
@@ -174,11 +177,11 @@ def main():
         sys.exit("nothing was uploaded")
     series.after_post(state, plan, script)
     series.save(state)
-    posted.append({**pending, "topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
+    posted.append({**pending, "episode_id":script.get("episode_id"), "source":script.get("source"), "topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
                    "narration_hashes": narration_hashes, "frame_hashes": script["frame_hashes"],
                    "kind": plan["kind"], "category": script.get("category"), "platforms": done, "slot_tag": tag,
                    "run_id": os.environ.get("GITHUB_RUN_ID"), "time": int(time.time())})
-    json.dump(posted[-300:], open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    json.dump(posted, open(POSTED, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("PUBLISH_SLOT"):
         missing = {"youtube", "instagram"} - set(done)
         if solo or pending.get("instagram_container") or pending.get("instagram_queued"):
