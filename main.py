@@ -114,6 +114,8 @@ def main():
         if time.time() >= when.timestamp():
             raise RuntimeError("Missed staging deadline. Refusing an immediate upload.")
     if tag:
+        from publishing_slot import guard_request
+        guard_request(tag)
         repo = os.environ["GITHUB_REPOSITORY"]
         claim = subprocess.run(["gh", "api", "-X", "POST", f"repos/{repo}/git/refs", "-f",
                                 f"ref=refs/tags/{tag}", "-f", f"sha={uploaders.reservation_sha()}", "--silent"])

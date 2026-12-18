@@ -157,8 +157,11 @@ def deliver(path,script,tag,history,epoch):
     params=dict(video_url=url,caption=text,thumb_offset=int(script.get("cover_frame_ms",600)),
                 share_to_feed=True,is_ai_generated=True)
     wait_until(epoch-8)
+    from publishing_slot import guard_request
+    guard_request(tag)
     uploaders.reserve_instagram(tag)
     wait_until(epoch)
+    guard_request(tag)
     return client.publish(params)
 
 

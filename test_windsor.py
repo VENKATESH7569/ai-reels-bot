@@ -21,6 +21,7 @@ class WindsorTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             w.check_recent(feed,[],self.tag,"new")
 
+    @patch("publishing_slot.datetime",new=MagicMock(now=lambda tz: __import__("datetime").datetime.fromisoformat("2026-12-16T19:30:00+05:30")))
     @patch("uploaders.reserve_instagram")
     @patch("uploaders.host_video",return_value="https://example.invalid")
     @patch("windsor_publish.requests.get")

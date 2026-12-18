@@ -6,6 +6,19 @@ from datetime import datetime, timedelta
 from morning import IST, target, wait_until
 
 TIMES = ("04:00","05:00","06:00","07:25")
+GENERATION_TIMES = TIMES[:-1]   # 04:00, 05:00, 06:00 build attempts; 07:25 only audits
+
+# Windows (IST minutes) that reels.yml / morning.resolve / publishing_slot actually accept.
+# catchup() must never dispatch a run those gates would refuse.
+BATCH_START = 240               # 04:00, batch builds are refused earlier
+MORNING_BATCH_END = 420         # 07:00, morning.resolve cutoff for a batch morning build
+EVENING_RECOVERY_START = 420    # evening can be rebuilt (attempt=recovery) once the morning batch window is over
+EVENING_RECOVERY_END = 1080     # 18:00, latest start that can still be staged for the 19:30 release
+MORNING_RELEASE = 465           # 07:45, publishing_slot "morning" window opens (late, immediate publish)
+EVENING_RELEASE = 1170          # 19:30, publishing_slot "evening" window opens (late, immediate publish)
+LATE_MORNING_DEFAULT = "12:00"  # a missed morning reel is still published immediately until this time
+LATE_EVENING_DEFAULT = "21:20"  # a missed evening reel is still published immediately until this time
+RETRY_HOURS = 3                 # recovery/late builds are retried at most once per 3 hour bucket
 
 
 def instant(day, at):
@@ -36,6 +49,19 @@ def claim(repo, name):
         gh("api",f"repos/{repo}/git/ref/{ref}","--silent")
         return False
     return True
+
+
+def unclaim(repo, name):
+    """Release a dispatch claim whose workflow run was never started.
+
+    Only reels-batches/* (this scheduler's own bookkeeping) is ever removed. The
+    publishing tags reels-slots/* and instagram-publish/* are never touched.
+    """
+    try:
+        gh("api","-X","DELETE",f"repos/{repo}/git/refs/tags/reels-batches/{name}","--silent")
+        print("Released unused claim", name)
+    except Exception as exc:
+        print("::warning::Could not release claim", name, type(exc).__name__)
 
 
 def alert(repo, title, details):
@@ -109,6 +135,117 @@ def audit(repo, now, rows=None):
     return problems
 
 
+def _minutes(clock):
+    hour, minute = clock.split(":")
+    return int(hour)*60 + int(minute)
+
+
+def _limit(name, default):
+    """IST minute until which a late publish is allowed. Set the variable to off to disable."""
+    value = os.getenv(name, "").strip().lower() or default
+    return None if value in ("off", "false", "no", "0") else _minutes(value)
+
+
+def _inputs(**values):
+    return [arg for key, value in values.items() for arg in ("-f", f"{key}={value}")]
+
+
+def decide(now, rows, reserved=()):
+    """Return the dispatches that may be needed right now, in priority order, from the clock and saved receipts only.
+
+    Nothing here trusts that a particular cron event arrived on time. Every tick asks the same
+    question, so a delayed or dropped schedule event only postpones the answer.
+    """
+    local = now.astimezone(IST)
+    day = str(local.date())
+    minute = local.hour*60 + local.minute
+    missing = [slot for slot in check(day, rows)[0] if slot not in reserved]
+    if not missing:
+        return []
+    bucket = f"{local.hour//RETRY_HOURS:02d}"
+    attempt = next((t for t in reversed(GENERATION_TIMES) if _minutes(t) <= minute), None)
+    if BATCH_START <= minute < MORNING_BATCH_END and attempt:
+        # Same decision wake() makes: morning first, and the evening follows it when both are missing.
+        slot = missing[0]
+        return [dict(claim=f"{day}-{attempt.replace(':','')}", slot=slot, label=f"{attempt} attempt",
+                     args=_inputs(batch_day=day, slot=slot, dry_run="false", attempt=attempt,
+                                  follow_evening=str(len(missing) == 2).lower()))]
+    late_morning = _limit("LATE_MORNING_UNTIL", LATE_MORNING_DEFAULT)
+    late_evening = _limit("LATE_EVENING_UNTIL", LATE_EVENING_DEFAULT)
+    actions = []
+    for slot in missing:   # morning is listed first, so it gets the first claim
+        if slot == "morning":
+            if late_morning and MORNING_RELEASE <= minute < min(late_morning,EVENING_RELEASE):
+                actions.append(dict(claim=f"{day}-morning-late-{bucket}", slot=slot, label="late morning publish",
+                                    args=_inputs(slot=slot, dry_run="false", attempt="late", follow_evening="false")))
+        elif EVENING_RECOVERY_START <= minute < EVENING_RECOVERY_END:
+            actions.append(dict(claim=f"{day}-evening-recovery-{bucket}", slot=slot, label="evening recovery build",
+                                args=_inputs(batch_day=day, slot=slot, dry_run="false", attempt="recovery",
+                                             follow_evening="false")))
+        elif late_evening and EVENING_RELEASE <= minute < min(late_evening,1280):
+            actions.append(dict(claim=f"{day}-evening-late-{minute//30}", slot=slot, label="late evening publish",
+                                args=_inputs(slot=slot, dry_run="false", attempt="late", follow_evening="false")))
+    return actions
+
+
+def reserved_slots(repo, day, slots):
+    """Slots whose reels-slots tag already exists. reels.yml would skip them as duplicates anyway."""
+    held = set()
+    for slot in slots:
+        tag = f"reels-slots/{day}-{slot}"
+        refs = gh("api", f"repos/{repo}/git/matching-refs/tags/{tag}", "--jq", ".[].ref")
+        marker = f"instagram-publish/{tag}"
+        sent = gh("api", f"repos/{repo}/git/matching-refs/tags/{marker}", "--jq", ".[].ref")
+        if f"refs/tags/{tag}" in refs.splitlines() or f"refs/tags/{marker}" in sent.splitlines():
+            held.add(slot)
+    return held
+
+
+def catchup(repo, now, rows=None, dry_run=False):
+    """Idempotent reconciler. Safe to run on every tick, from any trigger, any number of times."""
+    local = now.astimezone(IST)
+    day = str(local.date())
+    rows = history(repo) if rows is None else rows
+    missing = check(day, rows)[0]
+    if not missing:
+        print(f"Both {day} videos are recorded. Nothing to do.")
+        return []
+    # A live render has no publish tag yet. Do not supersede its pending successor.
+    busy = gh("run","list","-R",repo,"--workflow","reels.yml","--branch","main",
+              "--limit","30","--json","status","--jq",
+              '.[] | select(.status!="completed" and .status!="waiting") | .status')
+    if busy:
+        print("Render already running or queued")
+        return []
+    held = reserved_slots(repo, day, missing)
+    plan = decide(local, rows, held)
+    if not plan:
+        print(f"{day} {local:%H:%M} IST: missing {missing}, reserved {sorted(held)}. No build is allowed now.")
+        return []
+    first = plan[0]
+    print(f"{day} {local:%H:%M} IST: {first['label']} for {first['slot']} (claim {first['claim']})")
+    if dry_run:
+        print("Dry run. Nothing dispatched. Candidates:", [a["claim"] for a in plan])
+        return plan
+    # At most one dispatch per tick, so reels.yml (one pending run per concurrency group) never drops one.
+    # Try candidates in priority order: a slot already claimed in this window must not starve the other.
+    for action in plan:
+        if not claim(repo, action["claim"]):
+            print("Already handled:", action["claim"])
+            continue
+        print(f"Dispatching {action['label']} for {action['slot']}")
+        try:
+            print(gh("workflow","run","reels.yml","--ref","main","-R",repo,*action["args"]))
+        except subprocess.CalledProcessError:
+            # Only release the scheduler tag after confirming there is no new active run.
+            if not gh("run","list","-R",repo,"-w","reels.yml","--limit","10",
+                      "--json","status","--jq",'.[]|select(.status!="completed")|.status'):
+                unclaim(repo, action["claim"])
+            raise
+        return [action]
+    return []
+
+
 def wake(repo,day,at):
     start = instant(day, at)
     if (start-datetime.now(IST)).total_seconds()>5*3600:
@@ -118,9 +255,12 @@ def wake(repo,day,at):
     if day!=str(now.date()) or (at!=TIMES[-1] and at not in dict(eligible(now,""))):
         print("Stale check skipped")
         return
-    if at!=TIMES[-1] and not claim(repo, day+"-"+at.replace(":","")):
+    name = day+"-"+at.replace(":","")
+    claimed = at!=TIMES[-1]
+    if claimed and not claim(repo, name):
         print("Already checked")
         return
+    dispatched = False
     try:
         # A waiting job's checkout can predate an earlier attempt by hours.
         rows = history(repo)
@@ -131,11 +271,16 @@ def wake(repo,day,at):
             print("Both releases prepared")
         elif missing:
             print("Prepare",missing)
+            dispatched = True  # a lost workflow response is ambiguous
             print(gh("workflow","run","reels.yml","--ref","main","-R",repo,
-                     "-f","batch_day="+day,"-f","slot="+missing[0],"-f","dry_run=false",
-                     "-f","attempt="+at,"-f","follow_evening="+str(len(missing)==2).lower()))
+                     *_inputs(batch_day=day, slot=missing[0], dry_run="false", attempt=at,
+                              follow_evening=str(len(missing)==2).lower())))
         else:
             print("Both videos already rendered. No generation.")
+    except Exception:
+        if claimed and not dispatched:
+            unclaim(repo, name)   # a failed lookup must not burn this attempt
+        raise
     finally:
         if at=="04:00":
             tomorrow = str(start.date()+timedelta(days=1))

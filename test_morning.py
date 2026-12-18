@@ -99,6 +99,7 @@ class MorningTests(unittest.TestCase):
         uploaders.upload_youtube("test.mp4",script)
         self.assertNotIn("publishAt",insert.call_args.kwargs["body"]["status"])
 
+    @patch("publishing_slot.datetime",new=MagicMock(now=lambda tz: __import__("datetime").datetime.fromisoformat("2026-12-15T07:45:00+05:30")))
     @patch.dict(os.environ, PUBLISH_TAG=tag, GITHUB_REPOSITORY="sample/test", GITHUB_SHA="abc")
     @patch("uploaders.requests.get")
     @patch("uploaders.requests.post")
