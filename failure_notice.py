@@ -7,6 +7,10 @@ from checks import gh, alert
 
 
 def reason(log):
+    if "RuntimeError: GPU quota unavailable" in log:
+        scenes=re.findall(r"\[clips\] scene (\d{1,2})\b",log)
+        stage=" on scene "+scenes[-1] if scenes else ""
+        return "Free GPU quota exhausted"+stage+". Upload held. Saved clips are rechecked on retry."
     missing_clip=re.search(r"No matching motion clip for scene ([0-9]+)",log)
     if missing_clip:
         return "No matching motion clip passed review for scene "+missing_clip[1][:2]+". Upload held."
@@ -16,6 +20,10 @@ def reason(log):
     match=re.search(r"Could not verify illustrations for scenes ([0-9, ]+)",log)
     if match:
         return "Illustration review failed for scene(s) "+match[1][:40].strip()+". Rendering stopped before upload."
+    # Ignore artifact upload and post-job cleanup, which can dwarf the traceback.
+    errors=list(re.finditer(r"(?:RuntimeError|ValueError|TypeError|##\[error\]Process completed)[^\n]*",log))
+    if errors:
+        log=log[:errors[-1].end()]
     for pattern,message in [
         ("GPU quota unavailable","Free video generation quota exhausted. No verified replacement clip available."),
         ("Clip review unavailable|Unverified motion scene","A motion clip could not be verified. Upload held."),
@@ -54,6 +62,25 @@ def notify(repo,slot,instagram=False):
         detail+=" GitHub has no error details available yet."
     platform="Instagram" if instagram else "YouTube and Instagram workflow"
     title=f"Posting failed | {platform} | {slot} IST"
-    if "clip" in detail.lower() or "quota" in detail.lower():
+    if detail and not detail.startswith("The job stopped without"):
         title+=" | "+detail.split(".")[0][:85]
     alert(repo,title,"**Reason** — "+detail+"\n\nCheck platform receipts before rerunning. A partial upload may already be live.")
+
+
+def replay(repo,run_id):
+    from datetime import datetime
+    from morning import IST
+    if not run_id.isdecimal():
+        raise ValueError("Expected numeric run ID")
+    run=json.loads(gh("api",f"repos/{repo}/actions/runs/{run_id}"))
+    match=re.fullmatch(r"Reel (\d{4}-\d{2}-\d{2})? (morning|evening) .+ publish",run["display_title"])
+    if (not match or run["path"]!=".github/workflows/reels.yml" or run["head_branch"]!="main"
+        or run["event"]!="workflow_dispatch" or run["conclusion"]!="failure"):
+        raise ValueError("Expected failed main publishing run")
+    day=match[1] or datetime.fromisoformat(run["created_at"].replace("Z","+00:00")).astimezone(IST).date()
+    os.environ["GITHUB_RUN_ID"]=run_id
+    notify(repo,f"{day} {match[2]}")
+
+
+if __name__=="__main__":
+    replay(os.environ["GITHUB_REPOSITORY"],os.environ["FAILED_RUN"])

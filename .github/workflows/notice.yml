@@ -1,0 +1,25 @@
+name: Recheck failed posting notice
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Failed Auto AI Reels run ID. Only check the notification.
+        required: true
+permissions:
+  actions: read
+  contents: read
+  issues: write
+jobs:
+  notice:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python3 failure_notice.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_RUN: ${{ inputs.run_id }}
