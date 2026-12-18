@@ -197,7 +197,6 @@ def shot(i,u):
             line((x,90+j*24),(x-110,106+j*24),2,'66ffe48c')
         hero(131+182*ease(u*2)+102*ease((u-.81)*6),424+bob-164*v,1.1+.23*sin(u*5),56+7*sin(3*t),'fly')
 
-g.shot=shot
 
 def frame(i,u,width=540):
     surface=sk.Surface(width,width*16//9)
@@ -263,6 +262,7 @@ def prepare(root, pins=None, slot="reels-slots/2026-12-18-morning"):
     return s
 
 if __name__=="__main__":
+    g.shot=shot
     import video,publication
     root=Path("take")
     s=prepare(root)

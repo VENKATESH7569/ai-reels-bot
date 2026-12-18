@@ -346,6 +346,8 @@ def concise_opening(scenes):
 
 
 def write_standalone(category, episode, recent):
+    from storyboards import shot_order
+    order = shot_order(episode["title"])
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
     repeat = episode.get("appearances", 0) > 0
@@ -354,7 +356,7 @@ def write_standalone(category, episode, recent):
                       "Trace a single cause and its consequence using a contrast between two images.",
                       "Explain the meaning of an object, place or name through the episode.")
         prompt += "\n" + approaches[(episode["appearances"] - 1) % len(approaches)]
-        prompt += " Use a new visual sequence, without adding characters or events."
+        prompt += " Use a fresh perspective within the assigned actions."
     prompt += (f"\nIdentify {episode['deity']} naturally when first introduced in the requested language. "
                "Begin the answer in scene two. Use a concise title naming the deity and event.")
     reveal = REVEALS.get(episode["title"])
@@ -374,7 +376,7 @@ def write_standalone(category, episode, recent):
     prompt += ("\nExactly 10 scenes. Use a single visible action and at most two foreground characters per image. "
                "Keep English image prompts under 22 words. Name each figure with a short defining visual trait. "
                "For unseen events show a place or object mentioned in narration. No multi-panel images. "
-               "Keep character descriptions under 15 words. After the first two short shots, use about 15 to 16 words per shot. Explain the motivation, turning point and aftermath without repetition.") + OPENING
+               "Keep character descriptions under 15 words. After the first two short shots, use about 15 to 16 words per shot. Explain the motivation, turning point and aftermath without repetition.") + OPENING + order
     def valid_story(candidate, *, fallback=False):
         if not _scenes_ok(candidate, 10, 12, 115, 155):
             return False
@@ -388,7 +390,7 @@ def write_standalone(category, episode, recent):
                 and cast_matches(candidate, candidate.get("characters"), episode))
 
     def compact_story(generate):
-        brief = (episode_brief(episode) + OPENING + f"""
+        brief = (episode_brief(episode) + OPENING + order + f"""
 Write an original {L['name']} devotional short for this episode. Build tension, finish with a concrete emotional consequence. Do not invent dialogue or events. Use exactly ten scenes and 128 to 140 spoken words total for an 80-second story.
 {f"Show {reveal[1]} in scene {reveal[0]}." if reveal else ""}
 Return one JSON object. Use these keys and no commentary:

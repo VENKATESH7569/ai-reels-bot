@@ -8,3 +8,4 @@ fonttools>=4.40
 numpy>=1.26
 onnxruntime>=1.20,<2
 opencv-python-headless>=4.10,<5
+skia-python==144.1

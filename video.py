@@ -196,7 +196,7 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         raise ValueError(f"Missing artwork in scene {i+1}")
     portrait = f"{WORK}/frame_{i}.jpg"
     portrait_frame(img, portrait)
-    scene["caption_bottom"] = portrait_caption_bottom(portrait)
+    scene["caption_bottom"] = 1634 if script.get("animation_engine")=="project-2d" else portrait_caption_bottom(portrait)
     scene["captions"]=[]
     plan = caption_plan(i, scene["narration"], dur, mood, scene["captions"], scene["caption_bottom"])
     badge = script.get("badge")
@@ -224,7 +224,7 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         scene["camera_renderer"]="verified-motion"
         inp,n_pic=["-i",str(src)],2
         base=(f"trim=duration={receipt['seconds']:.5f},setpts=(PTS-STARTPTS)*{dur/receipt['seconds']:.7f},"
-              f"fps={FPS},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1")
+              f"fps={FPS},tpad=stop_mode=clone:stop_duration=0.08,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1")
     elif os.path.normpath(img)==os.path.normpath(f"{WORK}/pose-{i}.png"):
         import kaliya_pipeline
         kaliya_pipeline.animate(script,i,moving,frames,FPS)
@@ -429,7 +429,19 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     lst = f"{WORK}/list.txt"
     open(lst, "w").write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
     joined = f"{WORK}/joined.mp4"
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
+    if os.getenv("REQUIRE_MOTION_CLIPS")=="1":
+        # Rebase decoded video and audio on one clock to remove per-file AAC
+        # priming and timestamp gaps. Preserve the short breathing pauses.
+        inputs = [v for clip in clips for v in ("-i",clip)]
+        graph = []
+        for j,clip in enumerate(clips):
+            graph.extend([f"[{j}:v]setpts=PTS-STARTPTS[v{j}]",
+                          f"[{j}:a]asetpts=PTS-STARTPTS[a{j}]"])
+        graph.append("".join(f"[v{j}][a{j}]" for j in range(n))+f"concat=n={n}:v=1:a=1[v][a]")
+        run(["ffmpeg","-y",*inputs,"-filter_complex",";".join(graph),
+             "-map","[v]","-map","[a]",*ENC,"-r",str(FPS),"-c:a","aac","-b:a","192k",joined])
+    else:
+        run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
     total = duration(joined)
     bed = pick_bed(script, starts, total)
     script["audio_mix"] = audio_mix.mix(joined, bed, out_path)

@@ -447,9 +447,9 @@ def crown(krishna):
     gem(4, -38, 9)
 
 
-def head(who, nod, talk, closed, peacock=True):
+def head(who, nod, talk, closed, peacock=True, role=None):
     k = who == "k"
-    old = who == "s"
+    old = who == "s" and role != "boy"
     woman = who in "rw"
     hi, lo = SKIN[who]
     hair = "e8dfce" if old else "21152e"
@@ -488,7 +488,7 @@ def head(who, nod, talk, closed, peacock=True):
             (56, 24, 36, 58, 13, 65),
             (-21, 65, -45, 34, -47, -28),
         )
-        features(who)
+        features("w" if role=="boy" else who)
         if woman:
             for side in [-1, 1]:
                 with at(5, -43, 1, 0, side):
@@ -502,7 +502,18 @@ def head(who, nod, talk, closed, peacock=True):
         else:
             path(LIGHT, (-2, -24), (2, -1, 12, 0, 16, -24), w=3)
             line((7, -24), (7, -11), 3, RUBY)
-        if who in "kr":
+        if role == "shiva":
+            dot(0,-80,37,hair)
+            for n in range(4):
+                oval(0,-68-n*9,42-n*3,9,"513542",3)
+            dot(29,-88,17,LIGHT)
+            dot(36,-94,16,hair)
+            for n in range(3):
+                line((-14,-14-6*n),(24,-14-6*n),3,LIGHT)
+            oval(6,-21,3,10,RUBY)
+        elif role in ("boy","vamana"):
+            dot(-17,-66,21,hair)
+        elif who in "kr":
             crown(k and peacock)
         blink = (
             0
@@ -604,6 +615,7 @@ def actor(
     reach_out=False,
     palm=None,
     peacock=True,
+    role=None,
 ):
     hi, lo = SKIN[who]
     k = who == "k"
@@ -717,7 +729,7 @@ def actor(
                 line((-48, 205), (48, 205), 1.7, LIGHT)
                 line((-48, 219), (48, 219), 1.7, HONEY)
                 gem(0, 213, 10)
-            head(who, nod, (0.5 + 0.5 * sin(T * 17)) if talk else 0, eyes, peacock)
+            head(who, nod, (0.5 + 0.5 * sin(T * 17)) if talk else 0, eyes, peacock, role)
             for i, p in zip([-1, 1], hands):
                 if p is not None:
                     if moving:

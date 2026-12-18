@@ -1,0 +1,115 @@
+"""Render the entire storyboard on CPU when the remote providers cannot finish it."""
+
+import hashlib
+import math
+import shutil
+import subprocess
+from pathlib import Path
+
+from storyboards import BOARDS
+
+
+def encode(title, beat, start, seconds, target, width=720, fps=24):
+    from devotional_stage import frame, sk
+
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        import imageio_ffmpeg
+
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+    frames = math.ceil(seconds * fps)
+    cmd = [
+        exe,
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "bgra",
+        "-s",
+        f"{width}x{width*16//9}",
+        "-r",
+        str(fps),
+        "-i",
+        "-",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "17",
+        "-pix_fmt",
+        "yuv420p",
+        str(target),
+    ]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        try:
+            for j in range(frames):
+                image = frame(title, beat, j / (frames - 1), start + j / fps, width)
+                if image.colorType() != sk.ColorType.kBGRA_8888_ColorType:
+                    raise ValueError("Unexpected pixel format")
+                proc.stdin.write(image.tobytes())
+        finally:
+            proc.stdin.close()
+    if proc.returncode:
+        raise RuntimeError("Animation encoder failed")
+    return frames
+
+
+def inspect(path, poster, frames):
+    import cv2
+    import numpy as np
+
+    video = cv2.VideoCapture(str(path))
+    last = None
+    changes = 0
+    try:
+        for j in range(frames):
+            ok, rgb = video.read()
+            if not ok:
+                raise ValueError("Incomplete character animation")
+            small = cv2.resize(rgb, (90, 160), interpolation=cv2.INTER_AREA)[15:121]
+            if small.mean() < 14 or small.std() < 9:
+                raise ValueError("Empty character frame")
+            if last is not None and np.mean(cv2.absdiff(last, small)) > 0.10:
+                changes += 1
+            if j == frames // 2 and not cv2.imwrite(str(poster), rgb):
+                raise ValueError("Missing animated poster")
+            last = small
+    finally:
+        video.release()
+    if changes < frames * 0.45:
+        raise ValueError("Insufficient motion in animated scene")
+
+
+def render(script, timings, folder):
+    title = script["topic_title"]
+    beats = BOARDS[title].split("|")
+    scenes = script["scenes"]
+    if len(scenes) != len(timings) or not 10 <= len(scenes) <= 12:
+        raise ValueError("Unsupported storyboard length")
+    posters = []
+    start = 0.0
+    for i, (scene, seconds) in enumerate(zip(scenes, timings)):
+        if not 0.4 <= seconds <= 30:
+            raise ValueError("Invalid scene duration")
+        beat = round(i * 9 / (len(scenes) - 1))
+        path = Path(folder) / f"source-{i}.mp4"
+        poster = Path(folder) / f"clipref-{i}.jpg"
+        print("[stage]", title, i + 1, beats[beat], flush=True)
+        frames = encode(title, beat, start, seconds, path)
+        inspect(path, poster, frames)
+        scene["clip_source"] = dict(
+            url="project:devotional_stage.py",
+            license="original",
+            sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+            seconds=seconds,
+            frames=frames,
+            action=beats[beat],
+        )
+        posters.append(str(poster))
+        start += seconds
+    script["animation_engine"] = "project-2d"
+    return posters
