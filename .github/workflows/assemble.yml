@@ -106,3 +106,31 @@ jobs:
           name: take
           path: take/
           retention-days: 3
+  surasa:
+    if: inputs.story == 'surasa' && github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      REQUIRE_MOTION_CLIPS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: python3 publishing_state.py load
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '50231678506'
+          github-token: ${{ github.token }}
+          name: take
+          path: take
+      - run: |
+          bash .github/install-media.sh libegl1 libgl1 ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
+          pip install skia-python==144.1 -r requirements.txt
+      - run: python -u surasa_motion.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: output/
+          retention-days: 3
+          if-no-files-found: error
