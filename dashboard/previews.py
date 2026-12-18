@@ -23,7 +23,7 @@ def artifact(repo, run):
         return subprocess.check_output(['gh','api',path],timeout=70,stderr=subprocess.DEVNULL)
     meta = json.loads(read(root))
     if (meta['head_repository']['full_name'] != repo or meta['head_branch'] != 'main'
-        or meta['path'] not in ('.github/workflows/reels.yml','.github/workflows/replace-review.yml')
+        or meta['path'] not in ('.github/workflows/reels.yml','.github/workflows/replace-review.yml','.github/workflows/assemble.yml')
         or meta['event'] not in ('schedule','workflow_dispatch')):
         raise ValueError('Unexpected source')
     files = json.loads(read(root+'/artifacts'))['artifacts']

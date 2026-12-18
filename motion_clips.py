@@ -43,6 +43,11 @@ def download(url, host, out):
 
 def direction(scene):
     shot = scene["image_prompt"].lower()
+    if "bow" in shot and "rama" in shot and "arrow" not in shot:
+        if "breaks" in shot or "snaps" in shot:
+            return "Rama braces his legs, draws the taut string, then recoils as the bow snaps at the grip. The halves separate and the court flinches."
+        if "lift" in shot or "rais" in shot:
+            return "Rama closes one hand around the middle grip, shifts his weight and raises the whole bow in one smooth arc. His gaze follows the grip. Keep both feet planted."
     if "surasa" in shot and ("emerg" in shot or "blocking" in shot):
         return (
             "Surasa surges upward from the sea and tilts her head to block the path. "
@@ -145,7 +150,7 @@ def animate_prompt(script, scene):
 
 def generate(scene, seconds, out):
     prompt = (
-        "Dynamic action sequence, cinematic 3D animation, realistic Indian epic. "
+        "Begin mid-action, cinematic Indian epic animation. Show weight transfer, consistent faces and natural finger contact, then a distinct expression in response. Keep hands and faces above the lower third. "
         + scene["image_prompt"][:450]
         + ". "
         + scene["movement"]

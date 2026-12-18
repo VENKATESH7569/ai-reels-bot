@@ -11,6 +11,8 @@ on:
         description: Saved artwork run ID or sudama for a drawn animation preview
       take_run:
         description: Optional prior Sudama narration run ID
+      private_confirmed:
+        description: Original Short ID after confirming Private in Studio (blank for preflight)
       candidates:
         required: false
         description: Replacement illustration run ID
@@ -148,7 +150,7 @@ jobs:
         with: {python-version: "3.11", cache: pip}
       - uses: actions/download-artifact@v4
         with:
-          run-id: '50263939275'
+          run-id: '50303438376'
           github-token: ${{ github.token }}
           name: take
           path: take
@@ -162,3 +164,34 @@ jobs:
           path: output/
           retention-days: 3
           if-no-files-found: error
+  replace-mithila:
+    if: inputs.story == 'replace-mithila' && github.actor == github.repository_owner && github.ref == 'refs/heads/main' && inputs.candidates == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.take_run }}
+          github-token: ${{ github.token }}
+          name: reel
+          path: output
+      - run: |
+          bash .github/install-media.sh ffmpeg
+          pip install -r requirements.txt
+      - run: python -u replace_mithila.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRE_MOTION_CLIPS: "1"
+          PUBLISH_TAG: reels-slots/2026-12-18-evening
+          REVIEW_RUN: ${{ inputs.take_run }}
+          REVIEW_HASH: ${{ inputs.picks }}
+          PRIVATE_CONFIRMED: ${{ inputs.private_confirmed }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
