@@ -60,6 +60,9 @@ def check(day, rows):
             problems.append(slot+" video missing")
             missing.append(slot)
             continue
+        if (row.get("youtube_video_id") and row.get("instagram_media_id")
+                and {"youtube","instagram"}.issubset(row.get("platforms",[]))):
+            continue
         when = row.get("youtube_publish_at")
         if not row.get("youtube_video_id") or not when or datetime.fromisoformat(when.replace("Z","+00:00")) != target(tag):
             problems.append(slot+" YouTube schedule unconfirmed")
@@ -68,13 +71,51 @@ def check(day, rows):
     return missing, problems
 
 
+def history(repo):
+    from publishing_state import branch
+    return json.loads(gh("api", f"repos/{repo}/contents/posted.json?ref={branch(repo)}",
+                         "-H", "Accept: application/vnd.github.raw+json"))
+
+
+def audit(repo, now, rows=None):
+    """Alert even when no reel workflow was dispatched. Never upload from this check."""
+    day = str(now.date())
+    if now < instant(day, TIMES[-1]):
+        return []
+    if rows is None:
+        rows = history(repo)
+    missing, problems = check(day, rows)
+    if problems:
+        reason = ". ".join(problems) + "."
+        if missing:
+            attempts = gh("api", f"repos/{repo}/git/matching-refs/tags/reels-batches/{day}-",
+                          "--jq", "length")
+            if attempts == "0":
+                reason += " No 04:00, 05:00 or 06:00 IST generation timer claimed the batch."
+            else:
+                reason += " Generation was attempted but preparation was not confirmed."
+        alert(repo, f"Posting failed | {day} IST | Preparation incomplete",
+              "**Reason** — " + reason + " Check the linked runs before retrying.")
+    for slot, deadline in (("morning","08:05"),("evening","19:50")):
+        if slot in missing or now < instant(day, deadline):
+            continue
+        row = next(r for r in reversed(rows) if r.get("slot_tag")==f"reels-slots/{day}-{slot}")
+        absent = [name for name, key in (("YouTube","youtube_video_id"),("Instagram","instagram_media_id"))
+                  if not row.get(key) or name.lower() not in row.get("platforms",[])]
+        if absent:
+            alert(repo, f"Posting unconfirmed | {day} {slot} IST",
+                  "**Reason** — Missing delivery receipt for " + " and ".join(absent)
+                  + ". Verify the profiles before retrying.")
+    return problems
+
+
 def wake(repo,day,at):
     start = instant(day, at)
     if (start-datetime.now(IST)).total_seconds()>5*3600:
         raise RuntimeError("Check GitHub environment wait timers")
     wait_until(start.timestamp())
     now = datetime.now(IST)
-    if at not in dict(eligible(now,"")) or day!=str(now.date()):
+    if day!=str(now.date()) or (at!=TIMES[-1] and at not in dict(eligible(now,""))):
         print("Stale check skipped")
         return
     if at!=TIMES[-1] and not claim(repo, day+"-"+at.replace(":","")):
@@ -82,12 +123,10 @@ def wake(repo,day,at):
         return
     try:
         # A waiting job's checkout can predate an earlier attempt by hours.
-        from publishing_state import branch
-        content = gh("api",f"repos/{repo}/contents/posted.json?ref={branch(repo)}","-H","Accept: application/vnd.github.raw+json")
-        missing, problems = check(day,json.loads(content))
+        rows = history(repo)
+        missing, problems = check(day,rows)
         if at == TIMES[-1]:
-            if problems:
-                alert(repo, f"Posting at risk | {day} IST | Preparation incomplete", "**Reason** — "+". ".join(problems)+". Check before reposting.")
+            if audit(repo, now, rows):
                 raise RuntimeError("Final preparation check failed")
             print("Both releases prepared")
         elif missing:
