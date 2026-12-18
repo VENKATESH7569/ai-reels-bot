@@ -293,3 +293,18 @@ class DeadlineTests(TestCase):
         for clock in ("21:20","21:21","23:59"):
             with self.assertRaises(RuntimeError):
                 publishing_slot.guard_request(tag,instant(DAY,clock))
+
+    @patch("checks.gh")
+    def test_resume_only_before_instagram_request(self,gh):
+        tag=f"refs/tags/reels-slots/{DAY}-morning"
+        record=dict(row("morning"),platforms=["youtube"],instagram_media_id=None,run_id="123")
+        def check():
+            return checks.resume_instagram("owner/project",instant(DAY,"09:30"),[record])
+        gh.side_effect=["completed",tag,""]
+        self.assertEqual(arguments(check()[0])["attempt"],"resume")
+        gh.side_effect=["completed",tag,tag.replace("tags/","tags/instagram-publish/")]
+        self.assertEqual(check(),[])
+        gh.side_effect=["in_progress"]
+        self.assertEqual(check(),[])
+        gh.side_effect=["completed",""]
+        self.assertEqual(check(),[])

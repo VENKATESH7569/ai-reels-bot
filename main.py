@@ -23,6 +23,10 @@ def main():
         subprocess.run(["gh", "run", "download", resume, "-n", "reel", "-D", "recovery"], check=True)
         with open("recovery/script.json", encoding="utf-8") as source:
             script = json.load(source)
+        if os.getenv("REQUIRE_MOTION_CLIPS")=="1" and (not script.get("scenes") or any(
+                sc.get("camera_renderer")!="verified-motion" or not sc.get("clip_source",{}).get("sha256")
+                for sc in script["scenes"])):
+            raise RuntimeError("Unverified motion scene")
         if script["display_title"] != record["title"]:
             raise RuntimeError("Saved video does not match the partial upload")
         if "cover_frame_ms" not in script:

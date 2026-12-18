@@ -201,15 +201,39 @@ def reserved_slots(repo, day, slots):
     return held
 
 
+def resume_instagram(repo, local, rows):
+    """Only resume a known YouTube upload when the Instagram write never started."""
+    day=str(local.date())
+    minute=local.hour*60+local.minute
+    if not MORNING_RELEASE <= minute < 1280:
+        return []
+    slot="evening" if minute>=EVENING_RELEASE else "morning"
+    tag=f"reels-slots/{day}-{slot}"
+    records=[r for r in rows if r.get("slot_tag")==tag]
+    if len(records)!=1:
+        return []
+    row=records[0]
+    if (row.get("platforms")!=["youtube"] or not row.get("youtube_video_id")
+        or row.get("instagram_media_id") or not str(row.get("run_id","")).isdigit()):
+        return []
+    if gh("api",f"repos/{repo}/actions/runs/{row['run_id']}","--jq",".status")!="completed":
+        return []
+    for prefix,expected in (("",True),("instagram-publish/",False)):
+        name=prefix+tag
+        refs=gh("api",f"repos/{repo}/git/matching-refs/tags/{name}","--jq",".[].ref")
+        if (f"refs/tags/{name}" in refs.splitlines())!=expected:
+            return []
+    return [dict(slot=slot,claim=f"{day}-{slot}-instagram-{minute//30}",
+                 label="resume Instagram only",args=_inputs(slot=slot,dry_run="false",attempt="resume"))]
+
+
 def catchup(repo, now, rows=None, dry_run=False):
     """Idempotent reconciler. Safe to run on every tick, from any trigger, any number of times."""
     local = now.astimezone(IST)
     day = str(local.date())
     rows = history(repo) if rows is None else rows
     missing = check(day, rows)[0]
-    if not missing:
-        print(f"Both {day} videos are recorded. Nothing to do.")
-        return []
+
     # A live render has no publish tag yet. Do not supersede its pending successor.
     busy = gh("run","list","-R",repo,"--workflow","reels.yml","--branch","main",
               "--limit","30","--json","status","--jq",
@@ -218,7 +242,7 @@ def catchup(repo, now, rows=None, dry_run=False):
         print("Render already running or queued")
         return []
     held = reserved_slots(repo, day, missing)
-    plan = decide(local, rows, held)
+    plan = resume_instagram(repo,local,rows) + decide(local, rows, held)
     if not plan:
         print(f"{day} {local:%H:%M} IST: missing {missing}, reserved {sorted(held)}. No build is allowed now.")
         return []
