@@ -155,14 +155,28 @@ jobs:
           key: scenes-v1-${{ env.PUBLISH_TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             scenes-v1-${{ env.PUBLISH_TAG }}-
+      - name: Restore a verified project script for recovery
+        if: github.ref == 'refs/heads/main' && vars.REQUIRE_MOTION_CLIPS == '1' && vars.RECOVERY_STORY_SLOT == env.PUBLISH_TAG && env.SAVE_SLOT_PROGRESS == '1' && steps.slot.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STORY_RUN: ${{ vars.RECOVERY_STORY_RUN }}
+          EXPECTED: ${{ vars.RECOVERY_STORY_SHA }}
+        run: |
+          [[ "$STORY_RUN" =~ ^[0-9]+$ && "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          gh run download "$STORY_RUN" -n progress -D "$RUNNER_TEMP/saved-story"
+          file="$RUNNER_TEMP/saved-story/story.json"
+          echo "$EXPECTED  $file" | sha256sum -c -
+          jq -e --arg tag "$PUBLISH_TAG" '.identity[0] == $tag and (.story.scenes | length >= 10)' "$file" >/dev/null
+          mkdir -p render-progress
+          cp "$file" render-progress/story.json
       - name: Cache local image model
-        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
+        if: vars.REQUIRE_MOTION_CLIPS != '1' && steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: hf-lcm-dreamshaper-v1
       - name: Install local image model (free backup, CPU)
-        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
+        if: vars.REQUIRE_MOTION_CLIPS != '1' && steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
         continue-on-error: true
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
@@ -192,6 +206,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           SAVE_IMAGE_QUOTA: "1"
           AUTO_CHARACTER_MOTION: "1"
+          REQUIRE_MOTION_CLIPS: ${{ vars.REQUIRE_MOTION_CLIPS }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           LANGUAGE: ${{ github.event.inputs.language || 'te' }}
           MODE: ${{ github.event.inputs.mode || 'auto' }}

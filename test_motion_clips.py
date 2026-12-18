@@ -1,0 +1,101 @@
+from pathlib import Path
+import tempfile, os, unittest
+from unittest.mock import patch, Mock
+import motion_clips as mc, failure_notice, publication
+
+
+class MotionTests(unittest.TestCase):
+    def setUp(self):
+        self.scene = dict(
+            image_prompt="Hanuman leaps", narration="a true test of a video"
+        )
+        self.s = dict(
+            topic_title="Hanuman meets Surasa",
+            characters={"Hanuman": "golden fur"},
+            scenes=[self.scene],
+        )
+
+    def test_remote_safety(self):
+        for url in [
+            "file:///etc/passwd",
+            "https://example.org.evil/clip",
+            "http://example.org/a",
+        ]:
+            with self.assertRaises(ValueError):
+                mc.download(url, "example.org", "unused")
+        self.assertIn(
+            "golden fur", mc.animate_prompt(self.s, self.scene)["image_prompt"]
+        )
+
+    @patch("motion_clips.requests.get")
+    def test_licensed_only(self, get):
+        info = dict(
+            extmetadata={"LicenseShortName": {"value": "CC0"}},
+            url="test",
+            descriptionurl="source",
+            size=20345,
+            height=1080,
+            mime="video/webm",
+        )
+        bad = dict(info, extmetadata={"LicenseShortName": {"value": "CC BY-NC"}})
+        get.return_value.json.return_value = {
+            "query": {"pages": [{"imageinfo": [bad, info]}]}
+        }
+        self.assertEqual(len(list(mc.commons("hanuman"))), 1)
+
+    @patch("scriptgen.discover_models", return_value=["mock"])
+    @patch("scriptgen._call")
+    def test_motion_guard(self, call, models):
+        import json
+
+        fields = dict.fromkeys(
+            (
+                "identity",
+                "action",
+                "body_motion",
+                "anatomy",
+                "composition",
+                "original_animation",
+            ),
+            True,
+        )
+        for val in [True, False, "true"]:
+            fields["body_motion"] = val
+            call.return_value.json.return_value = {
+                "candidates": [{"content": {"parts": [{"text": json.dumps(fields)}]}}]
+            }
+            if isinstance(val,bool):
+                self.assertEqual(mc.verify(self.s, self.scene, []), val)
+            else:
+                with self.assertRaisesRegex(RuntimeError, "review unavailable"):
+                    mc.verify(self.s, self.scene, [])
+
+    @patch("motion_clips.search", return_value=[])
+    @patch("motion_clips.subprocess.check_output", return_value=b"5.1")
+    @patch("motion_clips.sample", return_value=[{}])
+    @patch("motion_clips.verify", return_value=True)
+    @patch("motion_clips.wan", side_effect=ValueError("unavailable"))
+    @patch("motion_clips.generate")
+    def test_generated_and_cached(self, generate, wan, verify, sample, probe, search):
+        generate.side_effect = lambda scene, t, path: Path(path).write_bytes(b"test")
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "checkpoint.folder", return_value=Path(tmp)
+        ):
+            for _ in range(2):
+                self.assertEqual(len(mc.prepare(self.s, [5], tmp)), 1)
+            generate.assert_called_once()
+            self.assertEqual(verify.call_count, 2)
+            verify.return_value = False
+            with self.assertRaisesRegex(RuntimeError, "No matching motion clip"):
+                mc.prepare(self.s, [5], tmp)
+
+    @patch.dict(os.environ, REQUIRE_MOTION_CLIPS="1")
+    def test_hold(self):
+        self.scene["narration"] = " ".join(map(str, range(50)))
+        self.s.update(display_title="test", source="test")
+        with self.assertRaisesRegex(ValueError, "Unverified motion"):
+            publication.check(self.s, [], rendered=True)
+        self.assertIn(
+            "scene 2", failure_notice.reason("No matching motion clip for scene 2")
+        )
+        self.assertIn("quota", failure_notice.reason("GPU quota unavailable"))

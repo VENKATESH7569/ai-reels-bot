@@ -214,7 +214,18 @@ def make_clip(i, n_scenes, script, scene, img, audio):
     import depth_camera
     move=scene.get("camera") or random.choice(["zoom_in","zoom_out","pan_left","pan_right"])
     moving=f"{WORK}/depth_{i}.mp4"
-    if os.path.normpath(img)==os.path.normpath(f"{WORK}/pose-{i}.png"):
+    if os.getenv("REQUIRE_MOTION_CLIPS")=="1":
+        import hashlib
+        from pathlib import Path
+        src=Path(WORK)/f"source-{i}.mp4"
+        receipt=scene["clip_source"]
+        if hashlib.sha256(src.read_bytes()).hexdigest()!=receipt["sha256"]:
+            raise RuntimeError("Clip checksum mismatch")
+        scene["camera_renderer"]="verified-motion"
+        inp,n_pic=["-i",str(src)],2
+        base=(f"trim=duration={receipt['seconds']:.5f},setpts=(PTS-STARTPTS)*{dur/receipt['seconds']:.7f},"
+              f"fps={FPS},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1")
+    elif os.path.normpath(img)==os.path.normpath(f"{WORK}/pose-{i}.png"):
         import kaliya_pipeline
         kaliya_pipeline.animate(script,i,moving,frames,FPS)
         scene["camera_renderer"]="articulated"
@@ -384,7 +395,11 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
                                       if (ref:=art_reference.match(script,sc))})
     cache=checkpoint.art(script) if reviewed_frames is None else None
     imgs = reviewed_frames
-    if imgs is None:
+    if os.getenv("REQUIRE_MOTION_CLIPS")=="1":
+        import motion_clips
+        script["visual_references"]=[]
+        imgs=motion_clips.prepare(script,[duration(a)+.05 for a in audios],WORK)
+    elif imgs is None:
         imgs = kaliya_pipeline.artwork(script,WORK) or images.generate_all(script,seed,WORK)
     if len(imgs)!=n or not all(images.usable(path) for path in imgs):
         raise ValueError("Expected a usable illustration for each narration line")
@@ -404,7 +419,11 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
             cue["startMs"] += round(t*1000)
             cue["endMs"] = min(round(end*1000),cue["endMs"]+round(t*1000))
         t=end
-    if os.getenv("AUTO_CHARACTER_MOTION")=="1":
+    if os.getenv("REQUIRE_MOTION_CLIPS")=="1":
+        if any(sc.get("camera_renderer")!="verified-motion" for sc in scenes):
+            raise RuntimeError("Unverified motion scene")
+        script["animated_scene_count"]=len(scenes)
+    elif os.getenv("AUTO_CHARACTER_MOTION")=="1":
         import story_motion
         script["animated_scene_count"]=story_motion.require_motion(scenes,cache)
     lst = f"{WORK}/list.txt"
