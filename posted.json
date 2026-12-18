@@ -1294,7 +1294,6 @@
   "youtube_publish_at": "2026-12-18T14:00:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "2169980b223b3e7be93196146e646b5b67df54972c84ed74f99635b37d1f1785",
-  "instagram_queued": true,
   "topic": "Rama lifts the bow at Mithila",
   "title": "ఐదు వేల మంది తెచ్చిన శివధనుస్సును శ్రీరాముడు ఒక్కడే ఎలా ఎత్తాడు?",
   "narration_hashes": [
@@ -1431,12 +1430,14 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-18-evening",
   "run_id": "50304428079",
   "time": 1797586361,
   "superseded_youtube_id": "1B6NRWUQEEY",
-  "release_run_id": "50266981066"
+  "release_run_id": "50266981066",
+  "instagram_media_id": "18586709965075815"
  }
 ]
