@@ -236,13 +236,17 @@ def wan(script, scene, seconds, out):
         + base64.b64encode(r.content).decode()
     )
     # Extend longer actions using the prior segment's last frame for continuity.
+    # Wan accepts at most 5s. Pair two continuous generations per 10s shot.
     count = math.ceil(seconds / 5)
-    if count > 3:
+    if count > 6:
         raise ValueError("Scene too long for continuous motion")
     streams = []
     for i in range(count):
         part = Path(out).with_suffix(f".part{i}.mp4")
-        wan_segment(data, shot + ". " + direction(scene), seconds / count, part)
+        phase = (f" Movement {i+1} of {count}. Continue from the exact starting pose, "
+                 "same character, scale, costume and lighting. No reset or cut. "
+                 + ("Resolve the action." if i+1 == count else "Keep the action in progress."))
+        wan_segment(data, shot + ". " + direction(scene) + phase, seconds / count, part)
         streams.extend(["-i", str(part)])
         if i + 1 < count:
             jpg = ff(
@@ -528,7 +532,7 @@ def verify(script, scene, parts):
     raise RuntimeError("Clip review unavailable")
 
 
-def prepare(script, timings, folder):
+def remote_clips(script, timings, folder):
     """No image fallback. Each approved video is rendered with only the project's audio."""
 
     def duration(path):
@@ -603,7 +607,7 @@ def prepare(script, timings, folder):
                     url, host, source, license = choice
                     download(url, host, path)
                 raw = duration(path)
-                if raw < seconds * 0.68:
+                if raw < seconds * 0.85:
                     continue
                 length = min(seconds, raw)
                 parts = sample(path, length, poster)
@@ -654,3 +658,37 @@ def prepare(script, timings, folder):
         else:
             raise RuntimeError(f"No matching motion clip for scene {i+1}")
     return posters
+
+
+class RemoteDeadline(Exception):
+    """Leave enough time for the CPU renderer on the Linux runner."""
+
+
+def prepare(script, timings, folder):
+    import signal
+    import threading
+    from storyboards import BOARDS
+    if script.get("topic_title") not in BOARDS or not 10 <= len(script["scenes"]) <= 12:
+        return remote_clips(script, timings, folder)
+
+    def expired(*_):
+        raise RemoteDeadline()
+
+    alarm = (hasattr(signal,"SIGALRM") and threading.current_thread() is threading.main_thread()
+             and signal.getitimer(signal.ITIMER_REAL) == (0,0))
+    try:
+        if alarm:
+            prior = signal.signal(signal.SIGALRM, expired)
+            signal.alarm(480)
+        return remote_clips(script,timings,folder)
+    except (RemoteDeadline, RuntimeError, ValueError, requests.RequestException,
+            subprocess.SubprocessError, OSError, KeyError, TypeError, IndexError) as exc:
+        print("[clips] Using full original 2D storyboard after",type(exc).__name__,flush=True)
+    finally:
+        if alarm:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM,prior)
+
+    # Keep one visual style. No rejected or partially generated clips enter the cut.
+    import cloud_animation
+    return cloud_animation.render(script,timings,folder)
