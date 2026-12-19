@@ -15,6 +15,8 @@ def load_posted():
 def main():
     if not GEMINI_API_KEY:
         sys.exit("GEMINI_API_KEY missing")
+    if DRY_RUN and os.getenv("GITHUB_REF") == "refs/heads/preview/matsya-19":
+        os.environ["PUBLISH_TAG"] = "reels-slots/2026-12-19-morning"
     posted = load_posted()
     resume = os.environ.get("RESUME_RUN")
     if resume:
