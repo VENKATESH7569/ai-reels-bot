@@ -1445,7 +1445,6 @@
   "youtube_publish_at": "2026-12-19T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "3aef00c44aa5bc27fe7150a5f6fb5849ac95e2dd10bd877a4828636eb6114150",
-  "instagram_queued": true,
   "episode_id": null,
   "source": "Bhagavata Purana 10.8",
   "topic": "Krishna shows Yashoda the universe",
@@ -1594,11 +1593,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-19-evening",
   "run_id": "50404618152",
-  "time": 1797634580
+  "time": 1797634580,
+  "instagram_media_id": "17919623508558638"
  },
  {
   "youtube_video_id": "q01oxYjpRHo",
