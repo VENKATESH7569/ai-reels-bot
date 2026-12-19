@@ -16,9 +16,9 @@ jobs:
         env:
           API: ${{ vars.REELSCOPE_API }}
           KEY: ${{ secrets.REELSCOPE_PUBLISH_KEY }}
-          CLIENT: ${{ secrets.YT_CLIENT_ID }}
-          SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          REFRESH: ${{ secrets.YT_REFRESH_TOKEN }}
+          CLIENT: ${{ secrets.YT_ANALYTICS_CLIENT_ID || secrets.YT_CLIENT_ID }}
+          SECRET: ${{ secrets.YT_ANALYTICS_CLIENT_SECRET || secrets.YT_CLIENT_SECRET }}
+          REFRESH: ${{ secrets.YT_ANALYTICS_REFRESH_TOKEN || secrets.YT_REFRESH_TOKEN }}
           SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           python - <<'PY'
@@ -38,9 +38,10 @@ jobs:
               result=requests.get("https://www.googleapis.com/youtube/v3/videos",params=dict(id=",".join(ids),part="status"),headers={"Authorization":"Bearer "+token},timeout=20)
               print("YouTube response",result.status_code,flush=True)
               statuses={v["id"]:v["status"] for v in result.json().get("items",[])}
-              if result.status_code==403:
-                  print("::warning::YouTube status read denied. Check visibility and schedule in Studio.")
-              for i,v in enumerate(ids if result.status_code!=403 else []):
+              if not result.ok:
+                  print("::error::YouTube schedule could not be confirmed with the read credential.")
+                  ok=False
+              for i,v in enumerate(ids if result.ok else []):
                   s=statuses.get(v,{})
                   print("Original" if i else "Scheduled",s.get("privacyStatus"),s.get("publishAt"),s.get("uploadStatus"),flush=True)
                   ok &= s.get("privacyStatus")=="private" and s.get("publishAt")== (None if i else r["youtube_publish_at"])
@@ -55,6 +56,6 @@ jobs:
                   raw=AESGCM(base64.b64decode(a["key"])).decrypt(base64.b64decode(a["iv"]),b.content,None)
                   assert hashlib.sha256(raw).hexdigest()==a["digest"]
                   if name=="video":assert a["digest"]==r["video_sha256"]
-              print("Verified scheduled date, video checksum and cover",flush=True)
+              print("Verified dashboard date, video checksum and cover",flush=True)
           assert ok,"Check YouTube permissions or schedule"
           PY

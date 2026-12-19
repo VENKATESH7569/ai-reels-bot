@@ -1,4 +1,14 @@
-# Daily character animation
+# Daily character animation – shadow theatre
+
+The hosted daily batch prepares both Telugu episodes on GitHub Actions. Preparation windows are 04:00, 05:00 and 06:00 IST. The intended release times are 07:45 and 20:00 IST. These jobs work with the laptop off. Keep DAILY_BATCH_ENABLED enabled and platform and Gemini credentials current. Slot reservations and separate Instagram publishing tags guard against duplicates. Check the publishing-state branch and platform status before retrying an uncertain upload.
+
+The reels.yml render step sets REQUIRE_MOTION_CLIPS=1 and SHADOW_THEATRE=1. The project draws animated actors in ink and gold, including a custom Narasimha sequence with a procedurally drawn pillar. The 16 built-in stories have scripted choreography. Additional stories use live_stage to interpret supported actors, settings, props and actions. Different stories may reuse movements. This path needs no Pinterest access, private artwork or local GPU.
+
+Telugu devotional narration uses Gemini Achird on every attempt. If narration or motion checks fail, inspect the run before retrying. The scheduler can retry missing work. Existing prepared videos keep their original audio and frames.
+
+For a non-publishing check, run reels.yml with dry_run=true, mode=auto and language=te. Download the reel artifact and check the scene timing, narration and motion. Run python -m unittest test_shadow_stage test_narration test_cloud_animation for local coverage.
+
+## Optional legacy illustration motion
 
 GitHub Actions installs requirements-motion.txt for new renders and enables AUTO_CHARACTER_MOTION. The CPU renderer in story_motion.py estimates poses, separates visible parts and rotates them around detected joints. Results vary by illustration. A shot can have only a head turn or use camera motion when the pose is unclear. A video with zero articulated shots fails before upload. The next batch attempt can regenerate up to three illustrations. Replaying an already prepared file preserves its original frames.
 

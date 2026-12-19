@@ -38,6 +38,7 @@ permissions:
   actions: read
 jobs:
   make-and-post:
+    if: inputs.dry_run == 'true' || github.ref == 'refs/heads/main'
     concurrency: reels
     outputs:
       tag: ${{ steps.queue.outputs.tag }}
@@ -211,7 +212,8 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           SAVE_IMAGE_QUOTA: "1"
           AUTO_CHARACTER_MOTION: "1"
-          REQUIRE_MOTION_CLIPS: ${{ vars.REQUIRE_MOTION_CLIPS }}
+          REQUIRE_MOTION_CLIPS: "1"
+          SHADOW_THEATRE: "1"
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           LANGUAGE: ${{ github.event.inputs.language || 'te' }}
           MODE: ${{ github.event.inputs.mode || 'auto' }}

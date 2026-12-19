@@ -1,6 +1,7 @@
 """Render the entire storyboard on CPU when the remote providers cannot finish it."""
 
 import hashlib
+import os
 import math
 import shutil
 import subprocess
@@ -12,6 +13,9 @@ from storyboards import BOARDS
 def encode(title, beat, start, seconds, target, width=720, fps=24):
     from devotional_stage import frame, sk
 
+    theatre = os.getenv("SHADOW_THEATRE") == "1"
+    if theatre:
+        from shadow_stage import frame
     exe = shutil.which("ffmpeg")
     if not exe:
         import imageio_ffmpeg
@@ -103,6 +107,9 @@ def render(script, timings, folder):
     scenes = script["scenes"]
     if len(scenes) != len(timings) or not 10 <= len(scenes) <= 12:
         raise ValueError("Unsupported storyboard length")
+    theatre = os.getenv("SHADOW_THEATRE") == "1"
+    if theatre:
+        script["animation_style"] = "shadow-theatre"
     posters = []
     start = 0.0
     for i, (scene, seconds) in enumerate(zip(scenes, timings)):
@@ -112,10 +119,14 @@ def render(script, timings, folder):
         path = Path(folder) / f"source-{i}.mp4"
         poster = Path(folder) / f"clipref-{i}.jpg"
         print("[stage]", title, i + 1, beats[beat], flush=True)
-        frames = encode(title if original else shots[i], beat, start, seconds, path)
+        subject = title if original else shots[i]
+        if original and theatre:
+            from shadow_stage import portion
+            subject = portion(title, i, timings, beat)
+        frames = encode(subject, beat, start, seconds, path)
         inspect(path, poster, frames)
         scene["clip_source"] = dict(
-            url="project:devotional_stage.py",
+            url="project:shadow_stage.py" if theatre else "project:devotional_stage.py",
             license="original",
             sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             seconds=seconds,

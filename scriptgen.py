@@ -421,12 +421,16 @@ Avoid these titles: {_recent(recent[-4:])}""")
             obj["instagram_hook"]=obj["scenes"][0]["narration"]
             return True
         return generate(brief,adapt,0.55)
-    import matsya_story
+    import matsya_story, ganga_story, ring_story
     if (LANGUAGE == "te" and episode["title"] == matsya_story.TITLE and not repeat
             and os.getenv("PUBLISH_TAG") == "reels-slots/2026-12-19-morning"):
         d = matsya_story.story()
         if not valid_story(d):
             raise ValueError("Matsya script failed story validation")
+    elif LANGUAGE == "te" and episode["title"] in (ganga_story.TITLE, ring_story.TITLE) and not repeat:
+        d = (ganga_story if episode["title"] == ganga_story.TITLE else ring_story).story()
+        if not valid_story(d):
+            raise ValueError("Storyboard script failed story validation")
     else:
         d = gemini_json(prompt, valid_story, backup=compact_story)
     for scene in d["scenes"]:

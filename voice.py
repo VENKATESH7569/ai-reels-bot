@@ -45,11 +45,18 @@ def narration_text(scenes):
         parts.append(t)
     return "\n".join(parts)
 
+def narrator(mood, gender):
+    # Script generators can change gender between stories. Keep one channel voice.
+    if LANGUAGE == "te" and mood == "devotional":
+        return "Achird"
+    return env("GEMINI_NARRATOR") or VOICES.get((mood, gender), "Charon")
+
+
 # ------------------------------------------------------------------ Gemini TTS
 def gemini_tts(text, mood, gender, out_wav, reveal=None, target=None):
     if not GEMINI_API_KEY:
         return False
-    voice = env("GEMINI_NARRATOR") or VOICES.get((mood, gender), "Charon")
+    voice = narrator(mood, gender)
     profile, notes = DIRECTION.get(mood, DIRECTION["warm"])
     if reveal:
         notes += (f" Build quiet tension. Pause briefly just before this moment: {reveal[1]}. "
@@ -205,9 +212,9 @@ def make_voice(script, outdir):
             out=f"{outdir}/clean_{i}.wav"
             voice_fx(raw,out,mood)
             paths.append(out)
-        script["narrator"]=env("GEMINI_NARRATOR") or VOICES.get((mood,gender),"Charon")
+        script["narrator"]=narrator(mood, gender)
         return paths
-    if LANGUAGE=="te" and mood=="devotional" and not VOICE_OVERRIDE:
+    if LANGUAGE=="te" and mood=="devotional":
         raise RuntimeError("Natural Telugu narration unavailable or mistimed. Retry before publishing.")
     script["narrator"]=VOICE_OVERRIDE or L["voices"][gender]
     print("[tts] falling back to Edge voices")

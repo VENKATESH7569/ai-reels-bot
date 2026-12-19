@@ -388,6 +388,8 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     n = len(scenes)
     print(f"[video] mood={mood} scenes={n} seed={seed}")
     audios = paced_voice(script)
+    if os.getenv("SHADOW_THEATRE") == "1" and LANGUAGE == "te" and script.get("narrator") != "Achird":
+        raise RuntimeError("Achird narration required for scheduled Telugu stories")
     import kaliya_pipeline
     import checkpoint
     import art_reference
@@ -401,6 +403,8 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
         imgs=motion_clips.prepare(script,[duration(a)+.05 for a in audios],WORK)
     elif imgs is None:
         imgs = kaliya_pipeline.artwork(script,WORK) or images.generate_all(script,seed,WORK)
+    if os.getenv("SHADOW_THEATRE") == "1" and script.get("animation_style") != "shadow-theatre":
+        raise RuntimeError("Missing shadow theatre animation")
     if len(imgs)!=n or not all(images.usable(path) for path in imgs):
         raise ValueError("Expected a usable illustration for each narration line")
     script["frame_hashes"] = publication.frames(imgs)
