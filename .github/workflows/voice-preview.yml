@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: |
-          bash .github/install-media.sh ffmpeg
+          bash .github/install-media.sh ffmpeg fonts-noto-core
           pip install requests edge-tts numpy fonttools cryptography
       - name: Record narration only
         env:
