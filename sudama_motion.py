@@ -447,11 +447,20 @@ def crown(krishna):
     gem(4, -38, 9)
 
 
+def actor_palette(who):
+    if SHADOW_MODE:
+        return ("482131", "140f1e")
+    return SKIN[who]
+
+
+SHADOW_MODE = False
+
+
 def head(who, nod, talk, closed, peacock=True, role=None):
     k = who == "k"
     old = who == "s" and role != "boy"
     woman = who in "rw"
-    hi, lo = SKIN[who]
+    hi, lo = actor_palette(who)
     hair = "e8dfce" if old else "21152e"
     with at(0, 0, 1, nod + 2 * sin(2 * T)):
         if k:
@@ -482,7 +491,7 @@ def head(who, nod, talk, closed, peacock=True, role=None):
                     gem(0, 3, 4)
                     dot(0, 29, 5, LIGHT)
         path(
-            ("d5f3ff" if k else "ffe2ac", hi, lo, 14, -7, 65),
+            ("633140" if SHADOW_MODE else ("d5f3ff" if k else "ffe2ac"), hi, lo, 14, -7, 65),
             (-47, -28),
             (-33, -55, 41, -60, 49, -21),
             (56, 24, 36, 58, 13, 65),
@@ -569,7 +578,7 @@ def head(who, nod, talk, closed, peacock=True, role=None):
 
 
 def limb(who, side, target, reach_out=False, palm=None):
-    hi, lo = SKIN[who]
+    hi, lo = actor_palette(who)
     a = (side * 52, 96)
     b, target = hinge(a, target, 78, 1 if reach_out else -side)
     x, y = target
@@ -617,7 +626,7 @@ def actor(
     peacock=True,
     role=None,
 ):
-    hi, lo = SKIN[who]
+    hi, lo = actor_palette(who)
     k = who == "k"
     old = who == "s"
     woman = who in "wr"

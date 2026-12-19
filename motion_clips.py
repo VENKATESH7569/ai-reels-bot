@@ -668,6 +668,9 @@ def prepare(script, timings, folder):
     import signal
     import threading
     from storyboards import BOARDS
+    if os.getenv("SHADOW_THEATRE") == "1":
+        import cloud_animation
+        return cloud_animation.render(script, timings, folder)
     if script.get("storyboard_only") and script.get("topic_title") == "Matsya guides the boat":
         import cloud_animation
         return cloud_animation.render(script, timings, folder)
