@@ -1,42 +1,58 @@
-name: Preview new narration
+name: Private Achird take
 on:
   workflow_dispatch:
     inputs:
       source:
-        description: Original reel workflow run ID
         required: true
+        type: string
       narrator:
-        type: choice
-        options: [Achird, Aoede, Charon, Sulafat]
+        type: string
 permissions:
   contents: read
-  actions: read
 jobs:
-  preview:
-    if: github.ref == 'refs/heads/main'
+  take:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/preview/achird-dec19'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.source }}
-          github-token: ${{ github.token }}
-          name: reel
-          path: saved
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core
-          pip install requests edge-tts numpy fonttools
-      - run: python -u voice_preview.py
+          bash .github/install-media.sh ffmpeg
+          pip install requests edge-tts numpy fonttools cryptography
+      - name: Record narration only
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_NARRATOR: ${{ inputs.narrator }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_NARRATOR: Achird
+        run: |
+          python -u - <<'PY'
+          import json, os, io, zipfile, voice
+          from pathlib import Path
+          from cryptography.hazmat.primitives import serialization, hashes
+          from cryptography.hazmat.primitives.asymmetric import padding
+          from cryptography.fernet import Fernet
+          request=json.loads(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["inputs"]["source"])
+          pub=serialization.load_pem_public_key(request["public"].encode())
+          scenes=[dict(narration=line) for line in request["lines"]]
+          script=dict(topic_title="Narasimha appears from the pillar",mood="devotional",voice_gender="male",scenes=scenes)
+          Path("takes").mkdir()
+          clips=voice.make_voice(script,"takes")
+          assert script["narrator"]=="Achird" and len(clips)==14
+          buf=io.BytesIO()
+          with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
+              for i,p in enumerate(clips):
+                  print(i,voice.duration(p))
+                  z.write(p,str(i)+".wav")
+          key=Fernet.generate_key()
+          Path("take.bin").write_bytes(pub.encrypt(key,padding.OAEP(padding.MGF1(hashes.SHA256()),hashes.SHA256(),None))+Fernet(key).encrypt(buf.getvalue()))
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: narration-preview
-          path: preview.mp4
+          name: take
+          path: take.bin
           retention-days: 1

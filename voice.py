@@ -166,7 +166,7 @@ def make_voice(script, outdir):
     gender = script.get("voice_gender") if script.get("voice_gender") in ("male", "female") else "male"
     def perform():
         whole=f"{outdir}/voice_full.wav"
-        target = 79 if mood=="devotional" and LANGUAGE=="te" and 10 <= len(scenes) <= 12 else None
+        target = 79 if mood=="devotional" and LANGUAGE=="te" and 10 <= len(scenes) <= 14 else None
         ok = gemini_tts(narration_text(scenes),mood,gender,whole,REVEALS.get(script.get("topic_title")),target=target)
         if not ok and not target:
             return None
