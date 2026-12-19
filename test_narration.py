@@ -5,6 +5,22 @@ import voice
 
 
 class VoiceTests(unittest.TestCase):
+    @patch("voice.LANGUAGE", "te")
+    @patch.dict("os.environ", GEMINI_NARRATOR="Aoede")
+    def test_achird_for_telugu_devotion(self):
+        for gender in ("male", "female"):
+            self.assertEqual(voice.narrator("devotional", gender), "Achird")
+        self.assertEqual(voice.narrator("warm", "female"), "Aoede")
+
+    @patch("voice.LANGUAGE", "te")
+    @patch("voice.VOICE_OVERRIDE", "te-IN-MohanNeural")
+    @patch("voice.edge_tts_scene")
+    @patch("voice.gemini_tts",return_value=False)
+    def test_do_not_switch_voice_when_gemini_is_down(self,tts,edge):
+        with self.assertRaisesRegex(RuntimeError, "Natural Telugu"):
+            voice.make_voice(self.story(), "unused")
+        edge.assert_not_called()
+
     def story(self):
         return dict(mood="devotional",voice_gender="male",
                     scenes=[{"narration":f"Line {i}."} for i in range(4)])
