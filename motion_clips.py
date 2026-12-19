@@ -668,6 +668,9 @@ def prepare(script, timings, folder):
     import signal
     import threading
     from storyboards import BOARDS
+    if script.get("storyboard_only") and script.get("topic_title") == "Matsya guides the boat":
+        import cloud_animation
+        return cloud_animation.render(script, timings, folder)
     if (script.get("topic_title") not in BOARDS and not script.get("episode_id")) or not 10 <= len(script["scenes"]) <= 12:
         return remote_clips(script, timings, folder)
 

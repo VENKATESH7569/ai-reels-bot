@@ -5,6 +5,20 @@ from pathlib import Path
 
 
 class StoryRecovery(unittest.TestCase):
+    @patch.dict("os.environ", PUBLISH_TAG="reels-slots/2026-12-19-morning")
+    @patch.object(scriptgen, "LANGUAGE", "te")
+    @patch("scriptgen.gemini_json", side_effect=AssertionError)
+    @patch("cloud_animation.render", return_value=["verified"])
+    def test_matsya_recovery(self, render, api):
+        import motion_clips, matsya_story, devotional
+        row = next(r for r in devotional.EPISODES if r[0] == matsya_story.TITLE)
+        episode = dict(zip(("title","deity","source","beats"), row))
+        script = scriptgen.write_standalone("mythology", episode, [])
+        self.assertEqual(len(script["scenes"]), 10)
+        self.assertEqual(motion_clips.prepare(script, [8]*10, "."), ["verified"])
+        render.assert_called_once()
+        api.assert_not_called()
+
     @patch.dict("os.environ", RUNNER_ENVIRONMENT="github-hosted",SAVE_IMAGE_QUOTA="1")
     @patch.object(scriptgen,"GEMINI_API_KEY","")
     @patch("runner_ai.start")
