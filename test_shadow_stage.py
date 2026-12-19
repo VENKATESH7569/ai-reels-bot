@@ -103,3 +103,22 @@ class TheatreTest(unittest.TestCase):
                 for u in [0.2, 0.7]
             ]
             self.assertFalse(np.array_equal(a, b))
+
+class PreparedStoryTest(unittest.TestCase):
+    def test_upcoming_scripts(self):
+        import devotional
+        import scriptgen
+        import ganga_story
+        import ring_story
+
+        with patch.object(scriptgen, "LANGUAGE", "te"), patch.object(
+            scriptgen, "gemini_json", side_effect=AssertionError("unexpected writer")
+        ):
+            for title in (ganga_story.TITLE, ring_story.TITLE):
+                _, deity, source, beats = next(e for e in devotional.EPISODES if e[0] == title)
+                episode = dict(title=title, deity=deity, source=source, beats=beats)
+                story = scriptgen.write_standalone("mythology", episode, [])
+                self.assertEqual(story["mood"], "devotional")
+                self.assertEqual([sc["image_prompt"] for sc in story["scenes"]], BOARDS[title].split("|"))
+                with self.assertRaises(ValueError):
+                    scriptgen.write_standalone("mythology", episode, [story["title"]])
