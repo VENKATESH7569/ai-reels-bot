@@ -17,22 +17,25 @@ jobs:
         with:
           python-version: "3.11"
       - run: |
-          bash .github/install-media.sh ffmpeg libgl1
-          python -m pip install numpy skia-python==144.1 opencv-python-headless
+          bash .github/install-media.sh ffmpeg libgl1 fonts-noto-core
+          python -m pip install requests edge-tts fonttools numpy skia-python==144.1 opencv-python-headless
           bash stage3d/install.sh
       - run: python -m unittest -v test_stage3d
         env:
           RENDER_STAGE_TEST: rehearsal
           LIBGL_ALWAYS_SOFTWARE: "1"
-      - name: Assemble silent visual test
-        run: |
-          cd rehearsal
-          printf "file '%s'\n" source-?.mp4 > clips.txt
-          ffmpeg -v error -f concat -safe 1 -i clips.txt -c copy -movflags +faststart Dhruva-cloud.mp4
+      - name: Add Telugu narration and music
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          LANGUAGE: te
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+        run: python -u dhruva_preview.py
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:
           name: rehearsal
-          path: |
-            rehearsal/clipref-*.jpg
-            rehearsal/Dhruva-cloud.mp4
+          path: rehearsal/Dhruva-cloud.mp4
+          if-no-files-found: error
           retention-days: 1

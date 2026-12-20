@@ -12,8 +12,8 @@ entire film is rebuilt with the previous shadow theatre renderer. Set the reposi
 DISABLE_STAGE_3D=true to use shadow theatre only. Prepared uploads keep their original files.
 Check animation_engine in the generated script for project-3d or project-2d.
 
-Run “Check 3D animation without publishing” to render a silent 80-second fixture from new
-scene descriptions on Linux. It has read-only repository access and no platform tokens.
+Run “Check 3D animation without publishing” to render an 80-second Telugu rehearsal from new
+scene descriptions on Linux. A manual run on main uses Gemini Achird and the project score. Branch checks test the visuals only. Neither path has publishing credentials.
 On Linux with the existing media dependencies, run bash stage3d/install.sh then
 RENDER_STAGE_TEST=rehearsal python -m unittest test_stage3d.
 
