@@ -685,6 +685,7 @@ function shot(seconds) {
       z = -0.8 * (1 - q);
       y = 0.032 * Math.abs(step);
     }
+    if (g === "bless" && plan.cast[1] === "boy") x = side * 0.27;
     if (act === "embrace") x *= 1 - 0.56 * q;
     if (act === "grow") scale *= 0.7 + 0.64 * q;
     if (act === "shrink") scale *= 1 - 0.55 * q;
@@ -777,6 +778,15 @@ function shot(seconds) {
             b = 0.22;
           }
         }
+        if (plan.prop === "poison" && beat === 7) {
+          f = 0.65 + q * 0.34;
+          b = 0.68 + q * 1.32;
+          out = -0.24;
+        }
+        if (plan.prop === "mountain" && k === "krishna") {
+          f = 2.8 + 0.12 * q;
+          b = 0.23;
+        }
         a.sh.rotation.set(-f, prayer ? -sign * 0.73 : 0, out * sign);
         a.el.rotation.x = -b;
       }
@@ -807,6 +817,45 @@ function shot(seconds) {
     }
   }
   let hero = cast[0];
+  // Close the remaining gap between a blessing hand and a child's crown.
+  if (g === "bless" && !hero.animal && plan.cast[1] === "boy") {
+    const { sh, el } = hero.arm.R;
+    const V = T.Vector3;
+    hero.group.updateMatrixWorld(true);
+    const vector = cast[1].head
+      .localToWorld(new V(0, 0.335, -0.036))
+      .sub(sh.getWorldPosition(new V()));
+    let length = vector.length(),
+      along = vector.normalize(),
+      scale = hero.group.scale.x;
+    const upper = 0.27 * scale,
+      lower = 0.3 * scale;
+    const projection =
+      (upper * upper - lower * lower + length * length) / (2 * length);
+    let side = new V(0, -1, -0.32);
+    side.addScaledVector(along, -side.dot(along)).normalize();
+    const elbow = along
+      .clone()
+      .multiplyScalar(projection)
+      .addScaledVector(
+        side,
+        Math.sqrt(max(0, upper * upper - projection * projection)),
+      );
+    function aim(joint, target) {
+      const relative = target
+        .normalize()
+        .applyQuaternion(
+          joint.parent.getWorldQuaternion(new T.Quaternion()).invert(),
+        );
+      joint.quaternion.slerp(
+        new T.Quaternion().setFromUnitVectors(new V(0, -1, 0), relative),
+        q,
+      );
+      joint.updateMatrixWorld(true);
+    }
+    aim(sh, elbow.clone());
+    aim(el, along.multiplyScalar(length).sub(elbow));
+  }
   if (hero.animal)
     prop.position.copy(hero.group.position).add(new T.Vector3(0.74, 0.28, 0.1));
   else
@@ -827,6 +876,8 @@ function shot(seconds) {
       plan.cast[0] === "kurma" ? hero.group.position.y + 1.07 : 2.25 + q * 0.74,
       0,
     );
+  if (plan.prop === "mountain" && plan.cast[0] === "krishna")
+    prop.position.y = 2.64 + 0.042 * s;
   if (plan.prop === "ganga") prop.position.set(0.082 * s, 1.95, -0.061);
   if (plan.prop === "poison" && beat === 7)
     prop.position.set(0, 1.21 + 0.55 * q, 0.28);
@@ -861,14 +912,14 @@ function shot(seconds) {
   let focus = close ? height * 0.735 : height * 0.57;
   let d = close
     ? height * (1.02 - 0.18 * q)
-    : max(two ? 3.98 : 2.65, height * 1.92) - 0.28 * q;
+    : max(two ? 4.27 : 3.15, height * 1.92) - 0.28 * q;
   if (plan.prop === "mountain") {
     focus = 1.63;
     d = 5.94;
   }
   if (boat.visible) {
     focus = 0.77;
-    d = 3.62;
+    d = 5.85;
   }
   if (plan.prop === "earth") {
     focus = 1.39;
@@ -878,7 +929,10 @@ function shot(seconds) {
     focus = 1.39;
     d = 4.32;
   }
-  if (plan.cast.includes("crocodile")) d = 4.42;
+  if (plan.cast.includes("crocodile")) d = 5.8;
+  if (plan.cast.includes("elephant") || plan.cast.includes("matsya"))
+    d = max(5.63, d);
+  if (plan.cast[0] === "kurma") focus = 1.18;
   const angle = (beat % 2 ? 1 : -1) * (0.28 - 0.46 * q);
   cam.position.set(d * S(angle), focus - 0.21 + 0.11 * s, d * C(angle));
   cam.lookAt(0, focus, 0);
