@@ -196,7 +196,7 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         raise ValueError(f"Missing artwork in scene {i+1}")
     portrait = f"{WORK}/frame_{i}.jpg"
     portrait_frame(img, portrait)
-    scene["caption_bottom"] = 1634 if script.get("animation_engine") in ("project-2d","project-3d") else portrait_caption_bottom(portrait)
+    scene["caption_bottom"] = 1634 if script.get("animation_engine")=="project-2d" else portrait_caption_bottom(portrait)
     scene["captions"]=[]
     plan = caption_plan(i, scene["narration"], dur, mood, scene["captions"], scene["caption_bottom"])
     badge = script.get("badge")
@@ -403,11 +403,8 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
         imgs=motion_clips.prepare(script,[duration(a)+.05 for a in audios],WORK)
     elif imgs is None:
         imgs = kaliya_pipeline.artwork(script,WORK) or images.generate_all(script,seed,WORK)
-    allowed_styles = {"shadow-theatre"}
-    if os.getenv("STAGE_3D") == "1" and script.get("animation_engine") == "project-3d":
-        allowed_styles.add("devotional-3d")
-    if os.getenv("SHADOW_THEATRE") == "1" and script.get("animation_style") not in allowed_styles:
-        raise RuntimeError("Missing project animation")
+    if os.getenv("SHADOW_THEATRE") == "1" and script.get("animation_style") != "shadow-theatre":
+        raise RuntimeError("Missing shadow theatre animation")
     if len(imgs)!=n or not all(images.usable(path) for path in imgs):
         raise ValueError("Expected a usable illustration for each narration line")
     script["frame_hashes"] = publication.frames(imgs)

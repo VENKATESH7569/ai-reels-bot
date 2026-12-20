@@ -1,27 +1,8 @@
-# Daily character animation – 3D and shadow theatre
-
-The hosted render installs the locked Three.js dependency and ModernGL with Mesa EGL.
-The project converts English scene prompts into a restricted cast, action, prop and location
-for each narration duration. It never executes code from prompts. Catalogue beats have
-explicit role assignments. New stories share motion cycles and stylized figures. Unrecognized
-details can be simplified or omitted. The renderer cannot infer arbitrary new anatomy or
-precise choreography. No Claude installation, external skill download or laptop GPU is used.
-
-The 3D pass has a 12 minute budget. On setup, render or motion validation failure, the
-entire film is rebuilt with the previous shadow theatre renderer. Set the repository variable
-DISABLE_STAGE_3D=true to use shadow theatre only. Prepared uploads keep their original files.
-Check animation_engine in the generated script for project-3d or project-2d.
-
-Run “Check 3D animation without publishing” to render an 80-second Telugu rehearsal from new
-scene descriptions on Linux. A manual run on main uses Gemini Achird and the project score. Branch checks test the visuals only. Neither path has publishing credentials.
-On Linux with the existing media dependencies, run bash stage3d/install.sh then
-RENDER_STAGE_TEST=rehearsal python -m unittest test_stage3d.
-
-## Existing publishing and fallback
+# Daily character animation – shadow theatre
 
 The hosted daily batch prepares both Telugu episodes on GitHub Actions. Preparation windows are 04:00, 05:00 and 06:00 IST. The intended release times are 07:45 and 20:00 IST. These jobs work with the laptop off. Keep DAILY_BATCH_ENABLED enabled and platform and Gemini credentials current. Slot reservations and separate Instagram publishing tags guard against duplicates. Check the publishing-state branch and platform status before retrying an uncertain upload.
 
-The reels.yml render step sets REQUIRE_MOTION_CLIPS=1 and SHADOW_THEATRE=1. The fallback draws animated actors in ink and gold, including a custom Narasimha sequence with a procedurally drawn pillar. The 16 built-in stories have scripted choreography. Additional stories use live_stage to interpret supported actors, settings, props and actions. Different stories may reuse movements. This path needs no Pinterest access, private artwork or local GPU.
+The reels.yml render step sets REQUIRE_MOTION_CLIPS=1 and SHADOW_THEATRE=1. The project draws animated actors in ink and gold, including a custom Narasimha sequence with a procedurally drawn pillar. The 16 built-in stories have scripted choreography. Additional stories use live_stage to interpret supported actors, settings, props and actions. Different stories may reuse movements. This path needs no Pinterest access, private artwork or local GPU.
 
 Telugu devotional narration uses Gemini Achird on every attempt. If narration or motion checks fail, inspect the run before retrying. The scheduler can retry missing work. Existing prepared videos keep their original audio and frames.
 
