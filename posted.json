@@ -1769,7 +1769,6 @@
   "youtube_publish_at": "2026-12-20T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "7e7db62fcf1780aa784162f3c711d1aae8ef0248dd903739a2115e9cdb8638c5",
-  "instagram_queued": true,
   "episode_id": null,
   "source": "Valmiki Ramayana, Bala Kanda 43",
   "topic": "Shiva receives the Ganga",
@@ -1916,11 +1915,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-20-morning",
   "run_id": "50548084629",
-  "time": 1797719687
+  "time": 1797719687,
+  "instagram_media_id": "18253674277313719"
  },
  {
   "youtube_video_id": "VQBXjYTHasM",
