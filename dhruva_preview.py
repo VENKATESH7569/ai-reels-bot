@@ -10,7 +10,7 @@ import music
 import voice
 
 LINES = [
-    "ఐదేళ్ల బాలుడు అడవికి ఒంటరిగా ఎందుకు వెళ్లాడు? ఆ చిన్నారి పేరు ధ్రువుడు.",
+    "ఐదేళ్ల బాలుడు అడవికి ఒంటరిగా ఎందుకు వెళ్లాడు? ఆ చిన్నారి పేరు ధ్రువుడు. అతను ఓ రాజ కుమారుడు.",
     "తండ్రి ఒడిలో కూర్చోవాలనుకున్న ధ్రువుణ్ణి, సవతి తల్లి అడ్డుకుంది. ఆ మాటలు అతని మనసును గాయపరిచాయి.",
     "తల్లి సునీతి చెప్పిన దారి ఒక్కటే. నాయనా, శ్రీహరిని ఆశ్రయించు. ఆయన నీకు దారి చూపుతాడు.",
     "నారదుడు నేర్పిన మంత్రాన్ని ధ్రువుడు ఏకాగ్రతతో జపించాడు. ఓం నమో భగవతే వాసుదేవాయ.",
@@ -19,7 +19,7 @@ LINES = [
     "ఆనందంతో ధ్రువుడికి మాట రాలేదు. అప్పుడు విష్ణుమూర్తి తన శంఖంతో ఆ బాలుడి చెక్కిలిని మృదువుగా తాకాడు.",
     "అంతే, ధ్రువుడి నోటి నుంచి స్తోత్రాలు పొంగాయి. తాను అడగాలనుకున్న రాజ్యం కూడా చిన్నదిగా అనిపించింది.",
     "స్వామీ, నేను గాజు ముక్క కోసం వెతికాను. కానీ అమూల్యమైన రత్నంలా నువ్వే దొరికావు. ఇంకేం కోరుకోను?",
-    "శ్రీహరి ధ్రువుడికి శాశ్వతమైన స్థానాన్ని అనుగ్రహించాడు. ఇంటికి తిరిగొచ్చిన ఆ బాలుణ్ణి తల్లి గుండెలకు హత్తుకుంది.",
+    "శ్రీహరి ధ్రువుడికి శాశ్వతమైన స్థానాన్ని అనుగ్రహించాడు. అదే ఆకాశంలో మనకు కనిపించే ధ్రువ నక్షత్రం. ఇంటికి తిరిగొచ్చిన ఆ బాలుణ్ణి తల్లి గుండెలకు హత్తుకుంది.",
 ]
 
 
@@ -76,6 +76,25 @@ def assemble(script, paths):
         "".join(f"file 'take{i}.mkv'\n" for i in range(len(paths)))
     )
     run("-f", "concat", "-safe", 0, "-i", "list.txt", "-c", "copy", "joined.mkv")
+    if script.get("continuous_take"):
+        run(
+            "-i",
+            "joined.mkv",
+            "-i",
+            script["continuous_take"],
+            "-map",
+            "0:v",
+            "-map",
+            "1:a",
+            "-c:v",
+            "copy",
+            "-af",
+            f"atempo={tempo:.8f},aresample=44100",
+            "-c:a",
+            "pcm_s16le",
+            "continuous.mkv",
+        )
+        Path("continuous.mkv").replace("joined.mkv")
     music.compose(script, starts, elapsed, "bed.wav", gentle=True)
     audio_mix.mix("joined.mkv", "bed.wav", "Dhruva-cloud.mp4")
     loudness, peak = audio_mix.measure("Dhruva-cloud.mp4")
@@ -90,6 +109,33 @@ def assemble(script, paths):
     )
 
 
+def record(script):
+    # Keep one performance. The final mix fits it to the 80-second animation.
+    scenes = script["scenes"]
+    whole = "dhruva.wav"
+    if not voice.gemini_tts(
+        voice.narration_text(scenes), "devotional", "male", whole, target=75
+    ):
+        return voice.make_voice(script, ".")
+    script["narrator"] = voice.narrator("devotional", "male")
+    chunks = voice.split_by_scenes(whole, scenes, ".")
+    if not chunks:
+        # Keep speech continuous if the actor didn't pause at all nine cuts.
+        # Estimated boundaries affect only the picture in this case.
+        seconds = wav_length(whole)
+        total = voice.speech_weight(scenes)
+        chunks = []
+        start = 0
+        for i in range(len(scenes)):
+            end = seconds * voice.speech_weight(scenes[: i + 1]) / total
+            name = f"estimated-{i}.wav"
+            run("-i", whole, "-ss", start, "-to", end, name)
+            chunks.append(name)
+            start = end
+        script["continuous_take"] = whole
+    return chunks
+
+
 if __name__ == "__main__":
     os.chdir("rehearsal")
     script = dict(
@@ -97,5 +143,5 @@ if __name__ == "__main__":
         mood="devotional",
         scenes=[dict(narration=line) for line in LINES],
     )
-    paths = voice.make_voice(script, ".")
+    paths = record(script)
     assemble(script, paths)
