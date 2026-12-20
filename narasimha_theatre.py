@@ -217,6 +217,7 @@ def human(
 ):
     boy = mode == "child"
     with at(x, y, s, 0, d):
+        g.fit_cast(-98,-140,142,330)
         for sign in (-1, 1):
             foot, turn, _ = stride(travel, sign)
             dst = blend((foot[0], foot[1] - 82), (-63 + sign * 9, 302), kneel)
@@ -289,6 +290,7 @@ def lion(roar, calm):
 
 def deity(x, y, s, spread=0, roar=0, calm=0, bless=0, walk=0, slay=0, lap=False):
     with at(x, y, s):
+        g.fit_cast(-174,-176,174,342)
         aureole(0, 0, 144)
         for d in (-1, 1):
             with at(0, 0, 1, 0, d):
@@ -470,7 +472,7 @@ def shot():
     backdrop()
     w = sin(3 * t)
     if t < 2.09:
-        with at(116, 355, 2.94):
+        with at(185, 310, 1.92):
             body()
             face(False, -9 + 24 * step(0.1, 1.3), True)
             limb((-19, 64), (103, 84 - 61 * step(0.2, 0.9)), 1, 62, 21, "point", -26)

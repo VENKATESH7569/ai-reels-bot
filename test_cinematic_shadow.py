@@ -88,3 +88,26 @@ class ShadowPreviewTest(unittest.TestCase):
             self.assertAlmostEqual(
                 points[1][0] - points[0][0], points[1][1] * scale, places=3
             )
+
+    def test_safe_frame_under_mirroring_and_zoom(self):
+        surface = skia.Surface(540,960)
+        with patch.object(g,"C",surface.getCanvas(),create=True), patch.object(g,"set_scene",True):
+            for direction in (-1,1):
+                with g.at(35,95,1.75,18,direction):
+                    g.fit_cast(-140,-150,160,425)
+                    box=g.C.getTotalMatrix().mapRect(skia.Rect.MakeLTRB(-140,-150,160,425))
+                    self.assertGreaterEqual(box.left(),17.99)
+                    self.assertGreaterEqual(box.top(),31.99)
+                    self.assertLessEqual(box.right(),522.01)
+                    self.assertLessEqual(box.bottom(),668.01)
+
+    def test_kurma_cuts_change_subject(self):
+        from unittest.mock import patch
+        import devotional_stage
+        with patch.object(devotional_stage,"actor") as actor, patch.object(devotional_stage,"hill") as hill:
+            for i in range(10):
+                shadow_stage.frame("Kurma supports Mount Mandara",i,.5,i*7,90)
+                self.assertEqual(actor.called,i in (2,4,8))
+                self.assertEqual(hill.called,i not in (0,5))
+                actor.reset_mock()
+                hill.reset_mock()

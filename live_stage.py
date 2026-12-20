@@ -109,6 +109,8 @@ def draw(shot, i, u, v, w):
 
     cast, place, act, prop = shot
     zoom = 1 + 0.06 * (v if i % 2 else 1 - v) + (0.16 if i in (1, 4, 8) else 0)
+    if g.set_scene:
+        zoom=1+0.028*(v if i%2 else 1-v)
     with at(270 * (1 - zoom), 332 * (1 - zoom), zoom):
         if place == "sky" and g.set_scene:
             g.set_scene()
@@ -146,6 +148,9 @@ def draw(shot, i, u, v, w):
         for j, who in enumerate(cast):
             sign = 1 - 2 * j
             x = 270 - sign * (115 if len(cast) > 1 else 0)
+            if g.set_scene and len(cast)==1 and act not in ("walk","leap"):
+                x += (-56,48,0,32,-32)[i%5]
+                sign = -1 if x>270 else 1
             if act == "walk":
                 x -= sign * (1 - v) * 84
             if act == "embrace":
@@ -153,12 +158,16 @@ def draw(shot, i, u, v, w):
             if act == "leap":
                 x += sign * (v - 0.5) * 117
             scale = 0.9 if len(cast) > 1 else 1.03
+            if g.set_scene and len(cast)==1 and act not in ("walk","leap"):
+                scale=(.94,1.04,.85,1.01,.91)[i%5]
             if who in ("boy", "infant"):
                 scale = 0.55 if who == "boy" else 0.34
             y = 632 - 397 * scale - 118 * sin(pi * u) * (act == "leap")
             if who == "infant":
                 y -= 91
             with at(x, y, scale, 0, sign):
+                if act != "walk" and who not in ("hanuman","monkey"):
+                    g.fit_cast(-135,-175,190 if prop else 140,420)
                 if who in ("hanuman", "monkey"):
                     fly = act == "leap"
                     sea.hero(
@@ -205,7 +214,11 @@ def draw(shot, i, u, v, w):
                 left = (-73, 168 + 21 * w)
                 right = (93, 131 + 26 * w)
                 if act == "lift":
-                    right = (110, 168 - 164 * emphasis)
+                    right = (134+8*sin(i), 168 - 158 * emphasis)
+                    left = g.blend(left,(-60,93) if i%2 else (4,145),emphasis)
+                if act=="speak":
+                    left=g.blend(left,(-123,94),a if i%2 else 0)
+                    right=g.blend(right,(124,75),a if i%2==0 else 0)
                 if act == "give":
                     right = (66 + 74 * emphasis, 161 - 58 * emphasis)
                 if act == "look":
