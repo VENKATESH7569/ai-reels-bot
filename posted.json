@@ -1928,7 +1928,6 @@
   "youtube_publish_at": "2026-12-20T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "0c8f0c9057ab0bc8a4316c78d725dc997310968d1ee9a4b66cdd5caff3218d48",
-  "instagram_queued": true,
   "episode_id": null,
   "source": "Valmiki Ramayana, Sundara Kanda 36",
   "topic": "Hanuman gives Sita the ring",
@@ -2073,10 +2072,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-20-evening",
   "run_id": "50548621196",
-  "time": 1797720042
+  "time": 1797720042,
+  "instagram_media_id": "18043986359902627"
  }
 ]
