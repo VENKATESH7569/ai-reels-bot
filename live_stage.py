@@ -214,7 +214,11 @@ def draw(shot, i, u, v, w):
                 left = (-73, 168 + 21 * w)
                 right = (93, 131 + 26 * w)
                 if act == "lift":
-                    right = (110, 168 - 164 * emphasis)
+                    right = (134+8*sin(i), 168 - 158 * emphasis)
+                    left = g.blend(left,(-60,93) if i%2 else (4,145),emphasis)
+                if act=="speak":
+                    left=g.blend(left,(-123,94),a if i%2 else 0)
+                    right=g.blend(right,(124,75),a if i%2==0 else 0)
                 if act == "give":
                     right = (66 + 74 * emphasis, 161 - 58 * emphasis)
                 if act == "look":
