@@ -3,12 +3,14 @@ from unittest.mock import patch
 from devotional import EPISODES
 import scriptgen
 import backup_ai
+import ganga_story
+import ring_story
 
 
 class GenerationTests(unittest.TestCase):
     @patch.object(scriptgen, "LANGUAGE", "te")
     @patch.object(scriptgen, "gemini_json")
-    def test_every_episode_uses_gemini_and_new_images(self, api):
+    def test_generated_versions_use_gemini_and_new_images(self, api):
         for title, deity, source, beats in EPISODES:
             episode = dict(title=title, deity=deity, source=source, beats=beats)
             with self.subTest(title=title):
@@ -28,6 +30,14 @@ class GenerationTests(unittest.TestCase):
                     return result
                 api.reset_mock()
                 api.side_effect = generate
+                # These two first editions have reviewed Telugu scripts. Verify
+                # those paths as well as a fresh generation for a later edition.
+                if title in (ganga_story.TITLE, ring_story.TITLE):
+                    prepared = scriptgen.write_standalone("mythology", episode, [])
+                    api.assert_not_called()
+                    self.assertEqual(prepared["topic_title"], title)
+                    self.assertEqual(len(prepared["scenes"]), 10)
+                    episode["appearances"] = 1
                 result = scriptgen.write_standalone("mythology", episode, [])
                 api.assert_called_once()
                 self.assertEqual(result["scenes"][0]["narration"],"The ocean turns black!")
