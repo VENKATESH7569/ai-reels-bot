@@ -305,6 +305,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run dashboard.yml --ref main -R "$GITHUB_REPOSITORY"
 
+  # The preview runs before the timed release, when the post is still hidden.
+  update-released-dashboard:
+    needs: [make-and-post, morning-release]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      vars.DASHBOARD_REPOSITORY == github.repository && inputs.dry_run != 'true' &&
+      needs.make-and-post.outputs.tag != '' &&
+      (needs.morning-release.result == 'success' || needs.morning-release.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Refresh the upload list after release, including partial releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run dashboard.yml --ref main -R "$GITHUB_REPOSITORY"
+
   prepare-evening:
     needs: make-and-post
     if: >-

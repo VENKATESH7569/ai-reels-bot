@@ -39,3 +39,9 @@ jobs:
           LATE_MORNING_UNTIL: ${{ vars.LATE_MORNING_UNTIL }}
           LATE_EVENING_UNTIL: ${{ vars.LATE_EVENING_UNTIL }}
         run: python3 -u batch.py catchup
+      - name: Recover a missed ReelScope refresh
+        if: always() && !cancelled() && github.event_name == 'schedule' && vars.DASHBOARD_REPOSITORY == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 dashboard/reconcile.py
