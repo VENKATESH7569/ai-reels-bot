@@ -24,8 +24,15 @@ jobs:
         env:
           RENDER_STAGE_TEST: rehearsal
           LIBGL_ALWAYS_SOFTWARE: "1"
+      - name: Assemble silent visual test
+        run: |
+          cd rehearsal
+          printf "file '%s'\n" source-?.mp4 > clips.txt
+          ffmpeg -v error -f concat -safe 1 -i clips.txt -c copy -movflags +faststart Dhruva-cloud.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: rehearsal
-          path: rehearsal/clipref-*.jpg
+          path: |
+            rehearsal/clipref-*.jpg
+            rehearsal/Dhruva-cloud.mp4
           retention-days: 1

@@ -2,7 +2,6 @@
 
 import json
 import math
-import os
 from pathlib import Path
 import re
 import shutil
@@ -13,7 +12,7 @@ import time
 
 ROOT = Path(__file__).resolve().parent
 CAST = set(
-    "krishna rama vishnu shiva hanuman lion boy infant vamana king sita mother sage balarama varaha guard guardess father prince monkey matsya kurma elephant serpent".split()
+    "krishna rama vishnu shiva hanuman lion boy infant vamana king sita mother sage balarama varaha guard guardess father prince monkey matsya kurma elephant crocodile serpent".split()
 )
 
 # Pronouns in the catalogue refer to the preceding beat. Resolve those roles
@@ -21,7 +20,7 @@ CAST = set(
 ROLES = {
     "Krishna lifts Govardhana": "krishna boy mother boy mother+krishna krishna krishna krishna krishna+boy krishna",
     "Shiva drinks the poison": "shiva shiva shiva sage sage+shiva shiva shiva shiva shiva shiva",
-    "Vishnu frees Gajendra": "elephant+serpent elephant elephant elephant elephant elephant vishnu vishnu elephant elephant+vishnu",
+    "Vishnu frees Gajendra": "elephant+crocodile elephant elephant elephant elephant elephant vishnu vishnu elephant elephant+vishnu",
     "Hanuman crosses the ocean": "hanuman " * 10,
     "Varaha raises the earth": "varaha " * 10,
     "Krishna subdues Kaliya": "krishna serpent krishna+serpent serpent+krishna krishna krishna krishna+serpent serpent mother+krishna krishna+serpent",
@@ -107,6 +106,14 @@ def plan(title, beat, prompt, deity, portion=None):
             prop = "earth"
         if title.startswith("Shiva receives"):
             loc = "sea"
+        if title.startswith("Matsya") and beat >= 5:
+            prop = "boat"
+        if title.startswith("Shiva drinks") and beat < 9:
+            prop = "poison"
+        if title.startswith("Shiva receives") and beat >= 4:
+            prop = "ganga"
+        if title.startswith("Krishna subdues") and beat == 6:
+            g = "dance"
     if prop != "pillar":
         for action, pattern in [
             ("pray", r"prays?|bows\b|meditat|namaste"),

@@ -427,7 +427,27 @@ function creature(k) {
   const root = group(scene),
     head = group(root),
     parts = [];
-  if (k === "matsya") {
+  if (k === "crocodile") {
+    ball(root, "#346041", 0, 0, 0, 0.43, 0.115, 0.18);
+    ball(head, "#537949", 0.38, 0, 0, 0.27, 0.087, 0.136);
+    for (let j of [-1, 1]) {
+      ball(head, sun, 0.34, 0.084, 0.081 * j, 0.027);
+      ball(head, dark, 0.355, 0.088, 0.092 * j, 0.017);
+    }
+    for (let i = 0; i < 8; i++)
+      parts.push(
+        ball(
+          root,
+          "#365f3a",
+          -0.32 - 0.047 * i,
+          0,
+          0,
+          0.088,
+          0.079 - 0.007 * i,
+          0.098 - 0.009 * i,
+        ),
+      );
+  } else if (k === "matsya") {
     ball(root, blue, 0, 0, 0, 0.58, 0.29, 0.26);
     for (let s of [-1, 1]) {
       ball(root, gold, 0.38, 0.08, 0.22 * s, 0.052);
@@ -596,6 +616,32 @@ if (["mountain", "bridge", "earth", "fruit", "vision"].includes(plan.prop)) {
       r * 0.29,
     );
 }
+const boat = group(scene);
+boat.visible = plan.prop === "boat";
+if (boat.visible) {
+  cyl(boat, bronze, 0, 0.107, 0, 0.39, 0.21, 0.58).scale.z = 0.52;
+  cyl(boat, gold, 0, 0.22, 0, 0.58, 0.035).scale.z = 0.52;
+  cyl(boat, dark, 0, 0.66, 0, 0.024, 0.94);
+  for (let j = 0; j < 14; j++)
+    box(
+      boat,
+      cream,
+      0.018 * j,
+      0.999 - 0.047 * j,
+      0,
+      0.035 * j + 0.05,
+      0.049,
+      0.034,
+    );
+}
+if (plan.prop === "poison") {
+  cyl(prop, gold, 0, 0, 0, 0.051, 0.088, 0.116);
+  ball(prop, "#692ee6", 0, 0.046, 0, 0.103, 0.038, 0.103);
+}
+if (plan.prop === "ganga") {
+  for (let i = 0; i < 12; i++)
+    ball(prop, i % 2 ? gem : cream, 0.013 * i, 1, 0, 0.024, 1.14, 0.023);
+}
 const motes = Array.from({ length: 43 }, (_, i) =>
   ball(scene, i % 3 ? gold : sun, 0, 0, 0, 0.009, 0.02, 0.007),
 );
@@ -631,7 +677,7 @@ function shot(seconds) {
         : g;
     let root = h.group,
       move = act === "walk" || act === "dance";
-    let x = side * (two ? 0.49 : pillar.visible ? 0.39 : 0),
+    let x = side * (two ? 0.455 : pillar.visible ? 0.39 : 0),
       z = 0,
       y = 0;
     if (act === "walk") {
@@ -654,6 +700,16 @@ function shot(seconds) {
     if (h.animal) {
       y += 0.74 + 0.12 * S(t * 2);
       root.rotation.y = i ? P + 0.33 : -0.25;
+      if (k === "crocodile") {
+        y = 0.31;
+        x = 0.54;
+      }
+      if (k === "matsya" && boat.visible) {
+        x = 0.48;
+        scale = 0.69;
+        y = 0.33;
+      }
+      if (k === "kurma") y = 0.34 + 0.062 * s;
       if (k === "serpent") root.rotation.y = 0;
       h.head.rotation.z = 0.14 * s;
       h.parts.forEach((a, j) => {
@@ -757,7 +813,29 @@ function shot(seconds) {
     prop.position.copy(
       hero.arm.R.el.localToWorld(new T.Vector3(0, -0.32, 0.03)),
     );
-  if (plan.prop === "mountain") prop.position.set(0, 2.25 + q * 0.74, 0);
+  if (boat.visible) {
+    boat.position.set(-0.51, 0.05 + 0.054 * s, -0.4);
+    boat.rotation.z = 0.084 * s;
+    if (plan.cast[0] === "sage") {
+      hero.group.position.set(-0.53, 0.22, -0.41);
+      hero.group.scale.setScalar(0.61);
+    }
+  }
+  if (plan.prop === "mountain")
+    prop.position.set(
+      0,
+      plan.cast[0] === "kurma" ? hero.group.position.y + 1.07 : 2.25 + q * 0.74,
+      0,
+    );
+  if (plan.prop === "ganga") prop.position.set(0.082 * s, 1.95, -0.061);
+  if (plan.prop === "poison" && beat === 7)
+    prop.position.set(0, 1.21 + 0.55 * q, 0.28);
+  if (plan.prop === "bow") {
+    prop.rotation.z = 0.31 + 0.66 * q;
+    prop.position.y -= 0.18;
+  }
+  if (plan.prop === "earth") prop.position.set(0, 2.12 + 0.14 * q, 0.24);
+  if (plan.prop === "ring" || plan.prop === "lotus") prop.position.z += 0.043;
   if (plan.prop === "vision") prop.position.set(0.28, 1.22, 0.35);
   prop.rotation.y = s * 0.44;
   crack.visible = pillar.visible && ["strike", "reveal"].includes(g);
@@ -779,15 +857,28 @@ function shot(seconds) {
       m.rotation.z = 0;
     }
   });
-  let close = !wide && beat % 3 !== 0 && !hero.animal;
+  let close = !boat.visible && !wide && beat % 3 !== 0 && !hero.animal;
   let focus = close ? height * 0.735 : height * 0.57;
   let d = close
     ? height * (1.02 - 0.18 * q)
     : max(two ? 3.98 : 2.65, height * 1.92) - 0.28 * q;
   if (plan.prop === "mountain") {
     focus = 1.63;
-    d = 5.24;
+    d = 5.94;
   }
+  if (boat.visible) {
+    focus = 0.77;
+    d = 3.62;
+  }
+  if (plan.prop === "earth") {
+    focus = 1.39;
+    d = 4.11;
+  }
+  if (plan.prop === "bow") {
+    focus = 1.39;
+    d = 4.32;
+  }
+  if (plan.cast.includes("crocodile")) d = 4.42;
   const angle = (beat % 2 ? 1 : -1) * (0.28 - 0.46 * q);
   cam.position.set(d * S(angle), focus - 0.21 + 0.11 * s, d * C(angle));
   cam.lookAt(0, focus, 0);

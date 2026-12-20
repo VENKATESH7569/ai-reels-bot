@@ -43,6 +43,24 @@ class TestCloudStage(unittest.TestCase):
         with self.assertRaises(ValueError):
             stage3d.plan("new", 0, "Unknown person", "unknown")
 
+    def test_catalogue_props(self):
+        for title, beat, prop in [
+            ("Matsya guides the boat", 8, "boat"),
+            ("Rama lifts the bow at Mithila", 5, "bow"),
+            ("Shiva receives the Ganga", 6, "ganga"),
+            ("Narasimha appears from the pillar", 3, "pillar"),
+        ]:
+            self.assertEqual(
+                stage3d.plan(title, beat, BOARDS[title].split("|")[beat], "")["prop"],
+                prop,
+            )
+        self.assertIn(
+            "crocodile",
+            stage3d.plan("Vishnu frees Gajendra", 0, "Crocodile seizes elephant", "")[
+                "cast"
+            ],
+        )
+
     def test_rebuild_after_failure(self):
         script = story()
 
