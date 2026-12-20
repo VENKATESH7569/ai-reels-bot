@@ -59,6 +59,9 @@ def frame(subject, beat, u, t, width=720):
     if isinstance(subject, Portion):
         u = subject.offset + subject.span * u
         subject = subject.title
+    if subject == "Shiva receives the Ganga":
+        from cinematic_shadow import render_beat
+        return render_beat(beat, u, t, width)
     if subject == "Narasimha appears from the pillar":
         from narasimha_theatre import render_beat
 
