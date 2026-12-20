@@ -281,10 +281,24 @@ def shiva(i, u, v, w, river):
 def kurma(i, u, v, w):
     sea.ocean(i % 5)
     h = 0 if i < 3 else v if i == 3 else 1 if i < 6 else 1 - v if i == 6 else 0
-    y = 397 + 180 * h
-    hill(270, y, 0.92, 12 * w if i < 5 else 0)
+    y = 397 + 130 * h
+    if i == 0:
+        # Establish the vortex before revealing the mountain.
+        for j in range(19):
+            a=g.T*3+j*.37
+            oval(270+26*sin(a),510+j*8,200-j*8,33-j,BLUE,3)
+        water(270,540,1.45)
+        return
+    if i == 5:
+        rect(0,0,540,960,("0d355c","077a92",0,642))
+        for j in range(54):
+            oval(j*73%540,745-(j*97+g.T*59)%750,5,7,"75ceffff",1.5)
+        y=335
+    else:
+        hill(270, y, (.82,.9,.65,.78,.88,.62,.69,.78,.68,.86)[i],
+             (16*w if i==1 else 7*w if i in (2,3,8,9) else 0))
     if i >= 5:
-        with at(270 - 245 * (1 - v if i == 5 else 0), y + 82):
+        with at(188+90*v if i==5 else 270,y+82+10*w*(i==5),.82+.18*v if i==5 else .91):
             for side in [-1, 1]:
                 with at(80 * side, 26, 1, 28 * w, side):
                     oval(22, 23, 33, 60, "329e78")
@@ -294,9 +308,12 @@ def kurma(i, u, v, w):
             oval(162, 6 + 6 * w, 56, 38, "68be8a")
             eye(180, -4 + 6 * w, 10)
             gem(161, -28 + 6 * w, 13)
+    if i in (1,3,5,6,9):
+        water(270,y,.5+1.05*h)
+        return
     for side in [-1, 1]:
         with at(270, 0, 1, 0, side):
-            actor("s", -184 + 14 * w, 264, 0.64, walk=14*w/0.64, hands=((76, 107), (129, 108)))
+            actor("s", -174 + 14 * w, 264, 0.64, walk=14*w/0.64, hands=((76, 107), (129, 108)))
             for j in range(14):
                 dot(
                     -151 + 12 * j,
@@ -541,6 +558,9 @@ def frame(title, i, u, t, width=720):
         if i >= 2 and 0.33 <= u < 0.66 and title in DETAILS:
             x, y, scale = DETAILS[title].get(i, (270, 367, 1))
             zoom *= scale
+        if g.set_scene:
+            zoom=1+.025*(v if i%2 else 1-v)
+            x,y=270,367
         dx = max(540 * (1 - zoom), min(0, 270 - x * zoom))
         dy = max(960 * (1 - zoom), min(0, 367 - y * zoom))
         with at(dx, dy, zoom):

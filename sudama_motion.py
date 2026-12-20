@@ -88,6 +88,21 @@ def at(x, y, s=1, angle=0, flip=1):
         C.restore()
 
 
+def fit_cast(left,top,right,bottom):
+    """Constrain a puppet's full projected envelope, including mirrored parents."""
+    if not set_scene:
+        return
+    unit=C.getBaseLayerSize().width()/540
+    matrix=C.getTotalMatrix()
+    box=matrix.mapRect(sk.Rect.MakeLTRB(left,top,right,bottom))
+    scale=min(1,504*unit/box.width(),636*unit/box.height())
+    matrix.postScale(scale,scale)
+    dx=max(18*unit-box.left()*scale,min(0,522*unit-box.right()*scale))
+    dy=max(32*unit-box.top()*scale,min(0,668*unit-box.bottom()*scale))
+    matrix.postTranslate(dx,dy)
+    C.setMatrix(matrix)
+
+
 def ease(t):
     t = min(1, max(0, t))
     return t * t * (3 - 2 * t)
@@ -656,6 +671,10 @@ def actor(
         )
     )
     with at(x, y, s, 0, face):
+        xs=[p[0] for p in hands if p is not None]
+        margin=58 if walk is not None else 32
+        fit_cast(min([-121]+[x-margin for x in xs]),-173,
+                 max([121]+[x+margin for x in xs]),322 if sit else 416)
         moving = walk is not None
         bounce = rise(walk) if moving else 0
         oval(0, 286 if sit else 410, 113, 14, "5335182b")

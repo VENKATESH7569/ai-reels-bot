@@ -108,6 +108,7 @@ def hero(x,y,s,tilt,pose,travel=None):
     w=sin(4*t)
     fly=pose=='fly'
     with at(x,y,s,tilt):
+        g.fit_cast(-184,-208,180,238)
         tail=[(-25,82),(-142,143,-209,58+33*w,-145,-41),(-104,-116,-191,-129-22*w,-186,-80),(-184,-60,-166,-59,-162,-77)]
         for col,r in [(shade,15),(skin,9)]:
             path(col,*tail,w=r)

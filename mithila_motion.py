@@ -78,7 +78,9 @@ def shot(i,u):
     close = {2:(270,491),3:(111,315),4:(191,280),5:(260,368),8:(183,300),9:(270,292)}
     detail = i in close and (.34 < u < .68 if i in (2,5,9) else u < .36)
     cx,cy=close[i] if detail else (270,355)
-    if detail:
+    if g.set_scene:
+        zoom,cx,cy=1+.025*v,270,355
+    elif detail:
         zoom*=1.39
     g.C.translate(max(540*(1-zoom),min(0,270-cx*zoom)),max(960*(1-zoom),min(0,355-cy*zoom)))
     g.C.scale(zoom,zoom)
