@@ -89,6 +89,27 @@ def inspect(path, poster, frames):
 
 
 def render(script, timings, folder):
+    if os.getenv("STAGE_3D") == "1" and os.getenv("SHADOW_THEATRE") == "1":
+        import copy
+        trial = copy.deepcopy(script)
+        try:
+            posters = _render(trial, timings, folder, True)
+        except Exception as exc:
+            print("[stage] 3D unavailable, rebuilding entire film in shadow theatre:", exc, flush=True)
+        else:
+            for scene, rendered in zip(script["scenes"], trial["scenes"]):
+                scene["clip_source"] = rendered["clip_source"]
+            script.update(animation_style="devotional-3d", animation_engine="project-3d")
+            return posters
+    return _render(script, timings, folder, False)
+
+
+def _render(script, timings, folder, spatial):
+    if spatial:
+        import stage3d
+        import time
+        deadline = time.monotonic() + 12 * 60
+
     title = script["topic_title"]
     original = title in BOARDS
     if original:
@@ -123,10 +144,14 @@ def render(script, timings, folder):
         if original and theatre:
             from shadow_stage import portion
             subject = portion(title, i, timings, beat)
-        frames = encode(subject, beat, start, seconds, path)
+        if spatial:
+            shot = stage3d.plan(title, beat, beats[beat], script.get("central_deity", ""), subject)
+            frames = stage3d.encode(shot, start, seconds, path, deadline)
+        else:
+            frames = encode(subject, beat, start, seconds, path)
         inspect(path, poster, frames)
         scene["clip_source"] = dict(
-            url="project:shadow_stage.py" if theatre else "project:devotional_stage.py",
+            url="project:stage3d/stage.mjs" if spatial else "project:shadow_stage.py" if theatre else "project:devotional_stage.py",
             license="original",
             sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             seconds=seconds,
@@ -135,5 +160,5 @@ def render(script, timings, folder):
         )
         posters.append(str(poster))
         start += seconds
-    script["animation_engine"] = "project-2d"
+    script["animation_engine"] = "project-3d" if spatial else "project-2d"
     return posters

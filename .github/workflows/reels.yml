@@ -140,6 +140,14 @@ jobs:
         if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
         run: |
           pip install -r requirements-motion.txt
+      - name: Prepare CPU 3D stage (shadow theatre remains available)
+        id: spatial
+        if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == '' && vars.DISABLE_STAGE_3D != 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          bash stage3d/install.sh
+          echo "ready=1" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
         with:
@@ -214,6 +222,7 @@ jobs:
           AUTO_CHARACTER_MOTION: "1"
           REQUIRE_MOTION_CLIPS: "1"
           SHADOW_THEATRE: "1"
+          STAGE_3D: ${{ steps.spatial.outputs.ready || '0' }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           LANGUAGE: ${{ github.event.inputs.language || 'te' }}
           MODE: ${{ github.event.inputs.mode || 'auto' }}
