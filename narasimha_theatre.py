@@ -349,13 +349,16 @@ def backdrop():
     dusk = step(48, 54)
     rect(-100, -100, 740, 1180, I)
     sky = 600 if dusk else 396
-    field(
-        0,
-        0,
-        540,
-        658,
-        ("ffdf86" if t < 50 else "ff964e", "b84a24", "251329", 270, sky, 484),
-    )
+    if g.set_scene:
+        g.set_scene()
+    else:
+        field(
+            0,
+            0,
+            540,
+            658,
+            ("ffdf86" if t < 50 else "ff964e", "b84a24", "251329", 270, sky, 484),
+        )
     for j in range(17):
         x = j * 36 - 25
         y = 585 - 35 * sin(j * 3) - 28 * cos(j)

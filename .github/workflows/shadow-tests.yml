@@ -1,0 +1,28 @@
+name: Shadow animation tests
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "*stage.py"
+      - "*shadow*.py"
+      - "*motion.py"
+      - "*theatre.py"
+      - "cloud_animation.py"
+      - "joints.py"
+      - ".github/workflows/shadow-tests.yml"
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: bash .github/install-media.sh ffmpeg libegl1 libgles2 libgl1
+      - run: python -m pip install -r requirements.txt imageio-ffmpeg
+      - run: python -m unittest test_shadow_stage test_cinematic_shadow test_joint_motion
