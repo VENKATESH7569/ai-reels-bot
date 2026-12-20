@@ -91,7 +91,7 @@ def read_instagram(rows, summary, now, get):
                 metric="reached_audience_demographics",
                 period="lifetime",
                 metric_type="total_value",
-                timeframe="last_30_days",
+                timeframe="this_month",
                 breakdown="age",
             ),
             token,
@@ -104,7 +104,7 @@ def read_instagram(rows, summary, now, get):
             if v.get("dimension_values")
         )
         if buckets:
-            summary["instagram"] = dict(label="Accounts reached · 30 days", ages=buckets, at=now.isoformat())
+            summary["instagram"] = dict(label="Accounts reached · this month", ages=buckets, at=now.isoformat())
             return
     items = query(["audience_age_name", "audience_age_size"])
     buckets = ages((x.get("audience_age_name"), x.get("audience_age_size")) for x in items)
