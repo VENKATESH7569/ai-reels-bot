@@ -50,7 +50,10 @@ def hill(x, y, s, angle=0):
 
 
 def grove():
-    sea.ocean(1)
+    if g.set_scene:
+        g.set_scene()
+    else:
+        sea.ocean(1)
     rect(0, 551, 540, 410, ("70a958", "063547", 551, 866))
     for side in [-1, 1]:
         with at(270, 0, 1, 0, side):
@@ -206,7 +209,7 @@ def mountain(i, u, v, w):
                 340,
                 0.67,
                 face=1 if j == 0 else -1,
-                walk=g.T * 51 if i < 3 else None,
+                walk=(1 if j == 0 else -1)*28*sin(g.T)/0.67 if i < 4 else None,
                 hands=PRAY if i >= 3 else ((-80, 128), (70, 94)),
             )
         with at(x, 615 + 6 * sin(g.T + j), 0.48, 0, 1 if j != 2 else -1):
@@ -293,7 +296,7 @@ def kurma(i, u, v, w):
             gem(161, -28 + 6 * w, 13)
     for side in [-1, 1]:
         with at(270, 0, 1, 0, side):
-            actor("s", -203 + 18 * w, 264, 0.64, walk=14 * w, hands=((76, 107), (129, 108)))
+            actor("s", -184 + 14 * w, 264, 0.64, walk=14*w/0.64, hands=((76, 107), (129, 108)))
             for j in range(14):
                 dot(
                     -151 + 12 * j,
@@ -490,19 +493,20 @@ def vamana(i, u, v, w):
     g.background("hall")
     g.courtyard()
     size = 0.56 + 0.65 * (v if i == 4 else 1 if i > 4 else 0)
+    step = (v-1)*min(94,65/size) if i in (0,5,6) else 0
     if i <= 3:
-        with at(165, 323):
+        with at(165+step*size, 323):
             line((41, 101), (41, -121), 6, GOLD)
             path("ee7825", (-84, -85), (41, -200, 159, -85))
     actor(
         "k",
-        158,
+        158+step*size,
         340 - 91 * (i >= 5),
         size,
         role="vamana" if i < 4 else None,
         hands=((-68, 176), (121, 101 + 24 * w)),
         peacock=False,
-        walk=94 * v if i in [0, 5, 6] else None,
+        walk=step if i in (0,5,6) else None,
     )
     court.elder(399, 281 + 156 * (i >= 7), 0.76, 14 * w + 19 * (i >= 7), True, 1 if i >= 7 else v)
     if i in [5, 6]:

@@ -70,7 +70,10 @@ def compose(prompt, deity):
             ("embrace", "embrac|hug|reunit|cradle"),
             ("walk", "walk|enter|approach|cross|journey|arrive|stride|runs|flee|chase"),
             ("lift", "rais|lift|hold.*high|throw|pull|shake|break|strike|swing"),
-            ("give", "offer|give|present|touch|hand[s ]+over|return|receive|carry|bless|takes"),
+            (
+                "give",
+                "offer|give|present|touch|hand[s ]+over|return|receive|carry|bless|takes",
+            ),
             ("look", "look|glance|gaze|see|appear|reveal|turn|shine"),
         ],
         "speak",
@@ -107,7 +110,9 @@ def draw(shot, i, u, v, w):
     cast, place, act, prop = shot
     zoom = 1 + 0.06 * (v if i % 2 else 1 - v) + (0.16 if i in (1, 4, 8) else 0)
     with at(270 * (1 - zoom), 332 * (1 - zoom), zoom):
-        if place in ("sea", "sky"):
+        if place == "sky" and g.set_scene:
+            g.set_scene()
+        elif place in ("sea", "sky"):
             sea.ocean(i % 5)
             if prop == "bridge":
                 for j in range(12):
@@ -158,10 +163,11 @@ def draw(shot, i, u, v, w):
                     fly = act == "leap"
                     sea.hero(
                         0,
-                        172,
-                        0.98,
-                        47 if fly else 5 * w,
+                        189 if act == "walk" else 245 if fly else 172,
+                        0.82 if fly else 0.98,
+                        0 if act == "walk" else 47 if fly else 5 * w,
                         "fly" if fly else "bow" if act == "pray" else "stop",
+                        travel=84 * v / (scale * 0.98) if act == "walk" else None,
                     )
                     continue
                 role = {
@@ -180,7 +186,16 @@ def draw(shot, i, u, v, w):
                         if who == "sita"
                         else (
                             "s"
-                            if who in ("sage", "boy", "father", "king", "guard", "prince", "balarama")
+                            if who
+                            in (
+                                "sage",
+                                "boy",
+                                "father",
+                                "king",
+                                "guard",
+                                "prince",
+                                "balarama",
+                            )
                             else "k"
                         )
                     )
@@ -196,13 +211,24 @@ def draw(shot, i, u, v, w):
                 if act == "look":
                     right = (95, 147 - 82 * v)
                 if act == "pray":
-                    left, right = (-10, 124), (10, 124)
+                    join = g.ease(u * 3)
+                    left, right = (
+                        g.blend((side * 80, 182), (side * 10, 125), join)
+                        for side in (-1, 1)
+                    )
                 if act == "embrace":
+                    left = g.blend((-84, 175), (62, 112), v)
                     right = (136, 154 - 61 * v)
                 if act == "walk":
-                    right = (72, 215)
+                    left, right = (-72, 215), (72, 215)
                 if act == "leap":
-                    left, right = (-132, 68), (139, 51)
+                    lift = sin(pi * u) ** 2
+                    left, right = (
+                        g.blend((-70, 191), (-132, 68), lift),
+                        g.blend((70, 191), (139, 51), lift),
+                    )
+                if prop == "flute" and not j:
+                    left, right = (-19, 35), (83, 50)
                 actor(
                     skin,
                     0,
@@ -211,7 +237,9 @@ def draw(shot, i, u, v, w):
                     hands=(left, right),
                     role=role,
                     peacock=who in ("krishna", "infant"),
-                    walk=193 * v if act == "walk" else None,
+                    walk=84 * v / scale if act == "walk" else None,
+                    prayer=join if act == "pray" else 0,
+                    airborne=sin(pi * u) ** 2 if act == "leap" else 0,
                     talk=act == "speak" and j == 0,
                     eyes=act == "pray",
                     nod=(14 * a if act == "pray" else 6 * w - 9 * emphasis),

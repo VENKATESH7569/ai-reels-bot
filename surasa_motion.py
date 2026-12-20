@@ -1,5 +1,6 @@
 """Original cel animation for the Dec 18 Hanuman and Surasa recovery."""
-from math import sin, cos, pi
+from math import sin, cos, pi, atan2, degrees
+from joints import stride, hinge
 from pathlib import Path
 import hashlib, json, subprocess
 import sudama_motion as g
@@ -10,17 +11,21 @@ skin, shade = 'ef924b','a13c28'
 
 def ocean(i):
     t=g.T
-    rect(0,0,540,960,('281a59' if i in [2,4,6] else '234685','ff9454',0,530))
-    x=330+80*sin(i*4)
-    for j in range(20):
-        with at(x,433,1,j*18+t*1.6):
-            path('16ffed99',(0,0),(-39,-680),(51,-680))
-    sun(x,433,105)
-    for j in range(28):
-        a=(j*163-t*12)%790-125
-        b=70+(j*83)%460
-        for k in range(4):
-            oval(a+k*30,b-7*sin(k),47,5+10*sin(k),'28fff7cc')
+    if g.set_scene:
+        g.set_scene()
+        x=330+80*sin(i*4)
+    else:
+        rect(0,0,540,960,('281a59' if i in [2,4,6] else '234685','ff9454',0,530))
+        x=330+80*sin(i*4)
+        for j in range(20):
+            with at(x,433,1,j*18+t*1.6):
+                path('16ffed99',(0,0),(-39,-680),(51,-680))
+        sun(x,433,105)
+        for j in range(28):
+            a=(j*163-t*12)%790-125
+            b=70+(j*83)%460
+            for k in range(4):
+                oval(a+k*30,b-7*sin(k),47,5+10*sin(k),'28fff7cc')
     if i==9:
         for j in range(7):
             g.palace(290+j*49,565,.45+.6*sin(j*.58))
@@ -98,7 +103,7 @@ def limb(x,y,angle,bend,leg=False,far=False):
                     line((-7+j*6,72),(-9+j*7,88-abs(j-1)*3),5,c)
                 line((12,67),(20,77),7,c)
 
-def hero(x,y,s,tilt,pose):
+def hero(x,y,s,tilt,pose,travel=None):
     t=g.T
     w=sin(4*t)
     fly=pose=='fly'
@@ -106,9 +111,19 @@ def hero(x,y,s,tilt,pose):
         tail=[(-25,82),(-142,143,-209,58+33*w,-145,-41),(-104,-116,-191,-129-22*w,-186,-80),(-184,-60,-166,-59,-162,-77)]
         for col,r in [(shade,15),(skin,9)]:
             path(col,*tail,w=r)
-        limb(16,85,(-5 if fly else -66)+8*w,43+16*w,True,True)
-        limb(-21,86,42+9*w,20-23*w,True)
-        limb(36,-23,(-153 if fly else -74)+9*w,-15 if fly else -51,False,True)
+        if travel is not None:
+            for side in (-1,1):
+                root=(16*side,85)
+                point,_,_=stride(travel,side)
+                knee,foot=hinge(root,(point[0],point[1]-184),69,-1)
+                upper=degrees(atan2(root[0]-knee[0],knee[1]-root[1]))
+                lower=degrees(atan2(knee[0]-foot[0],foot[1]-knee[1]))
+                limb(*root,upper,lower-upper,True,side==1)
+        else:
+            limb(16,85,(-5 if fly else -66)+8*w,43+16*w,True,True)
+            limb(-21,86,42+9*w,20-23*w,True)
+        swing=24*cos(travel*pi/54) if travel is not None else None
+        limb(36,-23, swing if swing is not None else (-153 if fly else -74)+9*w,-15 if fly else -51,False,True)
         for j in range(2):
             with at(0,-39,1,13*j+4*w):
                 path(('ff6922',red,-62,30),(0,0),(-109,65,-123,-100+41*w,-245,-29),(-224,-25),(-247,3),(-114,-63+50*w,-110,106,0,24))
@@ -139,7 +154,7 @@ def hero(x,y,s,tilt,pose):
             with at(-5,-10,.95):
                 g.crown(False)
         a,b={'fly':(44,41),'bow':(-49,-65),'think':(-26,-126),'rise':(71,67),'stop':(12,-63)}[pose]
-        limb(-41,-18,a+7*w,b-11*w)
+        limb(-41,-18,a+7*w if swing is None else -swing,b-11*w if swing is None else -32)
 
 
 def shot(i,u):

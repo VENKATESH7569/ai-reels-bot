@@ -53,8 +53,9 @@ def encode(title, beat, start, seconds, target, width=720, fps=24):
             for j in range(frames):
                 image = frame(title, beat, j / (frames - 1), start + j / fps, width)
                 if image.colorType() != sk.ColorType.kBGRA_8888_ColorType:
-                    raise ValueError("Unexpected pixel format")
-                proc.stdin.write(image.tobytes())
+                    proc.stdin.write(image.toarray(colorType=sk.kBGRA_8888_ColorType).tobytes())
+                else:
+                    proc.stdin.write(image.tobytes())
         finally:
             proc.stdin.close()
     if proc.returncode:

@@ -63,13 +63,16 @@ def temple(x, y, size, c):
 
 
 @lru_cache(2)
-def backdrop(i, width):
+def backdrop(i, width, variant=None, place=""):
     old = getattr(g, "C", None)
     surf = sk.Surface(width, width * 16 // 9)
     g.C = surf.getCanvas()
     g.C.scale(width / 540, width / 540)
-    rng = Random(120 + i)
+    rng = Random(120 + i if variant is None else variant)
     a, b, c, x, y = SETS[i]
+    if variant is not None:
+        x = rng.randint(92, 448)
+        y = rng.randint(242, 408)
     rect(0, 0, 540, y, (a, b, 0, y))
     rect(0, y, 540, 960, (b, c, y, 568))
     glow(x, y, 334, "bb" + c)
@@ -86,48 +89,74 @@ def backdrop(i, width):
             xx = rng.uniform(-50, 560)
             yy = rng.uniform(105, 490)
             oval(xx, yy, rng.uniform(10, 130), rng.uniform(0.6, 4), "22fff1bd")
-        for layer in range(3):
-            for k in range(-1, 7):
-                xx = k * 105 + rng.randint(-38, 38)
-                yy = 495 + layer * 64 - rng.randrange(30, 135) - abs(270 - xx) * 0.25
-                w = rng.randint(117, 205)
-                tone = ["55" + a, "89" + a, "cd" + a][layer]
-                path(
-                    tone,
-                    (xx - w, 740),
-                    (xx - w * 0.51, yy + 94),
-                    (xx - w * 0.34, yy + 85),
-                    (xx, yy),
-                    (xx + w * 0.25, yy + 48),
-                    (xx + w, 700),
-                )
-                path(
-                    "380a1234",
-                    (xx, yy),
-                    (xx - 11, yy + 68),
-                    (xx + 15, yy + 95),
-                    (xx - 7, yy + 110),
-                    (xx + w * 0.45, yy + 177),
-                    (xx + w * 0.25, yy + 48),
-                )
-                if i not in (2, 7, 9):
+        if place == "sky":
+            for j in range(14):
+                xx, yy = rng.randrange(540), rng.randrange(415, 750)
+                for k in range(5):
+                    oval(xx + 40 * k - 80, yy, 91, 21 + 18 * sin(k), "24fff6d5")
+        elif place in ("sea", "grove"):
+            for j in range(3):
+                for k in range(9):
+                    xx = k * 80 - 40
+                    h = rng.randint(40, 141)
+                    if place == "sea":
+                        path(
+                            ("43", "78", "ab")[j] + a,
+                            (xx - 95, 590),
+                            (xx, 560 - h + j * 29),
+                            (xx + 122, 590),
+                        )
+                    else:
+                        oval(xx, 580, 99, h + 110 - j * 49, ("44", "77", "ad")[j] + a)
+            if place == "grove":
+                for j in range(28):
+                    xx = rng.uniform(0, 540)
+                    pine(xx, 565, rng.uniform(32, 129), "9717152a")
+        else:
+            for layer in range(3):
+                for k in range(-1, 7):
+                    xx = k * 105 + rng.randint(-38, 38)
+                    yy = (
+                        495 + layer * 64 - rng.randrange(30, 135) - abs(270 - xx) * 0.25
+                    )
+                    w = rng.randint(117, 205)
+                    tone = ["55" + a, "89" + a, "cd" + a][layer]
                     path(
-                        "aefff4d8",
-                        (xx, yy),
+                        tone,
+                        (xx - w, 740),
+                        (xx - w * 0.51, yy + 94),
                         (xx - w * 0.34, yy + 85),
-                        (xx - 18, yy + 47),
-                        (xx - 13, yy + 60),
-                        (xx, yy + 15),
-                        (xx + 23, yy + 48),
-                        (xx + 16, yy + 27),
+                        (xx, yy),
+                        (xx + w * 0.25, yy + 48),
+                        (xx + w, 700),
+                    )
+                    path(
+                        "380a1234",
+                        (xx, yy),
+                        (xx - 11, yy + 68),
+                        (xx + 15, yy + 95),
+                        (xx - 7, yy + 110),
+                        (xx + w * 0.45, yy + 177),
                         (xx + w * 0.25, yy + 48),
                     )
-        for side in (-1, 1):
-            for j in range(38):
-                xx = 270 + side * rng.uniform(92, 290)
-                yy = 663 - abs(xx - 270) * 0.34 + rng.uniform(-15, 20)
-                pine(xx, yy, rng.uniform(25, 120), INK)
-        if i in (2, 3, 7, 9):
+                    if i not in (2, 7, 9):
+                        path(
+                            "aefff4d8",
+                            (xx, yy),
+                            (xx - w * 0.34, yy + 85),
+                            (xx - 18, yy + 47),
+                            (xx - 13, yy + 60),
+                            (xx, yy + 15),
+                            (xx + 23, yy + 48),
+                            (xx + 16, yy + 27),
+                            (xx + w * 0.25, yy + 48),
+                        )
+            for side in (-1, 1):
+                for j in range(38):
+                    xx = 270 + side * rng.uniform(92, 290)
+                    yy = 663 - abs(xx - 270) * 0.34 + rng.uniform(-15, 20)
+                    pine(xx, yy, rng.uniform(25, 120), INK)
+        if i in (2, 3, 7, 9) and place not in ("sea", "sky"):
             for j in range(4):
                 temple(
                     [0, 0, 420, 60, 0, 0, 0, 434, 0, 102][i] + j * 25 - 34,
@@ -135,7 +164,10 @@ def backdrop(i, width):
                     0.47 + 0.52 * (j == 1),
                     "29162f",
                 )
-        path(INK, (-44, 560), (220, 708, 325, 607, 590, 553), (600, 990), (-50, 990))
+        if place != "sky":
+            path(
+                INK, (-44, 560), (220, 708, 325, 607, 590, 553), (600, 990), (-50, 990)
+            )
     g.C = old
     return surf.makeImageSnapshot()
 

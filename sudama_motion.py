@@ -180,23 +180,26 @@ def palace(x, y, s):
 
 def background(kind):
     royal = kind in ["hall", "garden", "return", "throne"]
-    rect(
-        0,
-        0,
-        540,
-        960,
-        ("10213e", "f9a447", 0, 560) if royal else ("20385c", "f5b064", 0, 490),
-    )
-    sun(271, 229, 78)
-    for k in range(17):
-        x = (k * 97 + T * 4) % 720 - 100
-        oval(x, 119 + k % 5 * 47, 32 + k % 4 * 21, 2 + k % 5, "32fff3ce")
-    for j in range(18):
-        with at(271, 229, 1, 20 * j + 0.6 * sin(T)):
-            path("16ffebad", (-3, 64), (-16, 290), (13, 290), (4, 64))
-    for j, c in enumerate(["b26b58", "79516a", "433559"]):
-        for k in range(8):
-            oval(k * 90 - 20, 530 + j * 48, 115, 126 + 65 * sin(k * 5 + j), c)
+    if set_scene:
+        set_scene()
+    else:
+        rect(
+            0,
+            0,
+            540,
+            960,
+            ("10213e", "f9a447", 0, 560) if royal else ("20385c", "f5b064", 0, 490),
+        )
+        sun(271, 229, 78)
+        for k in range(17):
+            x = (k * 97 + T * 4) % 720 - 100
+            oval(x, 119 + k % 5 * 47, 32 + k % 4 * 21, 2 + k % 5, "32fff3ce")
+        for j in range(18):
+            with at(271, 229, 1, 20 * j + 0.6 * sin(T)):
+                path("16ffebad", (-3, 64), (-16, 290), (13, 290), (4, 64))
+        for j, c in enumerate(["b26b58", "79516a", "433559"]):
+            for k in range(8):
+                oval(k * 90 - 20, 530 + j * 48, 115, 126 + 65 * sin(k * 5 + j), c)
     rect(0, 544, 540, 416, ("fdb967", "57203c", 544, 855))
     if royal:
         for i in range(11):
@@ -279,6 +282,16 @@ def background(kind):
 
 
 def finish():
+    if set_scene:
+        from cinematic_shadow import glow
+        rect(0, 640, 540, 320, ("00100d20", "f4080519", 640, 805))
+        rect(0, 0, 540, 134, ("9007061b", "0007061b", 0, 134))
+        for j in range(12):
+            x = 270 + (-1)**j * (133 + j*11)
+            y = 820 + 23*sin(T+j)
+            glow(x,y,29,"80ffad32")
+            dot(x,y,2,LIGHT)
+
     for j in range(38):
         x = (67 * j + 14 * sin(T + j)) % 540
         y = (943 - j * 103 - T * (7 + j % 4 * 4)) % 900
@@ -454,6 +467,7 @@ def actor_palette(who):
 
 
 SHADOW_MODE = False
+set_scene = None
 
 
 def head(who, nod, talk, closed, peacock=True, role=None):
@@ -625,6 +639,8 @@ def actor(
     palm=None,
     peacock=True,
     role=None,
+    airborne=0,
+    prayer=0,
 ):
     hi, lo = actor_palette(who)
     k = who == "k"
@@ -657,6 +673,10 @@ def actor(
             if moving:
                 foot, pitch, _ = stride(walk, i)
                 knee, foot = hinge(hip, foot, 90, -1)
+            elif airborne:
+                target=(i*(34+47*airborne),396-(48-19*i)*airborne)
+                knee,foot=hinge(hip,target,90,-1)
+                pitch=airborne*(26-16*i)
             else:
                 foot, pitch = (i * 34, 396), 0
                 knee = blend(hip, foot, 0.51)
@@ -741,10 +761,12 @@ def actor(
             head(who, nod, (0.5 + 0.5 * sin(T * 17)) if talk else 0, eyes, peacock, role)
             for i, p in zip([-1, 1], hands):
                 if p is not None:
-                    if moving:
+                    if moving and p[1] > 180:
                         swing = arm_swing(walk, i)
                         p = (p[0] + swing, p[1] - abs(swing) * 0.22)
                     angle = palm if i == 1 else None
+                    if prayer:
+                        angle = -90 + i*22*(1-prayer)
                     if moving and p[1] > 180:
                         angle = 90 - swing * 0.55
                     limb(who, i, p, reach_out and i == 1, angle)
