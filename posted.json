@@ -2250,7 +2250,6 @@
   "youtube_publish_at": "2026-12-21T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "e3375d0cb4c7cbe6de820a0de7efe2f67ddb974b185ac67cbf36dd6e3cfd7846",
-  "instagram_queued": true,
   "episode_id": "sb10.19",
   "source": "Bhagavata Purana 10.19",
   "topic": "Krishna saves the herd from a forest fire",
@@ -2396,10 +2395,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-21-evening",
   "run_id": "50690316575",
-  "time": 1797806992
+  "time": 1797806992,
+  "instagram_media_id": "18116649248167608"
  }
 ]
