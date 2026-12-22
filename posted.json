@@ -2568,7 +2568,6 @@
   "youtube_publish_at": "2026-12-22T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "e16b4143be70b99688c8f54cde0f5392568ca79611f5f2d9f0a2a17f0588eb83",
-  "instagram_queued": true,
   "episode_id": "sb10.9",
   "source": "Bhagavata Purana 10.9",
   "topic": "Yashoda's rope is always two fingers short",
@@ -2714,10 +2713,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-22-evening",
   "run_id": "50927024569",
-  "time": 1797896660
+  "time": 1797896660,
+  "instagram_media_id": "18033301049698597"
  }
 ]
