@@ -2408,7 +2408,6 @@
   "youtube_publish_at": "2026-12-22T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "e128a5cca8f357a20fc28521474939da861c000d00075437016b6b871c710e41",
-  "instagram_queued": true,
   "episode_id": "sb4.9",
   "source": "Bhagavata Purana 4.9",
   "topic": "Vishnu answers Dhruva's meditation",
@@ -2556,11 +2555,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-22-morning",
   "run_id": "50925611973",
-  "time": 1797896271
+  "time": 1797896271,
+  "instagram_media_id": "17963435943270368"
  },
  {
   "youtube_video_id": "oSELOoG9G4k",
