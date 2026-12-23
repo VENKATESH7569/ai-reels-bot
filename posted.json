@@ -2886,7 +2886,6 @@
   "youtube_publish_at": "2026-12-23T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "9259c1d4069ffaa85ee1e842c6260bbcdb6ed4232c064b0efe928ab3a3b6ba0b",
-  "instagram_queued": true,
   "episode_id": "v5.4",
   "source": "Valmiki Ramayana, Sundara Kanda 4",
   "topic": "Entering Lanka at night by placing His left foot desiring the destruction of enemies, Hanuma hears various musical",
@@ -3043,10 +3042,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-23-evening",
   "run_id": "51198115749",
-  "time": 1797982986
+  "time": 1797982986,
+  "instagram_media_id": "17964120495282216"
  }
 ]
