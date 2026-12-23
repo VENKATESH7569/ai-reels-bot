@@ -2726,7 +2726,6 @@
   "youtube_publish_at": "2026-12-23T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "c95dd2b4c3732c050c4e45e261eaadd3d992bac7ad0871178dc0c8819f935c5e",
-  "instagram_queued": true,
   "episode_id": "v5.3",
   "source": "Valmiki Ramayana, Sundara Kanda 3",
   "topic": "Hanuman meets the guardian of Lanka",
@@ -2874,11 +2873,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-23-morning",
   "run_id": "51186851359",
-  "time": 1797978936
+  "time": 1797978936,
+  "instagram_media_id": "17938978161417421"
  },
  {
   "youtube_video_id": "2Jxf9eabaE0",
