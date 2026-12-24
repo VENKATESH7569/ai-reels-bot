@@ -5,6 +5,7 @@ import html
 import re
 
 import requests
+from festival_stories import RESERVED
 
 # Original outlines also work when the scripture host is offline.
 RESERVE = [
@@ -209,7 +210,7 @@ def reference(ref):
 
 def extend(posted):
     seen = {key(r.get("topic")) for r in posted}
-    ids = {r.get("episode_id") for r in posted}
+    ids = {r.get("episode_id") for r in posted} | RESERVED
 
     def entry(ref, title, deity, beats):
         return dict(
@@ -218,9 +219,21 @@ def extend(posted):
 
     # Interleave network-backed stories with an offline reserve.
     reserve = next((x for x in RESERVE if x[0] not in ids and key(x[1]) not in seen), None)
+    # Two dramatic beats per three slots when supported by the reserve.
+    if len(posted) % 3 != 2:
+        urgent = [x for x in RESERVE if x[0] in {"sb10.19","v5.3","sb9.5","v6.22","sb10.10","sb10.28","sb10.45","v5.53"}
+                  and x[0] not in ids and key(x[1]) not in seen]
+        if urgent:
+            last = posted[-1].get("topic","") if posted else ""
+            return entry(*min(urgent,key=lambda x:x[2] in last))
     if reserve and len(posted) % 2 == 0:
         return entry(*reserve)
     attempts = 0
+    # Prefer a real reversal over travel-only chapters. Bound requests; reuse
+    # the first valid source if none of the next three is a clear action story.
+    dramatic = len(posted) % 3 != 2
+    first = None
+    inspected = 0
     for n in range(max(len(q) for _, _, q in SOURCES)):
         for prefix, deity, chapters in SOURCES:
             if n >= len(chapters):
@@ -232,6 +245,8 @@ def extend(posted):
                 heading, _ = passage(ref)
             except (requests.RequestException, ValueError):
                 attempts += 1
+                if attempts >= 3 and first:
+                    return first
                 if attempts >= 3 and reserve:
                     return entry(*reserve)
                 if attempts >= 8:
@@ -240,7 +255,18 @@ def extend(posted):
             title = heading.split(".")[0][:115].strip()
             if key(title) in seen:
                 continue
-            return entry(ref, title, deity, "Use only the assigned source chapter. " + heading[:450])
+            candidate = entry(ref, title, deity, "Use only the assigned source chapter. " + heading[:450])
+            if not dramatic or re.search(
+                r"\b(rescu|sav|protect|defeat|fight|battl|attack|danger|escape|deliver|lift|break|leap|reveal|slay|kill|miracl|burn|resist)\w*",
+                heading[:450], re.I
+            ):
+                return candidate
+            first = first or candidate
+            inspected += 1
+            if inspected == 3:
+                return first
+    if first:
+        return first
     if reserve:
         return entry(*reserve)
     # Expand from live chapter indexes after the starter leads are used.
@@ -262,7 +288,7 @@ def extend(posted):
 
 def grounded(episode):
     ref = episode.get("episode_id")
-    if not ref or any(x[0] == ref for x in RESERVE):
+    if episode.get("occasion") or not ref or any(x[0] == ref for x in RESERVE):
         return episode
     _, text = passage(ref)
     return dict(

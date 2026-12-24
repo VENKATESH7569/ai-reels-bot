@@ -366,13 +366,23 @@ def write_standalone(category, episode, recent):
     prompt += (f"\nIdentify {episode['deity']} naturally when first introduced in the requested language. "
                "Begin the answer in scene two. Use a concise title naming the deity and event.")
     reveal = REVEALS.get(episode["title"])
+    if episode.get("episode_id"):
+        direction = (
+            "\nOpen mid-action with a precise obstacle, surprising image or urgent choice. "
+            "In two short breaths make clear who could lose what. Do not announce the result. "
+            "By shot 3 show an attempt. Move from obstacle to response to consequence, "
+            "changing the active subject or visible action each time. Give the decisive "
+            "act a short, forceful spoken sentence and a reaction. Close the story fully. "
+            "Use natural Telugu verbs for te. No fabricated danger, generic praise, or engagement bait. "
+            "For a reunion build anticipation from a specific source detail. Never force a battle.")
+        order += direction
     if reveal:
         scene_number, event = reveal
         prompt += (f"\nBuild devotional awe. Open on a concrete danger or seemingly impossible task. "
                    f"Build tension through visible details. In scene {scene_number} show and narrate: {event}. "
                    "Give that action one short powerful sentence. End on the change it brought. "
                    "No invented dialogue, exaggerated claims, or calls for engagement in the narration.")
-    else:
+    elif not episode.get("episode_id"):
         prompt += "\nTell this as a quiet story of trust and compassion. End with a specific tender image."
     if reveal:
         prompt += ("\nLead with what could be lost, seen through the eyes of a witness in the source. "
