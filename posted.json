@@ -3204,7 +3204,6 @@
   "youtube_publish_at": "2026-12-24T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "080aef16b95bc35952cb703598197a13c0296315ee63867ba1d480e70a9dfb97",
-  "instagram_queued": true,
   "episode_id": "v6.1",
   "source": "Valmiki Ramayana, Yuddha Kanda 1",
   "topic": "Rama appreciates Hanuma and embraces him after hearing his report",
@@ -3343,10 +3342,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-24-evening",
   "run_id": "51455303381",
-  "time": 1798066069
+  "time": 1798066069,
+  "instagram_media_id": "18123147968081681"
  }
 ]
