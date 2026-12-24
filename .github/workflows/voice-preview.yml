@@ -3,40 +3,42 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: Original reel workflow run ID
         required: true
       narrator:
-        type: choice
-        options: [Achird, Aoede, Charon, Sulafat]
+        default: Achird
 permissions:
   contents: read
   actions: read
 jobs:
   preview:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/preview/rama-dec24' && inputs.source == '51455303381'
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.source }}
-          github-token: ${{ github.token }}
-          name: reel
-          path: saved
+      - run: python publishing_state.py load
       - uses: actions/setup-python@v5
-        with: {python-version: '3.11'}
+        with: {python-version: "3.11", cache: pip}
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core
-          pip install requests edge-tts numpy fonttools
-      - run: python -u voice_preview.py
+          bash .github/install-media.sh ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0 libegl1 libgles2 libgl1
+          pip install -r requirements.txt -r requirements-motion.txt
+      - name: Rebuild the same episode without publishing
         env:
+          LANGUAGE: te
+          DRY_RUN: "1"
+          SHADOW_THEATRE: "1"
+          REQUIRE_MOTION_CLIPS: "1"
+          AUTO_CHARACTER_MOTION: "1"
+          SAVE_IMAGE_QUOTA: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_NARRATOR: ${{ inputs.narrator }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+        run: python -u evening_preview.py
       - uses: actions/upload-artifact@v4
         with:
-          name: narration-preview
-          path: preview.mp4
-          retention-days: 1
+          name: reel
+          retention-days: 3
+          path: |
+            output/reel.mp4
+            output/cover.jpg
+            output/script.json
