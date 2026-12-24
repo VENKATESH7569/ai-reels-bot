@@ -3055,7 +3055,6 @@
   "youtube_publish_at": "2026-12-24T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "ea9ad8d1a4a12f112b4e73cd49ce4d3ab0bd263ce2cf5cc0095ecc50c6b32feb",
-  "instagram_queued": true,
   "episode_id": "sb10.15",
   "source": "Bhagavata Purana 10.15",
   "topic": "Balarama opens the palm grove",
@@ -3192,11 +3191,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-24-morning",
   "run_id": "51453655870",
-  "time": 1798065532
+  "time": 1798065532,
+  "instagram_media_id": "18119122022605842"
  },
  {
   "youtube_video_id": "LkPOOnNNnjU",
