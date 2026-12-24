@@ -77,15 +77,17 @@ def slot_episode(posted, tag):
         return select_episode(posted)
     prefix,slot=tag.rsplit("-",1)
     before=[r for r in posted if not (r.get("slot_tag") or "").startswith(prefix+"-")]
+    from festival_stories import special
+    occasion = special(prefix.rsplit("/",1)[-1],before)
     morning=next((r for r in posted if r.get("slot_tag")==prefix+"-morning"),None)
     if slot=="morning":
-        plan=select_episode(before)
+        plan=occasion or select_episode(before)
         evening=next((r for r in posted if r.get("slot_tag")==prefix+"-evening"),None)
         if not evening or (evening.get("topic")!=plan["title"] and
                 (not plan.get("episode_id") or evening.get("episode_id")!=plan["episode_id"])):
             return plan
         return select_episode([r for r in posted if r.get("slot_tag")!=tag])
     if not morning:
-        plan=select_episode(before)
+        plan=occasion or select_episode(before)
         morning={"topic":plan["title"],"episode_id":plan.get("episode_id")}
     return select_episode(before+[morning])
