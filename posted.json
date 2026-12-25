@@ -3500,7 +3500,6 @@
   "youtube_publish_at": "2026-12-25T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "8d4888447722ab11c55fb02e93168297e71a0c365fe719a7947d4bf36f94ebb1",
-  "instagram_queued": true,
   "episode_id": "sb10.39",
   "source": "Bhagavata Purana 10.39",
   "topic": "Akrura's vision beneath the river",
@@ -3659,10 +3658,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-25-morning",
   "run_id": "51694285275",
-  "time": 1798158873
+  "time": 1798158873,
+  "instagram_media_id": "18082982933739945"
  }
 ]
