@@ -3355,7 +3355,6 @@
   "youtube_publish_at": "2026-12-25T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "877e7f4e1e53990d1bfd32e05d7e9ebc136c28d2c579fb2261bec5a860b4c0e9",
-  "instagram_queued": true,
   "episode_id": "sb9.5",
   "source": "Bhagavata Purana 9.5",
   "topic": "Vishnu's discus spares Durvasa",
@@ -3489,11 +3488,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-25-evening",
   "run_id": "51688001386",
-  "time": 1798156128
+  "time": 1798156128,
+  "instagram_media_id": "18149138083591995"
  },
  {
   "youtube_video_id": "MF7jla7KbXg",
