@@ -66,7 +66,7 @@ class TheatreTest(unittest.TestCase):
             patch.object(
                 cloud_animation,
                 "encode",
-                side_effect=lambda *args: real(*args, width=144),
+                side_effect=lambda *args, **kwargs: real(*args, width=144, **kwargs),
             ),
         ):
             posters = motion_clips.prepare(story, [1.2] * 10, folder)

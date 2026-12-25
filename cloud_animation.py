@@ -10,12 +10,13 @@ from pathlib import Path
 from storyboards import BOARDS
 
 
-def encode(title, beat, start, seconds, target, width=720, fps=24):
+def encode(title, beat, start, seconds, target, width=720, fps=24, total=0):
     from devotional_stage import frame, sk
 
     theatre = os.getenv("SHADOW_THEATRE") == "1"
     if theatre:
         from shadow_stage import frame
+        from studio_finish import finish
     exe = shutil.which("ffmpeg")
     if not exe:
         import imageio_ffmpeg
@@ -52,6 +53,8 @@ def encode(title, beat, start, seconds, target, width=720, fps=24):
         try:
             for j in range(frames):
                 image = frame(title, beat, j / (frames - 1), start + j / fps, width)
+                if theatre and total:
+                    image = finish(image, start + j / fps, total)
                 if image.colorType() != sk.ColorType.kBGRA_8888_ColorType:
                     proc.stdin.write(image.toarray(colorType=sk.kBGRA_8888_ColorType).tobytes())
                 else:
@@ -111,6 +114,8 @@ def render(script, timings, folder):
     theatre = os.getenv("SHADOW_THEATRE") == "1"
     if theatre:
         script["animation_style"] = "shadow-theatre"
+    studio = theatre and os.getenv("STUDIO_FINISH", "1") == "1"
+    total = sum(timings) if studio else 0
     posters = []
     start = 0.0
     for i, (scene, seconds) in enumerate(zip(scenes, timings)):
@@ -124,7 +129,7 @@ def render(script, timings, folder):
         if original and theatre:
             from shadow_stage import portion
             subject = portion(title, i, timings, beat)
-        frames = encode(subject, beat, start, seconds, path)
+        frames = encode(subject, beat, start, seconds, path, total=total)
         inspect(path, poster, frames)
         scene["clip_source"] = dict(
             url="project:shadow_stage.py" if theatre else "project:devotional_stage.py",
