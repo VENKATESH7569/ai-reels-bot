@@ -3672,7 +3672,6 @@
   "youtube_publish_at": "2026-12-26T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "14e7fee2e135d39e1911f5a2cd7b170a99282a477495a0ed3677560bebf30c5e",
-  "instagram_queued": true,
   "episode_id": "sb10.10",
   "source": "Bhagavata Purana 10.10",
   "topic": "Krishna frees the two trees",
@@ -3823,11 +3822,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-26-evening",
   "run_id": "51858670439",
-  "time": 1798238782
+  "time": 1798238782,
+  "instagram_media_id": "17907043581395617"
  },
  {
   "youtube_video_id": "DzaLBvYaGbY",
