@@ -3973,10 +3973,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-26-morning",
   "run_id": "51864459966",
-  "time": 1798241968
+  "time": 1798241968,
+  "instagram_media_id": "18108028910647097"
  }
 ]
