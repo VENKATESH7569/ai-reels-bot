@@ -4149,7 +4149,6 @@
   "youtube_publish_at": "2026-12-27T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "1c6b7af0e6b865b4269f01a2d87c684818b5ed372881b7837600f51e823041b6",
-  "instagram_queued": true,
   "episode_id": "v5.53",
   "source": "Valmiki Ramayana, Sundara Kanda 53",
   "topic": "Sita prays to cool Hanuman's burning tail",
@@ -4295,10 +4294,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-27-evening",
   "run_id": "52019320186",
-  "time": 1798325125
+  "time": 1798325125,
+  "instagram_media_id": "18076495856790389"
  }
 ]
