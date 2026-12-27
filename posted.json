@@ -3987,7 +3987,6 @@
   "youtube_publish_at": "2026-12-27T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "d0e0a0574b189ca18e5f8f875c31cf6d14a25946bf1d9c73f50723009ff0db54",
-  "instagram_queued": true,
   "episode_id": "sb10.28",
   "source": "Bhagavata Purana 10.28",
   "topic": "Krishna retrieves Nanda from Varuna",
@@ -4137,11 +4136,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-27-morning",
   "run_id": "52018356866",
-  "time": 1798324686
+  "time": 1798324686,
+  "instagram_media_id": "18144043522727407"
  },
  {
   "youtube_video_id": "eGFYcK3_MS8",
