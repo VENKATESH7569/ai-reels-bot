@@ -89,5 +89,5 @@ def slot_episode(posted, tag):
         return select_episode([r for r in posted if r.get("slot_tag")!=tag])
     if not morning:
         plan=occasion or select_episode(before)
-        morning={"topic":plan["title"],"episode_id":plan.get("episode_id")}
+        morning={"slot_tag":prefix+"-morning","central_deity":plan["deity"],"topic":plan["title"],"episode_id":plan.get("episode_id")}
     return select_episode(before+[morning])

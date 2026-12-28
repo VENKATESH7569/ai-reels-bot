@@ -177,7 +177,7 @@ def main():
         sys.exit("nothing was uploaded")
     series.after_post(state, plan, script)
     series.save(state)
-    posted.append({**pending, "episode_id":script.get("episode_id"), "source":script.get("source"), "topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
+    posted.append({**pending, "central_deity":script.get("central_deity"), "episode_id":script.get("episode_id"), "source":script.get("source"), "topic": script.get("topic_title") or script["display_title"], "title": script["display_title"],
                    "narration_hashes": narration_hashes, "frame_hashes": script["frame_hashes"],
                    "kind": plan["kind"], "category": script.get("category"), "platforms": done, "slot_tag": tag,
                    "run_id": os.environ.get("GITHUB_RUN_ID"), "time": int(time.time())})

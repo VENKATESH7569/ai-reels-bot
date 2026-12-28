@@ -3,6 +3,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "*epic_rotation.py"
       - "*stage.py"
       - "*shadow*.py"
       - "*motion.py"
@@ -25,4 +26,4 @@ jobs:
           python-version: "3.11"
       - run: bash .github/install-media.sh ffmpeg libegl1 libgles2 libgl1
       - run: python -m pip install -r requirements.txt imageio-ffmpeg
-      - run: python -m unittest test_shadow_stage test_cinematic_shadow test_joint_motion
+      - run: python -m unittest test_epic_rotation test_shadow_stage test_cinematic_shadow test_joint_motion

@@ -199,7 +199,7 @@ def _recent(recent):
     return "; ".join(recent[-25:]) or "none"
 
 def episode_brief(episode):
-    return (f"Assigned episode: {episode['title']}. Central deity: {episode['deity']}. "
+    return (f"Assigned episode: {episode['title']}. Central character: {episode['deity']}. "
             f"Source: {episode['source']}. Story order: {episode['beats']}")
 
 
@@ -354,8 +354,19 @@ def write_standalone(category, episode, recent):
             "Use Krishna, Rama, Sita, Balarama, Hanuman, Shiva or Vishnu only when present. "
             "Name boy, sage, mother, king, guard and other supporting roles explicitly. "
             "Show the actual episode and never insert an unrelated god. No graphic violence.")
+    from epic_rotation import INDEX
+    if episode.get("episode_id") in INDEX:
+        order += ("\nThe lead is "+episode["deity"]+". A lead can be a human warrior, animal or devotee. "
+                  "The deity field means protagonist here. Preserve the actual identity. No invented gods. "
+                  "Begin on the precise threat, dilemma or price of victory. By the second scene give a first answer "
+                  "instead of asking a second question. Show an irreversible choice by scene three. "
+                  "Use contrasting action and reaction. No gore or made-up powers. "
+                  "Keep names like Karna, Bhima, Jatayu and Abhimanyu spelled exactly in English visual prompts. "
+                  "Use a physical verb and name the weapon when present. Put the Telugu hero name in the title.")
     prompt = STANDALONE_PROMPT.format(lang=L["name"], category=category, recent=_recent(recent), ideas=episode_brief(episode),
                                       category_note=CATEGORY_NOTES.get(category, ""))
+    if episode.get("episode_id") in INDEX:
+        prompt = prompt.replace("deity", "protagonist").replace("devotional story", "epic story")
     repeat = episode.get("appearances", 0) > 0
     if repeat:
         approaches = ("Explain a small but consequential detail from a witness's perspective.",
@@ -364,7 +375,7 @@ def write_standalone(category, episode, recent):
         prompt += "\n" + approaches[(episode["appearances"] - 1) % len(approaches)]
         prompt += " Use a fresh perspective within the assigned actions."
     prompt += (f"\nIdentify {episode['deity']} naturally when first introduced in the requested language. "
-               "Begin the answer in scene two. Use a concise title naming the deity and event.")
+               "Begin the answer in scene two. Use a concise title naming the lead and event.")
     reveal = REVEALS.get(episode["title"])
     if episode.get("episode_id"):
         direction = (
@@ -410,7 +421,7 @@ def write_standalone(category, episode, recent):
 Write an original {L['name']} devotional short for this episode. Build tension, finish with a concrete emotional consequence. Do not invent dialogue or events. Use exactly ten scenes and 128 to 140 spoken words total for an 80-second story.
 {f"Show {reveal[1]} in scene {reveal[0]}." if reveal else ""}
 Return one JSON object. Use these keys and no commentary:
-title (deity and specific action under 60 characters), cover_title, description (two sentences naming the turning point without hashtags), discussion_question in {L['name']}, hashtags (list), characters (object mapping names in English including {episode['deity']} to brief visible traits), scenes (10 objects).
+title (lead and specific action under 60 characters), cover_title, description (two sentences naming the turning point without hashtags), discussion_question in {L['name']}, hashtags (list), characters (object mapping names in English including {episode['deity']} to brief visible traits), scenes (10 objects).
 Each scene has two keys: narration (one or two natural {L['name']} sentences, about 15 to 16 words per shot after shot two), image_prompt (one matching action with exact English names of visible characters, under 20 words). Include {episode['deity']} by name in the image_prompt when visible. No text in images.
 Show one main figure with visible joints and a clear action in at least four shots. Keep animal forms in profile.
 Avoid these titles: {_recent(recent[-4:])}""")
