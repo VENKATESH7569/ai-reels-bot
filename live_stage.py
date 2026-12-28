@@ -1,6 +1,7 @@
 """Compile narrated scene descriptions into a constrained two-character stage."""
 
 import re
+from epic_rotation import HEROES
 from typing import NamedTuple
 from math import sin, pi
 import sudama_motion as g
@@ -37,11 +38,10 @@ def compose(prompt, deity):
         "brahmin": "sage",
         "guru": "sage",
         "child": "boy",
-        "lakshmana": "prince",
         "vanaras": "monkey",
         "hanuma": "hanuman",
         "sri rama": "rama",
-        "indra": "king",
+        "vritra":"guard", "indrajit":"guard", "mohini":"mother", "rahu":"guard", "uttara": "prince", "drona":"sage", "jarasandha":"king", "vali":"monkey", "brihannala":"arjuna",
         "sri krishna": "krishna",
         "demon": "guard",
         "ravana": "king",
@@ -49,6 +49,7 @@ def compose(prompt, deity):
         "narayana": "vishnu",
     }
     names = "rama hanuman sita shiva vishnu krishna balarama king mother father guard boy sage prince monkey".split()
+    names += sorted(HEROES)
     found = re.findall(r"\b(" + "|".join(names + list(aliases)) + r")\b", t)
     cast = list(dict.fromkeys(aliases.get(a, a) for a in found))
     if deity.lower() in cast and cast.index(deity.lower()) >= 2:
@@ -65,6 +66,7 @@ def compose(prompt, deity):
     gesture = choice(
         t,
         [
+            ("duel", r"duel|wrestl|fight|strikes|attacks|clash|deflect|parries|shoots"),
             ("pray", "pray|bow[s ]+in|kneel|meditat|folded|namaste|worship"),
             ("leap", "leap|jump|fly|flies|soar|spring"),
             ("embrace", "embrac|hug|reunit|cradle"),
@@ -81,6 +83,10 @@ def compose(prompt, deity):
     prop = choice(
         t,
         [
+            ("wheel", "chariot wheel|cartwheel"),
+            ("mace", r"\b(mace|gada)\b"),
+            ("spear", "spear|shakti|dart|thunderbolt"),
+            ("armour", "armour|armor|kavacha"),
             ("bridge", "bridge|boulder"),
             ("fire", "fire|flame|burn"),
             ("rope", "rope|binding|ties|mortar"),
@@ -145,7 +151,8 @@ def draw(shot, i, u, v, w):
                     (x + 72, 561),
                     (x + 43, 612),
                 )
-        for j, who in enumerate(cast):
+        for j in (reversed(range(len(cast))) if prop=="armour" else range(len(cast))):
+            who=cast[j]
             sign = 1 - 2 * j
             x = 270 - sign * (115 if len(cast) > 1 else 0)
             if g.set_scene and len(cast)==1 and act not in ("walk","leap"):
@@ -155,20 +162,32 @@ def draw(shot, i, u, v, w):
                 x -= sign * (1 - v) * 84
             if act == "embrace":
                 x += sign * 72 * v
-            if act == "leap":
+            if act == "leap" and "jatayu" not in cast:
                 x += sign * (v - 0.5) * 117
             scale = 0.9 if len(cast) > 1 else 1.03
             if g.set_scene and len(cast)==1 and act not in ("walk","leap"):
                 scale=(.94,1.04,.85,1.01,.91)[i%5]
             if who in ("boy", "infant"):
                 scale = 0.55 if who == "boy" else 0.34
-            y = 632 - 397 * scale - 118 * sin(pi * u) * (act == "leap")
+            y = 632 - 397 * scale - 118 * sin(pi * u) * (act == "leap" and ("jatayu" not in cast or who=="jatayu"))
             if who == "infant":
                 y -= 91
             with at(x, y, scale, 0, sign):
                 if act != "walk" and who not in ("hanuman","monkey"):
                     g.fit_cast(-135,-175,190 if prop else 140,420)
-                if who in ("hanuman", "monkey"):
+                if who=="jatayu":
+                    with at(0,175,1,-12*w):
+                        for side in (-1,1):
+                            with at(0,0,1,35*w,side):
+                                for k in range(7):
+                                    path("823d29",(0,0),(72,-80,152-k*9,-85+k*14),(86,22,0,22))
+                                    line((26,0),(145-k*9,-83+k*14),2,GOLD)
+                        oval(0,0,40,74,"582833")
+                        oval(23,-61,35,32,LIGHT)
+                        path(GOLD,(46,-65),(88,-53,63,-33),(57,-46),(39,-49))
+                        dot(33,-69,5,"170f21")
+                    continue
+                if who in ("hanuman", "monkey","sugriva","angada"):
                     fly = act == "leap"
                     sea.hero(
                         0,
@@ -209,10 +228,16 @@ def draw(shot, i, u, v, w):
                         )
                     )
                 )
+                if who in HEROES:
+                    skin,role=("w",None) if who=="aditi" else ("s","boy")
                 emphasis = g.ease(2 * u) if j == 0 else g.ease(2 * u - 0.7)
                 a = sin(pi * emphasis)
                 left = (-73, 168 + 21 * w)
                 right = (93, 131 + 26 * w)
+                if act=="duel":
+                    phase=sin(pi*(u*2-j*.3))
+                    right=(108+41*phase,101-53*phase)
+                    left=(-43,111+42*phase)
                 if act == "lift":
                     right = (134+8*sin(i), 168 - 158 * emphasis)
                     left = g.blend(left,(-60,93) if i%2 else (4,145),emphasis)
@@ -257,11 +282,36 @@ def draw(shot, i, u, v, w):
                     eyes=act == "pray",
                     nod=(14 * a if act == "pray" else 6 * w - 9 * emphasis),
                 )
+                if who in HEROES and who not in ("aditi","bharata"):
+                    g.crown(False)
+                    if who=="karna":
+                        for side in (-1,1):
+                            oval(side*54,26,10,15,GOLD,5)
+                        if prop=="armour" and act!="give":
+                            path("c8751b",(-53,92),(53,92),(43,178),(0,201),(-43,178))
+                            dot(0,135,19,GOLD)
+                    else:
+                        line((-40,-42),(40,-42),8,"9d2135" if who=="abhimanyu" else GOLD)
                 if who in ("king", "guard", "balarama"):
                     g.crown(False)
                 if j:
                     continue
                 hx, hy = right
+                if prop=="wheel":
+                    with at(hx,hy,1,g.T*55):
+                        oval(0,0,65,65,GOLD,8)
+                        for n in range(8):
+                            with at(0,0,1,n*45):
+                                line((0,0),(0,63),4,GOLD)
+                if prop in ("mace","spear"):
+                    with at(hx,hy,1,20+24*w):
+                        line((0,44),(0,-101),8,GOLD)
+                        if prop=="mace":
+                            oval(0,-96,28,31,GOLD)
+                        else:
+                            path(LIGHT,(0,-150),(-16,-94),(16,-94))
+                if prop=="armour" and act=="give":
+                    path(GOLD,(hx-32,hy),(hx+32,hy),(hx+21,hy+57),(hx,hy+71),(hx-21,hy+57))
                 if prop == "lotus":
                     g.lotus(hx, hy, 2.1)
                 if prop == "bow":

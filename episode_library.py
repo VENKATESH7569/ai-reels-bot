@@ -209,6 +209,11 @@ def reference(ref):
 
 
 def extend(posted):
+    from epic_rotation import INDEX, pick, identity, chronological
+    if any(r.get("slot_tag") or r.get("episode_id") in INDEX for r in posted):
+        planned=pick(posted)
+        if planned:
+            return planned
     seen = {key(r.get("topic")) for r in posted}
     ids = {r.get("episode_id") for r in posted} | RESERVED
 
@@ -218,14 +223,20 @@ def extend(posted):
         )
 
     # Interleave network-backed stories with an offline reserve.
-    reserve = next((x for x in RESERVE if x[0] not in ids and key(x[1]) not in seen), None)
+    recent=[identity(r) for r in chronological(posted)[-4:]]
+    def rank(group):
+        era,lead=identity(dict(episode_id=group[0],central_deity=group[1]))
+        return (bool(recent and recent[-1][0]==era), lead in [l for _,l in recent])
+    def reserve_rank(x):
+        return rank((x[0],x[2])) if ids.intersection(INDEX) else ()
+    reserve = next((x for x in sorted(RESERVE,key=reserve_rank) if x[0] not in ids and key(x[1]) not in seen), None)
     # Two dramatic beats per three slots when supported by the reserve.
     if len(posted) % 3 != 2:
         urgent = [x for x in RESERVE if x[0] in {"sb10.19","v5.3","sb9.5","v6.22","sb10.10","sb10.28","sb10.45","v5.53"}
                   and x[0] not in ids and key(x[1]) not in seen]
         if urgent:
             last = posted[-1].get("topic","") if posted else ""
-            return entry(*min(urgent,key=lambda x:x[2] in last))
+            return entry(*min(urgent,key=lambda x:(reserve_rank(x),x[2] in last)))
     if reserve and len(posted) % 2 == 0:
         return entry(*reserve)
     attempts = 0
@@ -234,8 +245,9 @@ def extend(posted):
     dramatic = len(posted) % 3 != 2
     first = None
     inspected = 0
+    ordered = sorted(SOURCES,key=rank)
     for n in range(max(len(q) for _, _, q in SOURCES)):
-        for prefix, deity, chapters in SOURCES:
+        for prefix, deity, chapters in ordered:
             if n >= len(chapters):
                 continue
             ref = prefix + str(chapters[n])
@@ -288,7 +300,8 @@ def extend(posted):
 
 def grounded(episode):
     ref = episode.get("episode_id")
-    if episode.get("occasion") or not ref or any(x[0] == ref for x in RESERVE):
+    from epic_rotation import INDEX
+    if ref in INDEX or episode.get("occasion") or not ref or any(x[0] == ref for x in RESERVE):
         return episode
     _, text = passage(ref)
     return dict(

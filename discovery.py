@@ -174,6 +174,11 @@ def keywords(script, language, platform):
     raw_tags = script.get("hashtags") or []
     if isinstance(raw_tags, str):
         raw_tags = raw_tags.split()
+    from epic_rotation import INDEX
+    epic=INDEX.get(script.get("episode_id"))
+    if epic:
+        tradition={"dw":"Mahabharata","tr":"Ramayana","pu":"Bhagavatam"}[epic[1]]
+        raw_tags=[epic[2],tradition,"TeluguStories",*raw_tags]
     for raw in raw_tags:
         if not isinstance(raw, str):
             continue
