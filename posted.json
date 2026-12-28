@@ -4307,7 +4307,6 @@
   "youtube_publish_at": "2026-12-28T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "0fb9c131c03fe9ddc05126cc4c98d07a344d78b09b0450186acd24d8e6eaa93b",
-  "instagram_queued": true,
   "episode_id": "v5.7",
   "source": "Valmiki Ramayana, Sundara Kanda 7",
   "topic": "Hanuma continues his search for mother Seetha in Ravana's inner city",
@@ -4449,11 +4448,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-28-evening",
   "run_id": "52182876569",
-  "time": 1798411605
+  "time": 1798411605,
+  "instagram_media_id": "18384439717212289"
  },
  {
   "youtube_video_id": "eWjnNSNsmHk",
