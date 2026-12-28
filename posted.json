@@ -4460,7 +4460,6 @@
   "youtube_publish_at": "2026-12-28T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "3b4c5be5706c14f41c6c79f2b6323052ec39c13ccc9bb1da2ccb7dda98a3cca1",
-  "instagram_queued": true,
   "episode_id": "sb10.45",
   "source": "Bhagavata Purana 10.45",
   "topic": "Krishna returns his teacher's son",
@@ -4600,10 +4599,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-28-morning",
   "run_id": "52195309664",
-  "time": 1798418292
+  "time": 1798418292,
+  "instagram_media_id": "18444659224178781"
  }
 ]
