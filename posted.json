@@ -4775,7 +4775,6 @@
   "youtube_publish_at": "2026-12-29T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "ef9722e8876691ba7e10d38f62c909d8ca84224053fbec6fb9b5daae2f24aea1",
-  "instagram_queued": true,
   "central_deity": "Indra",
   "episode_id": "sb6.12",
   "source": "Bhagavata Purana 6.12",
@@ -4918,10 +4917,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-29-evening",
   "run_id": "52408736514",
-  "time": 1798500965
+  "time": 1798500965,
+  "instagram_media_id": "17920459017488500"
  }
 ]
