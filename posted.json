@@ -4613,7 +4613,6 @@
   "youtube_publish_at": "2026-12-29T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "dbb3a31f7ceaa5baf61f3c931e43410ce1c28d7bb5cf6e02869a8267012e5896",
-  "instagram_queued": true,
   "central_deity": "Karna",
   "episode_id": "mb.kavacha",
   "source": "Mahabharata, Vana Parva, Kundala-harana",
@@ -4763,11 +4762,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-29-morning",
   "run_id": "52399466794",
-  "time": 1798497428
+  "time": 1798497428,
+  "instagram_media_id": "18149889040608454"
  },
  {
   "youtube_video_id": "I3Xx4diO3Ng",
