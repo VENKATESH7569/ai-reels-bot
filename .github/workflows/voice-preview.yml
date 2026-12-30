@@ -1,32 +1,42 @@
-name: Karna private cut
+name: Preview new narration
 on:
   workflow_dispatch:
     inputs:
-      source: {required: true}
-      narrator: {required: false}
-permissions: {contents: read}
+      source:
+        description: Original reel workflow run ID
+        required: true
+      narrator:
+        type: choice
+        options: [Achird, Aoede, Charon, Sulafat]
+permissions:
+  contents: read
+  actions: read
 jobs:
-  build:
-    if: github.actor == github.repository_owner && github.ref == 'refs/heads/experiment/karna-ending'
+  preview:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 14
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [art, speech]
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.source }}
+          github-token: ${{ github.token }}
+          name: reel
+          path: saved
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
       - run: |
-          if [ "${{ matrix.mode }}" = speech ]; then bash .github/install-media.sh ffmpeg; fi
-          pip install requests pillow edge-tts numpy fonttools imageio-ffmpeg resvg-py
-      - run: python -u -m experiments.duel.fall ${{ matrix.mode }}
+          bash .github/install-media.sh ffmpeg fonts-noto-core
+          pip install requests edge-tts numpy fonttools
+      - run: python -u voice_preview.py
         env:
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
-          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_NARRATOR: ${{ inputs.narrator }}
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: 'karna-${{ matrix.mode }}', path: fall/, retention-days: 1}
+        with:
+          name: narration-preview
+          path: preview.mp4
+          retention-days: 1
