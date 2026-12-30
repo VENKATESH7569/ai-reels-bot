@@ -9,7 +9,9 @@ W,H,FPS=720,1280,24
 def source(i):return cv.imread('cast/%s.jpg'%i)
 textures=list(map(source,range(5)))
 depths=[cv.imread('cast/%s.png'%i,0) for i in range(2)]
-module=ct.CDLL(str(Path('relief.dll' if os.name=='nt' else 'relief.so').resolve()))
+native=Path('relief.dll' if os.name=='nt' else 'relief.so')
+if not native.exists(): native=Path('stage.dll' if os.name=='nt' else 'stage.so')
+module=ct.CDLL(str(native.resolve()))
 draw=module.portrait
 draw.argtypes=[ct.c_void_p]*4+[ct.c_int,ct.c_void_p]
 draw.restype=None
