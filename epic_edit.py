@@ -66,6 +66,16 @@ def prompt(script, scene, i):
             "Single vertical composition, no lettering, borders, gore or modern objects.")
 
 
+def review_art(prompt, validator, temperature, image_parts):
+    # A valid rejection is final. Switch only if the review service fails.
+    import backup_ai
+    import scriptgen
+    try:
+        return backup_ai.generate(prompt, validator, temperature, image_parts)
+    except RuntimeError:
+        return scriptgen.gemini_json(prompt, validator, temperature=temperature, image_parts=image_parts)
+
+
 def gather(root):
     # Isolated process with a hard deadline. Only completed, reviewed files are promoted.
     import images
@@ -92,7 +102,7 @@ def gather(root):
         if not group:
             break
         try:
-            approved = images.reviewed(script, group, paths)
+            approved = images.reviewed(script, group, paths, review=review_art)
         except Exception as exc:
             print('[edit] illustration review unavailable', type(exc).__name__)
             break
@@ -218,7 +228,7 @@ def enhance(script, timings, folder, posters):
                 'PATH','HOME','USERPROFILE','SYSTEMROOT','TEMP','TMP','TMPDIR','PYTHONPATH',
                 'PYTHONUTF8','LANG','LANGUAGE','CF_ACCOUNT_ID','CF_API_TOKEN','GEMINI_API_KEY',
                 'GEMINI_API_KEY_2','GEMINI_API_KEY_3','AUTO_CHARACTER_MOTION','STAGE_RELEASE',
-                'SAVE_IMAGE_QUOTA','RUNNER_ENVIRONMENT','XDG_CACHE_HOME'}}
+                'SAVE_IMAGE_QUOTA','GITHUB_ACTIONS','RUNNER_ENVIRONMENT','XDG_CACHE_HOME'}}
             subprocess.run([sys.executable, '-u', str(Path(__file__).resolve()), str(tmp)],
                            timeout=390, check=True, env=env)
         except (subprocess.SubprocessError, OSError) as exc:
