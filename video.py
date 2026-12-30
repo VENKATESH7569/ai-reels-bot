@@ -196,7 +196,10 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         raise ValueError(f"Missing artwork in scene {i+1}")
     portrait = f"{WORK}/frame_{i}.jpg"
     portrait_frame(img, portrait)
-    scene["caption_bottom"] = 1634 if script.get("animation_engine")=="project-2d" else portrait_caption_bottom(portrait)
+    if os.getenv("EPIC_CUT") == "1" and script.get("animation_engine") == "project-2d":
+        scene["caption_bottom"] = 1536
+    else:
+        scene["caption_bottom"] = 1634 if script.get("animation_engine")=="project-2d" else portrait_caption_bottom(portrait)
     scene["captions"]=[]
     plan = caption_plan(i, scene["narration"], dur, mood, scene["captions"], scene["caption_bottom"])
     badge = script.get("badge")

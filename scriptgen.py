@@ -148,7 +148,12 @@ VISUAL RULES (this decides how good the video looks)
 STORY AND PUBLICATION COPY
 - Start immediately with a concrete danger, decision, or question about the named deity that this episode answers.
   Make the very first spoken phrase understandable by itself. Ground the opening in the visible first shot.
+  Lead with a concrete reversal or risk. For an epic duel, name both opponents and show what could turn the fight.
   Keep the source chronology. Show a cause, a choice, and its consequence; resolve the opening before the final line.
+  Give one decisive choice room to breathe. If the source supports speech, paraphrase one short plea or challenge
+  in the character's own voice with clear attribution. Never invent dialogue or facts to force this.
+  Alternate decisive actions with a witness's reaction or a revealing detail. End on the consequence the viewer
+  can see. For peaceful stories and temple traditions use discovery and wonder rather than manufacturing conflict.
   In a series, resolve the question for this part and only then introduce the next unresolved event.
 - Compose for a phone: one unmistakable focal action per frame. Alternate a wide view of the problem with
   a closer view of the deity's response. Keep the key gesture, face and identifying attributes in the middle

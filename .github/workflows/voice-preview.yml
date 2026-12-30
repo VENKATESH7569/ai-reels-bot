@@ -1,42 +1,55 @@
-name: Preview new narration
+name: Cutaway review
 on:
   workflow_dispatch:
     inputs:
-      source:
-        description: Original reel workflow run ID
-        required: true
-      narrator:
-        type: choice
-        options: [Achird, Aoede, Charon, Sulafat]
-permissions:
-  contents: read
-  actions: read
+      source: {required: true}
+      narrator: {required: false}
+permissions: {contents: read}
 jobs:
   preview:
-    if: github.ref == 'refs/heads/main'
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/feature/epic-cut'
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 13
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.source }}
-          github-token: ${{ github.token }}
-          name: reel
-          path: saved
+        with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core
-          pip install requests edge-tts numpy fonttools
-      - run: python -u voice_preview.py
+          bash .github/install-media.sh ffmpeg
+          pip install -r requirements.txt -r requirements-motion.txt
+      - run: |
+          python -u - <<'PY'
+          import os,hashlib,json
+          from pathlib import Path
+          import epic_edit,cloud_animation as c
+          d=Path('sample')
+          d.mkdir()
+          script=dict(topic_title='Shiva receives the Ganga',characters={'Shiva':'ash-blue skin with matted locks and crescent moon'},scenes=[
+            dict(image_prompt='Shiva stands on a snowy mountain peak with hands raised as a torrent of water falls onto his matted hair',characters=['Shiva'],narration='శివుడు గంగను తన జటల్లో బంధించాడు.'),
+            dict(image_prompt='Shiva releases a thin flowing stream from his hair down the snowy mountain',characters=['Shiva'],narration='శివుడి జటల నుంచి గంగ మెల్లగా ప్రవహించింది.')])
+          posters=[]
+          for i,b in enumerate([5,8]):
+              path=d/f'source-{i}.mp4'
+              poster=d/f'clipref-{i}.jpg'
+              n=c.encode(script['topic_title'],b,i*5,5,path,total=10)
+              c.inspect(path,poster,n)
+              script['scenes'][i]['clip_source']=dict(frames=n,sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+              posters.append(str(poster))
+          epic_edit.enhance(script,[5,5],d,posters)
+          for i,s in enumerate(script['scenes']):
+              p=d/f'source-{i}.mp4'
+              c.inspect(p,d/f'after{i}.jpg',120)
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==s['clip_source']['sha256']
+          print('Test results',[s.get('edit','shadow') for s in script['scenes']])
+          PY
         env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_NARRATOR: ${{ inputs.narrator }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          SHADOW_THEATRE: "1"
+          AUTO_CHARACTER_MOTION: "1"
       - uses: actions/upload-artifact@v4
-        with:
-          name: narration-preview
-          path: preview.mp4
-          retention-days: 1
+        with: {name: cut-review, path: sample/, retention-days: 1}
