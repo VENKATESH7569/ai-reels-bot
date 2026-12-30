@@ -18,4 +18,3 @@ def compose(seed=17):
             f"ఇప్పుడు {duel} నువ్వూ నేనూ మాత్రమే ఉన్నాం!",
             f"అయితే రా కర్ణా! {arrow} ఆపు!"]
 if __name__=="__main__": print(json.dumps(compose(),ensure_ascii=False))
-

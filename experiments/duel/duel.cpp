@@ -147,4 +147,3 @@ void frame(double t,int k,double u,double open,double mood){
  puts("</svg>");
 }
 int main(){double t,u,m,a;int k;while(scanf("%lf%d%lf%lf%lf",&t,&k,&u,&m,&a)==5)frame(t,k,u,m,a);}
-

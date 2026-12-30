@@ -30,4 +30,3 @@ if __name__=="__main__":
             jobs.append((i,line))
     with ProcessPoolExecutor(2) as p:
         list(p.map(perform,jobs))
-
