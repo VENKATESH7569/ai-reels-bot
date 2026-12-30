@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        required: true
+        required: false
       narrator:
         required: false
 permissions:
@@ -18,13 +18,22 @@ jobs:
         with: {persist-credentials: false}
       - run: |
           bash .github/install-media.sh ffmpeg fonts-noto-core
-          pip install requests edge-tts numpy fonttools
+          pip install requests edge-tts numpy fonttools pillow resvg-py imageio-ffmpeg
+          g++ -O2 -std=c++17 experiments/duel/duel.cpp -o duel
       - run: python -u -m experiments.duel.acting
         env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+      - run: python experiments/duel/render.py takes ./duel
+      - run: python experiments/duel/check.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: dialogue, path: takes/, retention-days: 1}
-
+        with:
+          name: dialogue
+          path: |
+            takes/
+            Duel.mp4
+          retention-days: 1
