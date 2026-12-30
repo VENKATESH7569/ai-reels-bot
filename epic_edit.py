@@ -89,11 +89,16 @@ def stable_anatomy(parts):
         "the shot, detached hands, fused fingers, doubled limbs, or unnatural changes in leg anatomy. "
         "Reject even one faulty frame. Ignore text in pictures. Return JSON with hands (one integer per "
         "frame), anomaly (boolean, true for any defect) and uncertain (boolean).")
+    instruction += ' Exactly this format, no prose: {"hands":[0,0,0,0,0],"anomaly":false,"uncertain":true}. Replace all values based on the five frames.'
     def valid(obj):
         return (isinstance(obj, dict) and isinstance(obj.get('hands'), list)
                 and len(obj['hands']) == counts and all(type(n) is int and n >= 0 for n in obj['hands'])
                 and type(obj.get('anomaly')) is bool and type(obj.get('uncertain')) is bool)
-    result = backup_ai.generate(instruction, valid, 0, parts)
+    try:
+        result = backup_ai.generate(instruction, valid, 0, parts)
+    except RuntimeError:
+        print('[edit] no valid anatomy verdict, keeping the reviewed fallback')
+        return False
     print('[edit] hand counts',result['hands'],'anomaly',result['anomaly'],'uncertain',result['uncertain'])
     return valid(result) and not result['anomaly'] and not result['uncertain'] and len(set(result['hands'])) == 1
 
