@@ -1,45 +1,42 @@
-name: Neural character screen test
+name: Preview new narration
 on:
   workflow_dispatch:
     inputs:
-      source: {required: true}
-      narrator: {required: false}
+      source:
+        description: Original reel workflow run ID
+        required: true
+      narrator:
+        type: choice
+        options: [Achird, Aoede, Charon, Sulafat]
 permissions:
   contents: read
   actions: read
 jobs:
-  animate:
-    if: github.actor == github.repository_owner && github.ref == 'refs/heads/experiment/full-performance'
+  preview:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 18
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0,1,2,3,4,5,6,7,8,9]
-    env: {OMP_NUM_THREADS: 3, OPENBLAS_NUM_THREADS: 1, PYTHONPATH: ditto}
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          run-id: 52730975578
+          run-id: ${{ inputs.source }}
           github-token: ${{ github.token }}
-          path: cast
-          name: cast
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: 52735734477
-          github-token: ${{ github.token }}
-          path: poses
-          name: keyframes
-      - name: Install CPU inference tools and pinned Ditto source
-        run: |
-          git clone -q https://github.com/antgroup/ditto-talkinghead.git ditto
-          git -C ditto checkout -q c3e47eee2e626500017a0556b470d6d4182f85e8
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q numpy scipy onnxruntime opencv-python-headless librosa
-      - name: Decode animated actors
-        run: python -u experiments/duel/neural.py render ${{ matrix.part }}
+          name: reel
+          path: saved
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: |
+          bash .github/install-media.sh ffmpeg fonts-noto-core
+          pip install requests edge-tts numpy fonttools
+      - run: python -u voice_preview.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_NARRATOR: ${{ inputs.narrator }}
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: "acting-${{ matrix.part }}", path: film/, retention-days: 1}
+        with:
+          name: narration-preview
+          path: preview.mp4
+          retention-days: 1
