@@ -50,7 +50,13 @@ def main():
     print(f"[main] plan={plan} language={LANGUAGE} standalone_left={state.get('standalone_left', 0)}")
 
     prepared = os.environ.get("PREPARED_RUN")
-    if prepared and plan["kind"] == "standalone":
+    import karna_dec31
+    if karna_dec31.reserved():
+        if plan["kind"] != "standalone":
+            raise RuntimeError("Karna requires a standalone slot")
+        script, path = karna_dec31.restore(posted)
+        video.check_picture(path)
+    elif prepared and plan["kind"] == "standalone":
         subprocess.run(["gh", "run", "download", prepared, "-n", "reel", "-D", "output"], check=True)
         with open("output/script.json", encoding="utf-8") as saved:
             script = json.load(saved)

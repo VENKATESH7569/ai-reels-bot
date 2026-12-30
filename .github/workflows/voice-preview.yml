@@ -1,42 +1,26 @@
-name: Preview new narration
+name: Validate scheduled Karna file
 on:
   workflow_dispatch:
     inputs:
-      source:
-        description: Original reel workflow run ID
-        required: true
-      narrator:
-        type: choice
-        options: [Achird, Aoede, Charon, Sulafat]
-permissions:
-  contents: read
-  actions: read
+      source: {required: true}
+      narrator: {required: false}
+permissions: {contents: read}
 jobs:
   preview:
-    if: github.ref == 'refs/heads/main'
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/schedule/karna-1231'
     runs-on: ubuntu-latest
-    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.source }}
-          github-token: ${{ github.token }}
-          name: reel
-          path: saved
-      - uses: actions/setup-python@v5
-        with: {python-version: '3.11'}
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core
-          pip install requests edge-tts numpy fonttools
-      - run: python -u voice_preview.py
+          python publishing_state.py load
+          bash .github/install-media.sh ffmpeg
+          pip install -r requirements.txt cryptography
+      - run: python -u main.py
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_NARRATOR: ${{ inputs.narrator }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: narration-preview
-          path: preview.mp4
-          retention-days: 1
+          KARNA_1231_KEY: ${{ secrets.KARNA_1231_KEY }}
+          GEMINI_API_KEY: dry-test
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: "1"
+          REQUIRE_MOTION_CLIPS: "1"
+          PUBLISH_TAG: reels-slots/2026-12-31-morning
+      - run: sha256sum output/reel.mp4 && test -s output/cover.jpg

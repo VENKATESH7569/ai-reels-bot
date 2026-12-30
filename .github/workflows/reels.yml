@@ -135,6 +135,7 @@ jobs:
       - run: |
           bash .github/install-media.sh ffmpeg fonts-dejavu-core fonts-noto-core libraqm0 libfribidi0 libegl1 libgles2 libgl1
           pip install -r requirements.txt
+          if [[ "$PUBLISH_TAG" == "reels-slots/2026-12-31-morning" ]]; then pip install cryptography; fi
         if: steps.slot.outputs.skip != 'true'
       - name: Install character animation for new renders
         if: steps.slot.outputs.skip != 'true' && env.RESUME_RUN == '' && env.PREPARED_RUN == ''
@@ -188,6 +189,7 @@ jobs:
       - name: ${{ inputs.dry_run == 'true' && 'Render preview only' || 'Publish scheduled reel' }}
         if: steps.slot.outputs.skip != 'true'
         env:
+          KARNA_1231_KEY: ${{ env.PUBLISH_TAG == 'reels-slots/2026-12-31-morning' && secrets.KARNA_1231_KEY || '' }}
           PUBLISH_SLOT: ${{ inputs.slot || 'auto' }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
