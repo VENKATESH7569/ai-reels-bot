@@ -5085,7 +5085,6 @@
   "youtube_publish_at": "2026-12-30T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "8fff90e170eef864bde59a63e8d699c44d31f85df7aabdd949fa64636b7b9b84",
-  "instagram_queued": true,
   "central_deity": "Abhimanyu",
   "episode_id": "mb.wheel",
   "source": "Mahabharata, Drona Parva, Abhimanyu-vadha",
@@ -5223,10 +5222,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-30-evening",
   "run_id": "52628699902",
-  "time": 1798584207
+  "time": 1798584207,
+  "instagram_media_id": "18026169845987083"
  }
 ]
