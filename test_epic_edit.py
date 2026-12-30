@@ -1,5 +1,4 @@
 import hashlib
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -68,3 +67,19 @@ class DailyEditTests(unittest.TestCase):
             self.edit()
             run.assert_not_called()
 
+    def test_captions_snap_to_breath_without_overlap(self):
+        import wave
+        import numpy as np
+        f = self.folder/'speech.wav'
+        samples = np.full(48000, 5500, dtype='<i2')
+        samples[25600:28800] = 0
+        with wave.open(str(f), 'wb') as w:
+            w.setparams((1,2,16000,0,'NONE','NONE'))
+            w.writeframes(samples.tobytes())
+        cues = [{},{}]
+        plan = [('a',0,1.5,0,0),('b',1.5,3,0,0)]
+        out = edit.align_pages(plan,cues,f)
+        self.assertAlmostEqual(out[0][2],1.7)
+        self.assertEqual(out[0][2],out[1][1])
+        self.assertEqual(cues,[dict(endMs=1700),dict(startMs=1700)])
+        self.assertEqual(edit.align_pages(plan,cues,'missing.wav'),plan)

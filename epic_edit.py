@@ -14,15 +14,51 @@ import cv2 as cv
 import numpy as np
 
 
+def align_pages(plan, cues, audio):
+    """Move internal boundaries to nearby breaths in the actual paced recording."""
+    import wave
+    if len(plan) < 2:
+        return plan
+    try:
+        with wave.open(str(audio), 'rb') as src:
+            if src.getsampwidth() != 2:
+                return plan
+            width = src.getframerate()//50 * src.getnchannels()
+            samples = np.frombuffer(src.readframes(src.getnframes()), '<i2').astype('float32')
+    except (OSError, EOFError, wave.Error):
+        return plan
+    if width == 0 or samples.size < 10*width:
+        return plan
+    energy = np.sqrt(np.mean(samples[:samples.size//width*width].reshape(-1,width)**2, axis=1))
+    quiet = energy < max(65, .07*np.percentile(energy, 90))
+    edges = np.flatnonzero(np.diff(np.r_[False, quiet, False].astype(int)))
+    pauses = [(a+b)*.01 for a,b in edges.reshape(-1,2)
+              if a > 0 and b < len(energy) and b-a >= 6]
+    out = list(plan)
+    for k in range(1,len(out)):
+        before, after = out[k-1], out[k]
+        old = after[1]
+        nearby = [p for p in pauses if abs(p-old) <= .4 and before[1]+.78 <= p <= after[2]-.78]
+        if not nearby:
+            continue
+        stamp = float(min(nearby, key=lambda p:abs(p-old)))
+        out[k-1] = (*before[:2],stamp,*before[3:])
+        out[k] = (after[0],stamp,*after[2:])
+        cues[k-1]['endMs'] = cues[k]['startMs'] = round(stamp*1000)
+    return out
+
+
 def order(n):
     # Cover, climax, reaction, then fill in intervening beats.
-    return list(dict.fromkeys([0, n-2, n//2, n-1, *range(n)]))
+    return list(dict.fromkeys([0, n-2, n//2, n-1, n//4, 3*n//4, *range(n)]))
 
 
 def prompt(script, scene, i):
-    from images import cast_details
+    from images import cast_details, framing
     view = ("Low-angle medium action shot", "Wide establishing shot",
             "Intimate reaction with the decisive object visible")[i % 3]
+    if framing(scene).startswith("Full body"):
+        view = framing(scene)
     return ("Hand-painted epic Indian historical anime. Intricate ink linework, believable "
             "anatomy, bronze rim light, deep indigo shadows, rich fabric and atmospheric depth. "
             f"{view}. {script['topic_title']}. {scene['image_prompt']}. "
@@ -41,6 +77,10 @@ def gather(root):
     model = PortraitModel(os.environ['CF_ACCOUNT_ID'], os.environ['CF_API_TOKEN'])
     paths = [root/f'art{i}.jpg' for i in range(len(scenes))]
     ranked = order(len(scenes))
+    # A morning batch and evening batch may share one daily image allowance.
+    # Prioritize six separated beats on each run, leaving room for the other slot.
+    if os.getenv("STAGE_RELEASE") == "1":
+        ranked = ranked[:6]
     accepted = []
     for pos in range(0, len(ranked), 2):
         group = []
@@ -210,4 +250,3 @@ def enhance(script, timings, folder, posters):
 
 if __name__ == '__main__':
     gather(Path(sys.argv[1]))
-
