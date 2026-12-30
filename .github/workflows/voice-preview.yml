@@ -42,5 +42,6 @@ jobs:
           path: |
             takes/
             Duel.mp4
+            duel.ass
+            frames.jpg
           retention-days: 1
-

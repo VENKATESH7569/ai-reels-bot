@@ -125,16 +125,16 @@ void frame(double t,int k,double u,double open,double mood){
   }
  }else if(k==7){
   double release=ease((u-.63)*5);
-  group(360,590,1.18,1.18,-19);
+  group(360+52*u,606-33*u,1.06+.2*u,1.06+.2*u,-13-9*u);
   path("M-500 -66L-82 -58L-102 73L-486 134Z","url(#a)",ink,6);
   path("M-206 -73L-118 -68L-118 93L-194 100Z",gold,ink,5);
   path("M45 -811Q348 -357 126 -42L121 87Q310 403 72 671L123 498Q202 248 92 112L79 -62Q244 -301 45 -811Z",gold,ink,6);
-  group(-95-135*release,0);
+  group(-95-135*release-49*u*(1-release),0);
   path("M-42 -63 Q19 -114 80 -86 L95 -39 L68 26 L58 77 L-23 89 L-64 41Z","url(#f)",ink,5);
   for(int i=0;i<3;i++){group(-12,54-29*i,1,1,-9);path("M-31 -3Q33 -27 82 -13Q97 11 71 18L-18 22Z","url(#f)",ink,4);end();}
   path("M-17 -74Q58 -80 84 -35Q82 -9 49 -19L18 -32L-13 -5","url(#f)",ink,4);end();
-  printf("<path d='M42 -790L%.1f -27L61 683' fill='none' stroke='#ffd688' stroke-width='3'/>",-86+178*release);
-  arrow(302+release*612,-27,.94);end();
+  printf("<path d='M42 -790L%.1f -27L61 683' fill='none' stroke='#ffd688' stroke-width='3'/>",-86+178*release-49*u*(1-release));
+  arrow(302-49*u*(1-release)+release*612,-27,.94);end();
  }else{
   double a=ease(u*1.55),b=ease((u-.61)*2.7);
   group(360,594,1,1,-13);
