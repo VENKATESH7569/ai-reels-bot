@@ -8,6 +8,7 @@ on:
         required: false
 permissions:
   contents: read
+  actions: read
 jobs:
   acting:
     if: github.actor == github.repository_owner && github.ref == 'refs/heads/experiment/anime-dialogue'
@@ -20,6 +21,13 @@ jobs:
           bash .github/install-media.sh ffmpeg fonts-noto-core
           pip install requests edge-tts numpy fonttools pillow resvg-py imageio-ffmpeg
           g++ -O2 -std=c++17 experiments/duel/duel.cpp -o duel
+      - uses: actions/download-artifact@v4
+        if: inputs.source == '52727620630'
+        with:
+          name: dialogue
+          run-id: 52727620630
+          github-token: ${{ github.token }}
+          path: recovery
       - run: python -u -m experiments.duel.acting
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -35,3 +43,4 @@ jobs:
             takes/
             Duel.mp4
           retention-days: 1
+
