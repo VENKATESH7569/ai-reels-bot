@@ -83,3 +83,25 @@ class DailyEditTests(unittest.TestCase):
         self.assertEqual(out[0][2],out[1][1])
         self.assertEqual(cues,[dict(endMs=1700),dict(startMs=1700)])
         self.assertEqual(edit.align_pages(plan,cues,'missing.wav'),plan)
+
+    def test_valid_rejection_is_final(self):
+        with patch('backup_ai.generate',return_value={'approved':[]}), patch('scriptgen.gemini_json') as backup:
+            self.assertEqual(edit.review_art('review', bool, 0, []),{'approved':[]})
+            backup.assert_not_called()
+
+    def test_vision_outage_falls_back_with_identical_inputs(self):
+        parts=[{'text':'Scene 1: Arjuna'}]
+        with patch('backup_ai.generate',side_effect=RuntimeError('quota')), patch(
+                'scriptgen.gemini_json',return_value={'approved':[1]}) as backup:
+            self.assertEqual(edit.review_art('review', bool, 0, parts),{'approved':[1]})
+            backup.assert_called_once_with('review',bool,temperature=0,image_parts=parts)
+
+    def test_runner_environment_isolated(self):
+        with patch.dict(os.environ,GITHUB_ACTIONS='true',RUNNER_ENVIRONMENT='github-hosted',
+                        YT_REFRESH_TOKEN='unused',GH_TOKEN='unused',IG_ACCESS_TOKEN='unused'), patch.object(
+                        subprocess,'run') as run:
+            self.edit()
+        worker=run.call_args.kwargs['env']
+        self.assertEqual(worker['GITHUB_ACTIONS'],'true')
+        self.assertEqual(worker['RUNNER_ENVIRONMENT'],'github-hosted')
+        self.assertFalse({'GH_TOKEN','YT_REFRESH_TOKEN','IG_ACCESS_TOKEN'} & worker.keys())
