@@ -118,8 +118,6 @@ def insert(root, i, src, dst, count, total, start, duration):
     if length < 18:
         raise ValueError('cut too brief')
     begin = 0 if i % 2 == 0 else count-length
-    if i == 0 and count > 90:
-        begin = 0
     exe = shutil.which('ffmpeg')
     if not exe:
         import imageio_ffmpeg
@@ -175,8 +173,14 @@ def enhance(script, timings, folder, posters):
         tmp = Path(d)
         (tmp/'brief.json').write_text(json.dumps([script,timings]), encoding='utf8')
         try:
+            # Keep channel and publishing credentials out of the artwork process.
+            env = {k:v for k,v in os.environ.items() if k in {
+                'PATH','HOME','USERPROFILE','SYSTEMROOT','TEMP','TMP','TMPDIR','PYTHONPATH',
+                'PYTHONUTF8','LANG','LANGUAGE','CF_ACCOUNT_ID','CF_API_TOKEN','GEMINI_API_KEY',
+                'GEMINI_API_KEY_2','GEMINI_API_KEY_3','AUTO_CHARACTER_MOTION','STAGE_RELEASE',
+                'SAVE_IMAGE_QUOTA','RUNNER_ENVIRONMENT','XDG_CACHE_HOME'}}
             subprocess.run([sys.executable, '-u', str(Path(__file__).resolve()), str(tmp)],
-                           timeout=390, check=True)
+                           timeout=390, check=True, env=env)
         except (subprocess.SubprocessError, OSError) as exc:
             print('[edit] using completed takes only',type(exc).__name__)
         for i,scene in enumerate(script['scenes']):
@@ -190,6 +194,8 @@ def enhance(script, timings, folder, posters):
                 kind = insert(tmp, i, path, temp, receipt['frames'], sum(timings),
                               sum(timings[:i]), timings[i])
                 digest = hashlib.sha256(temp.read_bytes()).hexdigest()
+                key = root/f'key-{i}.jpg'
+                art.replace(key)
                 temp.replace(path)
             except Exception as exc:
                 print('[edit] kept stage',i,type(exc).__name__)
@@ -199,8 +205,7 @@ def enhance(script, timings, folder, posters):
             if kind == 'detail':
                 scene['edit'] = 'animated-stage-with-detail'
             print('[edit] scene',i,kind)
-            art.replace(root/f'key-{i}.jpg')
-            posters[i] = str(root/f'key-{i}.jpg')
+            posters[i] = str(key)
 
 
 if __name__ == '__main__':

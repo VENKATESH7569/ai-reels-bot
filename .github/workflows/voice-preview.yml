@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: |
-          bash .github/install-media.sh ffmpeg
+          bash .github/install-media.sh ffmpeg libegl1 libgles2 libgl1
           pip install -r requirements.txt -r requirements-motion.txt
       - run: |
           python -u - <<'PY'
@@ -50,6 +50,7 @@ jobs:
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
           SHADOW_THEATRE: "1"
+          SAVE_IMAGE_QUOTA: "1"
           AUTO_CHARACTER_MOTION: "1"
       - uses: actions/upload-artifact@v4
         with: {name: cut-review, path: sample/, retention-days: 1}
