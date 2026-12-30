@@ -289,7 +289,7 @@ def portrait_candidate(path):
     return usable(path)
 
 
-def reviewed(script, indexes, paths):
+def reviewed(script, indexes, paths, *, review=None):
     """Review actual images in small batches, retaining only clearly matching scenes."""
     approved = set()
     for start in range(0, len(indexes), 2):
@@ -314,7 +314,7 @@ def reviewed(script, indexes, paths):
                   "the weight-bearing foot meets the stated surface and the pose shows the requested action. "
                   "Trace each arm from shoulder through elbow to hand. Reject floating hands, disconnected limbs and extra people. Verify physical contact and exact positions. Reject a missing interaction even if the art is beautiful. Return JSON with approved as a list of accepted scene numbers.")
         prompt += ' Return exactly one JSON object like {"approved":[]} with only the accepted integer IDs. No explanation.'
-        res = gemini_json(prompt, lambda r: isinstance(r.get("approved"), list) and
+        res = (review or gemini_json)(prompt, lambda r: isinstance(r.get("approved"), list) and
                           all(type(n) is int and n in [i+1 for i in group] for n in r["approved"]),
                           temperature=0, image_parts=parts)
         approved.update(n-1 for n in res["approved"])
