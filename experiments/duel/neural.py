@@ -76,6 +76,8 @@ def render():
         f=feature(crop(i))
         pts=np.load(f'poses/{i}.npz')['pts']
         for j,(a,b) in enumerate(pts[::2]):
+            if len(sys.argv)>2:
+                if i<2 or (i==2 and j<58) or j%10!=int(sys.argv[2]):continue
             im=decode(warp(f,a,b))
             assert cv.imwrite(f"film/{i}-{j*2:03d}.jpg",im[:,:,::-1].astype(np.uint8),[cv.IMWRITE_JPEG_QUALITY,96])
         print('Rendered',i,len(pts))

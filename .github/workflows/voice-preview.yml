@@ -11,7 +11,11 @@ jobs:
   animate:
     if: github.actor == github.repository_owner && github.ref == 'refs/heads/experiment/full-performance'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9]
     env: {OMP_NUM_THREADS: 3, OPENBLAS_NUM_THREADS: 1, PYTHONPATH: ditto}
     steps:
       - uses: actions/checkout@v4
@@ -24,22 +28,18 @@ jobs:
           name: cast
       - uses: actions/download-artifact@v4
         with:
-          run-id: 52728165698
+          run-id: 52735734477
           github-token: ${{ github.token }}
-          path: audio
-          name: dialogue
+          path: poses
+          name: keyframes
       - name: Install CPU inference tools and pinned Ditto source
         run: |
           git clone -q https://github.com/antgroup/ditto-talkinghead.git ditto
           git -C ditto checkout -q c3e47eee2e626500017a0556b470d6d4182f85e8
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q numpy scipy onnxruntime opencv-python-headless librosa
-      - name: Compute audio motion
-        run: python -u experiments/duel/neural.py drive
-      - uses: actions/upload-artifact@v4
-        with: {name: keyframes, path: poses/, retention-days: 1}
       - name: Decode animated actors
-        run: python -u experiments/duel/neural.py render
+        run: python -u experiments/duel/neural.py render ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: acting, path: film/, retention-days: 1}
+        with: {name: "acting-${{ matrix.part }}", path: film/, retention-days: 1}
