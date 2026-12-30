@@ -64,6 +64,10 @@ void bust(double t,double mouth,double tense,bool blue){
  for(int i=0;i<6;i++)oval(212+i*29,458-i*33+i*i*3.2,8,9,light);end();}
  group(45,487,1,1,45);path("M-43 -43H43V43H-43Z",gold,ink,5);oval(0,0,27,27,blue?"#0db8dd":"#b20e35");end();
  group(0,4*sin(4*t)+5*mouth,1,1,2.4*sin(2.9*t)+1.7*mouth-1.8*tense);
+ if(blue)for(int j=0;j<6;j++){
+ group(-176,-50+j*47,1,1,15*sin(t*3+j*.35));
+ path("M58 -136Q-98 -125 -80 82C-72 154 -248 126 -319 294C-191 181 -137 306 -91 213Q-124 322 -298 377C-63 355 99 158 58 -136","url(#h)",ink,3);
+ path("M-86 128Q-275 187 -281 263Q-236 211 -86 128","#c54c2e");end();}
  oval(-4,-76,245,283,"url(#h)");
  group(0,0,1,1+.025*mouth);
  path("M-179 -87Q-126 -239 79 -239Q209 -190 204 -36L193 71L158 193L67 273L41 279L-100 196L-177 89Z","url(#f)",ink,5);
@@ -91,7 +95,7 @@ void bust(double t,double mouth,double tense,bool blue){
  path("M-68 -16Q-44 -133 76 -164Q-19 -134 -68 -16","#df6537");end();}
  path("M-174 -167Q12 -121 193 -196L194 -153Q-40 -68 -174 -123Z",gold,ink,4);
  for(int j=-3;j<=2;j++)oval(48+43*j,-144-3*j*j-6*j,7,7,"#783029");
- group(56,-154);path("M-42 4L0 -68L42 4L0 46Z",gold,ink,4);oval(0,-1,18,27,blue?"#0d758c":"#a00829");oval(-6,-10,5,8,light);end();
+ group(56,-154);if(!blue)for(int i=0;i<11;i++){group(0,0,1,1,i*32.73);path("M-10 -23L0 -64L11 -25Z",gold,ink,2);end();}path("M-42 4L0 -68L42 4L0 46Z",gold,ink,4);oval(0,-1,18,27,blue?"#0d758c":"#a00829");oval(-6,-10,5,8,light);end();
  group(-123,-171,1,1,3*sin(5*t));
  path("M-20 -63Q133 -61 68 67Q64 19 28 14Q71 85 -23 157Q39 53 -41 31L-57 181L-121 115Z","url(#h)",ink,3);
  path("M-48 -26Q23 3 1 85Q12 14 -48 -26","#fa8444");end();
@@ -119,6 +123,18 @@ void frame(double t,int k,double u,double open,double mood){
    path("M140 -731Q470 -483 298 -180Q232 -24 290 57Q479 480 164 746L215 641Q405 419 263 91L231 43L240 -106Q405 -496 140 -731",gold,ink,6);
    path("M240 -718L190 777","none",light,3);end();
   }
+ }else if(k==7){
+  double release=ease((u-.63)*5);
+  group(360,590,1.18,1.18,-19);
+  path("M-500 -66L-82 -58L-102 73L-486 134Z","url(#a)",ink,6);
+  path("M-206 -73L-118 -68L-118 93L-194 100Z",gold,ink,5);
+  path("M45 -811Q348 -357 126 -42L121 87Q310 403 72 671L123 498Q202 248 92 112L79 -62Q244 -301 45 -811Z",gold,ink,6);
+  group(-95-135*release,0);
+  path("M-42 -63 Q19 -114 80 -86 L95 -39 L68 26 L58 77 L-23 89 L-64 41Z","url(#f)",ink,5);
+  for(int i=0;i<3;i++){group(-12,54-29*i,1,1,-9);path("M-31 -3Q33 -27 82 -13Q97 11 71 18L-18 22Z","url(#f)",ink,4);end();}
+  path("M-17 -74Q58 -80 84 -35Q82 -9 49 -19L18 -32L-13 -5","url(#f)",ink,4);end();
+  printf("<path d='M42 -790L%.1f -27L61 683' fill='none' stroke='#ffd688' stroke-width='3'/>",-86+178*release);
+  arrow(302+release*612,-27,.94);end();
  }else{
   double a=ease(u*1.55),b=ease((u-.61)*2.7);
   group(360,594,1,1,-13);

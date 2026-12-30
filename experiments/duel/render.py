@@ -60,9 +60,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             frames.append(f"{len(frames)/FPS} {k} {j/len(env)} {amp} {amp}\n")
         ass+=f"Dialogue: 0,{stamp(start+1)},{stamp(len(frames)-2)},D,,0,0,0,,{line}\n"
         print(k,round(start/FPS,2),round(len(frames)/FPS,2),line,flush=True)
+    for j in range(26):
+        frames.append(f"{len(frames)/FPS} 7 {j/26} 0 0\n")
     for j in range(48):
         frames.append(f"{len(frames)/FPS} 6 {j/48} 0 0\n")
-    s=np.concatenate(tracks+[np.zeros(48*STEP)])
+    s=np.concatenate(tracks+[np.zeros(74*STEP)])
     # Procedural wind, arrow flight and impact only. No reference audio.
     rng=np.random.default_rng(1729)
     t=np.arange(len(s))/RATE
@@ -87,4 +89,3 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         assert movie.wait()==0
 if __name__=="__main__":
     build(Path(sys.argv[1]),str(Path(sys.argv[2]).resolve()))
-
