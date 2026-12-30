@@ -4930,7 +4930,6 @@
   "youtube_publish_at": "2026-12-30T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "e16cf4003fb524b0428ea78c9c76daae8ff9dce7ed70eb3726475cb40614d480",
-  "instagram_queued": true,
   "central_deity": "Jatayu",
   "episode_id": "rv.jatayu",
   "source": "Valmiki Ramayana, Aranya Kanda 50–52",
@@ -5073,11 +5072,13 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-30-morning",
   "run_id": "52627810745",
-  "time": 1798583693
+  "time": 1798583693,
+  "instagram_media_id": "18365279896266250"
  },
  {
   "youtube_video_id": "KoVjexKCV74",
