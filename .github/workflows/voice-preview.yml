@@ -1,42 +1,43 @@
-name: Preview new narration
+name: Verify movement
 on:
   workflow_dispatch:
     inputs:
-      source:
-        description: Original reel workflow run ID
-        required: true
-      narrator:
-        type: choice
-        options: [Achird, Aoede, Charon, Sulafat]
-permissions:
-  contents: read
-  actions: read
+      source: {required: true}
+      narrator: {required: false}
+permissions: {contents: read, actions: read}
 jobs:
-  preview:
-    if: github.ref == 'refs/heads/main'
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/feature/epic-cut'
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
         with:
-          run-id: ${{ inputs.source }}
           github-token: ${{ github.token }}
-          name: reel
-          path: saved
-      - uses: actions/setup-python@v5
-        with: {python-version: '3.11'}
+          run-id: 52774204967
+          name: cut-review
+          path: sample
+      - run: pip install requests numpy opencv-python-headless imageio-ffmpeg skia-python
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core
-          pip install requests edge-tts numpy fonttools
-      - run: python -u voice_preview.py
+          python -u - <<'PY'
+          from pathlib import Path
+          import cv2 as cv, base64,shutil
+          from epic_edit import stable_anatomy,insert
+          root=Path('sample')
+          src=root/'source-0.mp4'
+          cap=cv.VideoCapture(str(src))
+          parts=[]
+          for j in [5,33,62,91,113]:
+              cap.set(1,j)
+              ok,f=cap.read()
+              assert ok
+              b=cv.imencode('.jpg',cv.resize(f,(540,960)))[1]
+              parts.append({'inlineData':{'mimeType':'image/jpeg','data':base64.b64encode(b).decode()}})
+          cap.release()
+          assert stable_anatomy(parts) is False
+          print('Rejected changing anatomy')
+          PY
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_NARRATOR: ${{ inputs.narrator }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: narration-preview
-          path: preview.mp4
-          retention-days: 1
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}

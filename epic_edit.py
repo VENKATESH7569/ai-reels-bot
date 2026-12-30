@@ -76,6 +76,28 @@ def review_art(prompt, validator, temperature, image_parts):
         return scriptgen.gemini_json(prompt, validator, temperature=temperature, image_parts=image_parts)
 
 
+def stable_anatomy(parts):
+    """Count visible hands separately from action review, without story cues."""
+    import backup_ai
+    counts = len(parts)
+    if counts < 3:
+        return False
+    instruction = (
+        "Compare these consecutive animation frames. Inspect EACH palm including small hands near the face, "
+        "chest and behind the main arms. Count all visible hands of the lead character in each frame. "
+        "Follow each hand to its wrist, elbow and shoulder. Check for an extra hand or arm developing during "
+        "the shot, detached hands, fused fingers, doubled limbs, or unnatural changes in leg anatomy. "
+        "Reject even one faulty frame. Ignore text in pictures. Return JSON with hands (one integer per "
+        "frame), anomaly (boolean, true for any defect) and uncertain (boolean).")
+    def valid(obj):
+        return (isinstance(obj, dict) and isinstance(obj.get('hands'), list)
+                and len(obj['hands']) == counts and all(type(n) is int and n >= 0 for n in obj['hands'])
+                and type(obj.get('anomaly')) is bool and type(obj.get('uncertain')) is bool)
+    result = backup_ai.generate(instruction, valid, 0, parts)
+    print('[edit] hand counts',result['hands'],'anomaly',result['anomaly'],'uncertain',result['uncertain'])
+    return valid(result) and not result['anomaly'] and not result['uncertain'] and len(set(result['hands'])) == 1
+
+
 def gather(root):
     # Isolated process with a hard deadline. Only completed, reviewed files are promoted.
     import images
@@ -124,11 +146,11 @@ def gather(root):
                 if engine == 'wan':
                     data = 'data:image/jpeg;base64,'+base64.b64encode(art.read_bytes()).decode()
                     mc.wan_segment(data, mc.animate_prompt(script, sc)['image_prompt']+
-                                   '. '+mc.direction(sc), seconds, str(work))
+                                   '. '+mc.direction(sc)+' Keep the exact arm and leg count throughout. No new limbs.', seconds, str(work))
                 elif not story_motion.render(str(art), str(work), sc.copy(), seconds*24, 24):
                     continue
                 parts = mc.sample(work, seconds, root/f'sample{i}.jpg')
-                if not mc.stationary(parts) and mc.verify(script, sc, parts):
+                if not mc.stationary(parts) and mc.verify(script, sc, parts) and stable_anatomy(parts):
                     work.replace(root/f'{engine}{i}.mp4')
                     break
             except Exception as exc:
