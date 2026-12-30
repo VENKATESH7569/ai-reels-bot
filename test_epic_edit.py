@@ -105,3 +105,17 @@ class DailyEditTests(unittest.TestCase):
         self.assertEqual(worker['GITHUB_ACTIONS'],'true')
         self.assertEqual(worker['RUNNER_ENVIRONMENT'],'github-hosted')
         self.assertFalse({'GH_TOKEN','YT_REFRESH_TOKEN','IG_ACCESS_TOKEN'} & worker.keys())
+
+    def test_extra_hand_and_uncertain_review_rejected(self):
+        for hands, anomaly, uncertain, ok in [
+                ([2,2,3,3,3], False, False, False),
+                ([2,2,2,2,2], True, False, False),
+                ([2,2,2,2,2], False, True, False),
+                ([4,4,4,4,4], False, False, True)]:
+            verdict=dict(hands=hands,anomaly=anomaly,uncertain=uncertain)
+            with patch('backup_ai.generate',return_value=verdict):
+                self.assertEqual(edit.stable_anatomy([{}]*5),ok)
+
+    def test_no_anatomy_verdict_falls_back(self):
+        with patch('backup_ai.generate',side_effect=RuntimeError('invalid verdict')):
+            self.assertFalse(edit.stable_anatomy([{}]*5))
