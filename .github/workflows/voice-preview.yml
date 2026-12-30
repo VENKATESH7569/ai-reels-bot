@@ -1,47 +1,25 @@
-name: Dialogue screen test
+name: Duel cast study
 on:
   workflow_dispatch:
     inputs:
       source:
-        required: false
+        required: true
       narrator:
         required: false
-permissions:
-  contents: read
-  actions: read
+permissions: {contents: read}
 jobs:
-  acting:
-    if: github.actor == github.repository_owner && github.ref == 'refs/heads/experiment/anime-dialogue'
+  cast:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/experiment/duel-cinema'
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core
-          pip install requests edge-tts numpy fonttools pillow resvg-py imageio-ffmpeg
-          g++ -O2 -std=c++17 experiments/duel/duel.cpp -o duel
-      - uses: actions/download-artifact@v4
-        if: inputs.source == '52727620630'
-        with:
-          name: dialogue
-          run-id: 52727620630
-          github-token: ${{ github.token }}
-          path: recovery
-      - run: python -u -m experiments.duel.acting
+      - run: pip install requests pillow
+      - run: python -u -m experiments.duel.paint
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
-          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
-      - run: python experiments/duel/render.py takes ./duel
-      - run: python experiments/duel/check.py
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: dialogue
-          path: |
-            takes/
-            Duel.mp4
-            duel.ass
-            frames.jpg
-          retention-days: 1
+        with: {name: cast, path: cast/, retention-days: 1}
