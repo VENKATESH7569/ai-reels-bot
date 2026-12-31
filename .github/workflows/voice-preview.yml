@@ -1,4 +1,4 @@
-name: Painted visual review
+name: Project scene review
 on:
   workflow_dispatch:
     inputs:
@@ -9,42 +9,23 @@ jobs:
   review:
     runs-on: ubuntu-latest
     if: github.actor == github.repository_owner && github.ref == 'refs/heads/fix/unified-epic'
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 52886927474
-          name: reel
-          path: sample
-      - run: pip install requests numpy opencv-python-headless pillow edge-tts fonttools
+        with: {github-token: "${{ github.token }}", run-id: 52886927474, name: reel, path: sample}
+      - uses: actions/download-artifact@v4
+        with: {github-token: "${{ github.token }}", run-id: 52995187474, name: illustrations, path: art}
+      - uses: actions/download-artifact@v4
+        with: {github-token: "${{ github.token }}", run-id: 52995482610, name: illustrations, path: angles}
       - run: |
-          python -u - <<'PY'
-          import json,os
-          from pathlib import Path
-          from portrait_model import PortraitModel
-          from epic_edit import prompt
-          s=json.loads(Path('sample/script.json').read_text())
-          root=Path('art');root.mkdir()
-          model=PortraitModel(os.environ['CF_ACCOUNT_ID'],os.environ['CF_API_TOKEN'])
-          shots = {
-              0:"Two muscular adult golden monkey warriors wrestle face to face. Exactly two arms each, grasping each other's shoulders. Golden crowns. Red dhoti on left, bronze chest armor on right. Dust rising. Medium view.",
-              8:"Closeup side view of one Indian blue skin prince Rama, black hair in topknot, forest brown tunic. In profile drawing a simple curved longbow with single taut string pulled to his cheek, aiming one straight arrow to the left. Focused eyes.",
-              4:"Close-up of two human hands holding up a single long U shaped white jasmine garland made of many small flowers above a lush forest floor with sunbeams. Two golden bracelets at wrists. No people visible.",
-              5:"Detailed close up portrait of adult muscular golden monkey warrior wearing golden crown and crimson scarf with a long thick white jasmine flower garland around his neck. He looks up with hope. Golden eyes. Windblown gold fur. Three quarter view.",
-              2:"Extreme closeup of a blue skinned black-haired Indian prince Rama with white vertical tilak on his brow and deep dark eyes looking left, doubtful, frowning. Half his face hidden behind tree trunk, golden light hitting his eyes.",
-              3:"A single adult golden monkey warrior, red scarf, wearing little crown and gold earrings, wet eyes full of grief, looking up into sunlight in forest, conveying distress and betrayal. No hands in frame. Intense closeup.",
-              7:"Two adult muscular monkey warriors colliding shoulder to shoulder, powerful clash, cloud of dust. Golden fur, golden crowns. The one on left with red cloth wears thick garland of white flowers. The one on right with bronze armor has no flowers.",
-              9:"Adult golden monkey king on a rock overlooking ancient Indian city at sunset. Viewed from behind, gold crown, red dhoti and long white jasmine garland trailing down his back. Panoramic valley, hills, birds and ancient temples. Dusk.",
-              6:"Wide landscape of a massive rocky dark cave framed by ancient jungle vines, sunbeams in golden dust. Boulders embedded in ground, distant troop of monkeys, no humans."}
-          for i,desc in shots.items():
-              if not model.draw({},'Cinematic historical Indian anime painting, elaborate ink linework, beautiful realistic anatomy, ancient emerald forest and shafts of warm amber light. '+desc+' Single vertical picture no text.',str(root/f'{i}.jpg'),7852+i*53):break
-          PY
+          pip install requests numpy opencv-python-headless pillow edge-tts fonttools
+          python -u scene_review.py
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: illustrations, path: art/, retention-days: 1}
+        with: {name: selection, path: picked/, retention-days: 1}
