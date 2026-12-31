@@ -5235,7 +5235,6 @@
   "youtube_publish_at": "2026-12-31T02:15:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "6b0e681144d597a66a4c90327179c9a92e69560ea28da5ad1d54b67499b604c0",
-  "instagram_queued": true,
   "central_deity": "Karna",
   "episode_id": "karna-final-battle-anjalika",
   "source": "మహాభారతం • కర్ణపర్వం 90–91 (Ganguli) • నాటకీయ రూపాంతరం",
@@ -5386,10 +5385,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-31-morning",
   "run_id": "52853369657",
-  "time": 1798669899
+  "time": 1798669899,
+  "instagram_media_id": "18136673497688639"
  }
 ]
