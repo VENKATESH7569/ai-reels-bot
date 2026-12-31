@@ -5398,7 +5398,6 @@
   "youtube_publish_at": "2026-12-31T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "b77a1b8ecc5f7292e4fc11b7484a31a1293c7ec43c5d12bbf6548bc38f169a2b",
-  "instagram_queued": true,
   "central_deity": "Sugriva",
   "episode_id": "rv.vaali",
   "source": "Valmiki Ramayana, Kishkindha Kanda 12–16",
@@ -5549,10 +5548,12 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2026-12-31-evening",
   "run_id": "52886927474",
-  "time": 1798684833
+  "time": 1798684833,
+  "instagram_media_id": "18101353514157187"
  }
 ]
