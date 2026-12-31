@@ -1,4 +1,4 @@
-name: Project scene review
+name: Painted render test
 on:
   workflow_dispatch:
     inputs:
@@ -6,26 +6,31 @@ on:
       narrator: {required: false}
 permissions: {contents: read, actions: read}
 jobs:
-  review:
-    runs-on: ubuntu-latest
+  test:
     if: github.actor == github.repository_owner && github.ref == 'refs/heads/fix/unified-epic'
-    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
-        with: {github-token: "${{ github.token }}", run-id: 52886927474, name: reel, path: sample}
+        with: {github-token: "${{ github.token }}", run-id: 52996347793, name: selection, path: reviewed}
       - uses: actions/download-artifact@v4
-        with: {github-token: "${{ github.token }}", run-id: 52995187474, name: illustrations, path: art}
-      - uses: actions/download-artifact@v4
-        with: {github-token: "${{ github.token }}", run-id: 52995482610, name: illustrations, path: angles}
+        with: {github-token: "${{ github.token }}", run-id: 52886927474, name: reel, path: source}
       - run: |
-          pip install requests numpy opencv-python-headless pillow edge-tts fonttools
-          python -u scene_review.py
-        env:
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: selection, path: picked/, retention-days: 1}
+          pip install opencv-python-headless numpy onnxruntime imageio-ffmpeg requests
+          python -u - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          import motion_clips,epic_edit
+          os.environ.update(EPIC_CUT='1',SHADOW_THEATRE='0')
+          script=json.loads(Path('source/script.json').read_text())
+          # Replay already reviewed project inputs without more API requests.
+          epic_edit.collect=lambda *a:Path('reviewed')
+          os.mkdir('smoke')
+          posters=motion_clips.prepare(script,[1.5]*len(script['scenes']),'smoke')
+          assert len(posters)==10 and script['animation_style']=='painted-epic'
+          for i,s in enumerate(script['scenes']):
+              assert s['edit']=='painted-depth'
+              assert s['clip_source']['sha256']==hashlib.sha256(Path(f'smoke/source-{i}.mp4').read_bytes()).hexdigest()
+          PY
