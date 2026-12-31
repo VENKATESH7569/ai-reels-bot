@@ -147,6 +147,28 @@ def gather(root):
             accepted.append(i)
     if len(accepted)!=len(scenes):
         return
+    # Complete the full story first. Spend only remaining artwork calls on
+    # secondary angles for the longest passages. Never replace an approval.
+    extras=[]
+    for i in sorted(accepted,key=lambda j:-timings[j]):
+        if timings[i]<7 or model.left<=0 or len(extras)>=2:
+            break
+        if (root/f'detail{i}.jpg').exists():
+            continue
+        sc=scenes[i]
+        alt=root/f'angle{i}.jpg'
+        view=('Alternate angle on the very same action and cast. Emphasize the decisive '
+              'gesture or reaction with the face and hands within frame. ')
+        if model.draw(sc,view+prompt(script,sc,i),str(alt),2713+i*67):
+            paths[i]=alt
+            extras.append(i)
+    if extras:
+        try:
+            for i in images.reviewed(script, extras, paths, review=review_art):
+                if paths[i].read_bytes()!=(root/f'main{i}.jpg').read_bytes():
+                    paths[i].replace(root/f'detail{i}.jpg')
+        except Exception as exc:
+            print('[edit] optional alternate review unavailable',type(exc).__name__)
     wan = True
     for i in accepted:
         if any((root/f'{k}{i}.mp4').exists() for k in ('wan','rig')):

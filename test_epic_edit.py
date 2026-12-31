@@ -16,7 +16,7 @@ class DailyEditTests(unittest.TestCase):
         self.folder = Path(self.tmp.name)
         self.path = self.folder/'source-0.mp4'
         self.path.write_bytes(b'base')
-        self.scene = dict(image_prompt='Arjuna draws the bow', characters=['Arjuna'],
+        self.scene = dict(narration='test',image_prompt='Arjuna draws the bow', characters=['Arjuna'],
                           clip_source=dict(frames=120, sha256=hashlib.sha256(b'base').hexdigest()))
         self.script = dict(scenes=[self.scene], topic_title='Arjuna at Kurukshetra')
         self.posters = ['original']
@@ -25,46 +25,43 @@ class DailyEditTests(unittest.TestCase):
         self.addCleanup(env.stop)
 
     def edit(self):
-        edit.enhance(self.script,[5],self.folder,self.posters)
-
-    def fake_worker(self, args, **kwargs):
-        root = Path(args[-1])
-        (root/'approved0.jpg').write_bytes(b'key')
+        edit.collect(self.script,[5],self.folder)
 
     def test_order(self):
         for n in [10,11,12]:
             self.assertEqual(sorted(edit.order(n)),list(range(n)))
             self.assertEqual(edit.order(n)[:2],[0,n-2])
 
-    def test_review_timeout_does_not_change_stage(self):
-        with patch.object(subprocess,'run',side_effect=subprocess.TimeoutExpired('gather',390)):
-            self.edit()
-        self.assertEqual(self.path.read_bytes(), b'base')
-        self.assertEqual(self.posters,['original'])
+    def test_missing_art_blocks_film(self):
+        import painted
+        with self.assertRaisesRegex(RuntimeError,'Missing'):
+            painted.validate(self.folder,1)
 
-    def test_rejected_insert_keeps_receipt(self):
-        with patch.object(subprocess,'run',side_effect=self.fake_worker), patch.object(
-                edit,'insert',side_effect=ValueError('bad motion')):
-            self.edit()
-        self.assertEqual(self.path.read_bytes(), b'base')
-        self.assertEqual(self.scene['clip_source']['sha256'],hashlib.sha256(b'base').hexdigest())
-        self.assertNotIn('edit',self.scene)
+    def test_duplicate_art_blocks_film(self):
+        import painted,cv2,numpy as np
+        for i in range(2):
+            cv2.imwrite(str(self.folder/f'main{i}.jpg'),np.full((1280,720,3),170,np.uint8))
+        with self.assertRaisesRegex(RuntimeError,'duplicate'):
+            painted.validate(self.folder,2)
 
-    def test_verified_take_updates_digest_and_poster(self):
-        def insert(root,i,src,dst,*args):
-            dst.write_bytes(b'complete')
-            return 'wan'
-        with patch.object(subprocess,'run',side_effect=self.fake_worker), patch.object(
-                edit,'insert',side_effect=insert):
-            self.edit()
-        self.assertEqual(self.path.read_bytes(),b'complete')
-        self.assertEqual(self.scene['clip_source']['sha256'],hashlib.sha256(b'complete').hexdigest())
-        self.assertEqual(Path(self.posters[0]).read_bytes(),b'key')
-        self.assertEqual(self.scene['edit'],'wan')
+    def test_worker_timeout_holds_before_any_shadow_output(self):
+        import painted
+        self.scene['narration']='test'
+        with patch.object(subprocess,'run',side_effect=subprocess.TimeoutExpired('gather',660)):
+            with self.assertRaisesRegex(RuntimeError,'Painted story held'):
+                painted.render(self.script,[5],self.folder)
+        self.assertEqual(self.path.read_bytes(),b'base')
 
-    def test_missing_service(self):
+    def test_painted_only_dispatch(self):
+        import motion_clips
+        with patch.dict(os.environ,EPIC_CUT='1',SHADOW_THEATRE='0'),patch('painted.render',return_value=['poster']) as draw:
+            self.assertEqual(motion_clips.prepare(self.script,[5],self.folder),['poster'])
+            draw.assert_called_once()
+
+    def test_missing_service_holds(self):
         with patch.dict(os.environ,CF_API_TOKEN=''),patch.object(subprocess,'run') as run:
-            self.edit()
+            with self.assertRaisesRegex(RuntimeError,'credentials'):
+                self.edit()
             run.assert_not_called()
 
     def test_captions_snap_to_breath_without_overlap(self):
@@ -119,3 +116,24 @@ class DailyEditTests(unittest.TestCase):
     def test_no_anatomy_verdict_falls_back(self):
         with patch('backup_ai.generate',side_effect=RuntimeError('invalid verdict')):
             self.assertFalse(edit.stable_anatomy([{}]*5))
+
+    def test_reviewed_scene_cache_and_spare_angles(self):
+        import json
+        import images
+        from portrait_model import PortraitModel
+        root=self.folder
+        self.script['_art_pass']=0
+        self.script['scenes']=[dict(self.scene) for _ in range(10)]
+        (root/'brief.json').write_text(json.dumps([self.script,[8]*10]))
+        for i in range(10):
+            (root/f'main{i}.jpg').write_bytes(b'approved')
+            (root/f'wan{i}.mp4').write_bytes(b'cached')
+        def draw(sc,prompt,path,seed):
+            Path(path).write_bytes(b'angle')
+            return True
+        with patch.object(PortraitModel,'remember'),patch.object(PortraitModel,'draw',side_effect=draw) as gen,patch.object(
+                images,'reviewed',side_effect=lambda script,group,paths,review:group[:1]):
+            edit.gather(root)
+        self.assertEqual(gen.call_count,2)
+        self.assertEqual(len(list(root.glob('detail*.jpg'))),1)
+        self.assertTrue(all(p.read_bytes()==b'approved' for p in root.glob('main*.jpg')))

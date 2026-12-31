@@ -1,36 +1,42 @@
-name: Painted render test
+name: Preview new narration
 on:
   workflow_dispatch:
     inputs:
-      source: {required: true}
-      narrator: {required: false}
-permissions: {contents: read, actions: read}
+      source:
+        description: Original reel workflow run ID
+        required: true
+      narrator:
+        type: choice
+        options: [Achird, Aoede, Charon, Sulafat]
+permissions:
+  contents: read
+  actions: read
 jobs:
-  test:
-    if: github.actor == github.repository_owner && github.ref == 'refs/heads/fix/unified-epic'
+  preview:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
-        with: {github-token: "${{ github.token }}", run-id: 52996347793, name: selection, path: reviewed}
-      - uses: actions/download-artifact@v4
-        with: {github-token: "${{ github.token }}", run-id: 52886927474, name: reel, path: source}
+        with:
+          run-id: ${{ inputs.source }}
+          github-token: ${{ github.token }}
+          name: reel
+          path: saved
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
       - run: |
-          pip install opencv-python-headless numpy onnxruntime imageio-ffmpeg requests
-          python -u - <<'PY'
-          import json,os,hashlib
-          from pathlib import Path
-          import motion_clips,epic_edit
-          os.environ.update(EPIC_CUT='1',SHADOW_THEATRE='0')
-          script=json.loads(Path('source/script.json').read_text())
-          # Replay already reviewed project inputs without more API requests.
-          epic_edit.collect=lambda *a:Path('reviewed')
-          os.mkdir('smoke')
-          posters=motion_clips.prepare(script,[1.5]*len(script['scenes']),'smoke')
-          assert len(posters)==10 and script['animation_style']=='painted-epic'
-          for i,s in enumerate(script['scenes']):
-              assert s['edit']=='painted-depth'
-              assert s['clip_source']['sha256']==hashlib.sha256(Path(f'smoke/source-{i}.mp4').read_bytes()).hexdigest()
-          PY
+          bash .github/install-media.sh ffmpeg fonts-noto-core
+          pip install requests edge-tts numpy fonttools
+      - run: python -u voice_preview.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_NARRATOR: ${{ inputs.narrator }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narration-preview
+          path: preview.mp4
+          retention-days: 1
