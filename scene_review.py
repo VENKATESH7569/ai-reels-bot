@@ -1,6 +1,6 @@
 """Review project-generated alternate shots against the source story."""
 import base64
-import json
+import json,hashlib
 from pathlib import Path
 import cv2 as cv
 from epic_edit import review_art
@@ -14,6 +14,8 @@ def choose(script, sources, dest):
         for folder in sources:
             src=folder/f'{i}.jpg'
             if not src.exists():
+                continue
+            if hashlib.sha256(src.read_bytes()).hexdigest() in set(script.get('rejected_art',[])):
                 continue
             img=cv.imread(str(src))
             b=cv.imencode('.jpg',cv.resize(img,(450,800),interpolation=cv.INTER_AREA))[1]
@@ -43,5 +45,7 @@ def choose(script, sources, dest):
 
 
 if __name__=='__main__':
-    choose(json.loads(Path('sample/script.json').read_text(encoding='utf8')),
+    script=json.loads(Path('sample/script.json').read_text(encoding='utf8'))
+    script['rejected_art']=json.loads(Path('review_exclusions.json').read_text())
+    choose(script,
            [Path('art'),Path('angles')],Path('picked'))
