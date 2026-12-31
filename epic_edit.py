@@ -59,9 +59,18 @@ def prompt(script, scene, i):
             "Intimate reaction with the decisive object visible")[i % 3]
     if framing(scene).startswith("Full body"):
         view = framing(scene)
+    continuity = ""
+    if script.get('topic_title') == 'The garland that distinguished Sugriva':
+        continuity = ("Ancient Indian forest of Kishkindha. Warm sunbeams, emerald forest, ochre rocks. "
+                      "Vanaras have expressive golden monkey faces, muscular adult bodies, gold headbands. ")
+        if 'Sugriva' in scene.get('characters',[]):
+            continuity += ("Sugriva in crimson dhoti, bare chest, no flowers yet. " if i < 4 else
+                           "Only Sugriva in crimson dhoti wears a thick long garland of white jasmine flowers around his neck. ")
+        if 'Vali' in scene.get('characters',[]):
+            continuity += "Vali wears gold armor, no flowers. "
     return ("Hand-painted epic Indian historical anime. Intricate ink linework, believable "
             "anatomy, bronze rim light, deep indigo shadows, rich fabric and atmospheric depth. "
-            f"{view}. {script['topic_title']}. {scene['image_prompt']}. "
+            f"{view}. {scene['image_prompt']}. {continuity}"
             f"{cast_details(script, scene)}. Keep faces and gestures in the central two thirds. "
             "Single vertical composition, no lettering, borders, gore or modern objects.")
 

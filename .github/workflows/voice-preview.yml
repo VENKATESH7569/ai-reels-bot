@@ -1,42 +1,43 @@
-name: Preview new narration
+name: Painted visual review
 on:
   workflow_dispatch:
     inputs:
-      source:
-        description: Original reel workflow run ID
-        required: true
-      narrator:
-        type: choice
-        options: [Achird, Aoede, Charon, Sulafat]
-permissions:
-  contents: read
-  actions: read
+      source: {required: true}
+      narrator: {required: false}
+permissions: {contents: read, actions: read}
 jobs:
-  preview:
-    if: github.ref == 'refs/heads/main'
+  review:
     runs-on: ubuntu-latest
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/fix/unified-epic'
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
         with:
-          run-id: ${{ inputs.source }}
           github-token: ${{ github.token }}
+          run-id: 52886927474
           name: reel
-          path: saved
-      - uses: actions/setup-python@v5
-        with: {python-version: '3.11'}
+          path: sample
+      - run: pip install requests numpy opencv-python-headless pillow edge-tts fonttools
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core
-          pip install requests edge-tts numpy fonttools
-      - run: python -u voice_preview.py
+          python -u - <<'PY'
+          import json,os
+          from pathlib import Path
+          from portrait_model import PortraitModel
+          from epic_edit import prompt
+          s=json.loads(Path('sample/script.json').read_text())
+          root=Path('art');root.mkdir()
+          model=PortraitModel(os.environ['CF_ACCOUNT_ID'],os.environ['CF_API_TOKEN'])
+          for i in [2,1,3,4,5,6,7,8,9,0]:
+              sc=s['scenes'][i]
+              dst=root/f'{i}.jpg'
+              if not model.draw(sc,prompt(s,sc,i),str(dst),82301+i*237):break
+              if len(sc['characters'])==1 and i in (1,2):model.remember(sc,dst)
+          PY
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_NARRATOR: ${{ inputs.narrator }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       - uses: actions/upload-artifact@v4
-        with:
-          name: narration-preview
-          path: preview.mp4
-          retention-days: 1
+        if: always()
+        with: {name: illustrations, path: art/, retention-days: 1}
