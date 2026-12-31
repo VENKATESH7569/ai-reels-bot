@@ -93,6 +93,9 @@ def inspect(path, poster, frames):
 
 
 def render(script, timings, folder):
+    if os.getenv("EPIC_CUT") == "1":
+        import painted
+        return painted.render(script, timings, folder)
     title = script["topic_title"]
     original = title in BOARDS
     if original:
@@ -142,7 +145,4 @@ def render(script, timings, folder):
         posters.append(str(poster))
         start += seconds
     script["animation_engine"] = "project-2d"
-    if theatre and os.getenv("EPIC_CUT") == "1":
-        import epic_edit
-        epic_edit.enhance(script, timings, folder, posters)
     return posters

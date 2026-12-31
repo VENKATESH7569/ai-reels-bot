@@ -215,7 +215,7 @@ jobs:
           SAVE_IMAGE_QUOTA: "1"
           AUTO_CHARACTER_MOTION: "1"
           REQUIRE_MOTION_CLIPS: "1"
-          SHADOW_THEATRE: "1"
+          SHADOW_THEATRE: "0"
           EPIC_CUT: "1"
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           LANGUAGE: ${{ github.event.inputs.language || 'te' }}

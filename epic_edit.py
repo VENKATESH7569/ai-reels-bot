@@ -1,16 +1,12 @@
-"""Optional cutaways over a complete, validated performance. Never publishes."""
+"""Review and cache a full set of painted scenes before encoding."""
 import base64
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import tempfile
 
-import cv2 as cv
 import numpy as np
 
 
@@ -59,9 +55,18 @@ def prompt(script, scene, i):
             "Intimate reaction with the decisive object visible")[i % 3]
     if framing(scene).startswith("Full body"):
         view = framing(scene)
+    continuity = ""
+    if script.get('topic_title') == 'The garland that distinguished Sugriva':
+        continuity = ("Ancient Indian forest of Kishkindha. Warm sunbeams, emerald forest, ochre rocks. "
+                      "Vanaras have expressive golden monkey faces, muscular adult bodies, gold headbands. ")
+        if 'Sugriva' in scene.get('characters',[]):
+            continuity += ("Sugriva in crimson dhoti, bare chest, no flowers yet. " if i < 4 else
+                           "Only Sugriva in crimson dhoti wears a thick long garland of white jasmine flowers around his neck. ")
+        if 'Vali' in scene.get('characters',[]):
+            continuity += "Vali wears gold armor, no flowers. "
     return ("Hand-painted epic Indian historical anime. Intricate ink linework, believable "
             "anatomy, bronze rim light, deep indigo shadows, rich fabric and atmospheric depth. "
-            f"{view}. {script['topic_title']}. {scene['image_prompt']}. "
+            f"{view}. {scene['image_prompt']}. {continuity}"
             f"{cast_details(script, scene)}. Keep faces and gestures in the central two thirds. "
             "Single vertical composition, no lettering, borders, gore or modern objects.")
 
@@ -114,33 +119,61 @@ def gather(root):
     model = PortraitModel(os.environ['CF_ACCOUNT_ID'], os.environ['CF_API_TOKEN'])
     paths = [root/f'art{i}.jpg' for i in range(len(scenes))]
     ranked = order(len(scenes))
-    # A morning batch and evening batch may share one daily image allowance.
-    # Prioritize six separated beats on each run, leaving room for the other slot.
-    if os.getenv("STAGE_RELEASE") == "1":
-        ranked = ranked[:6]
-    accepted = []
-    for pos in range(0, len(ranked), 2):
-        group = []
+    # Restore only approvals bound to this exact slot, script and renderer.
+    accepted = [i for i in ranked if (root/f'main{i}.jpg').is_file()]
+    for i in accepted:
+        model.remember(scenes[i],root/f'main{i}.jpg')
+    ranked = [i for i in ranked if i not in accepted]
+    for pos in range(0,len(ranked),2):
+        group=[]
         for i in ranked[pos:pos+2]:
-            sc = scenes[i]
-            seed = int(hashlib.sha256(sc['image_prompt'].encode()).hexdigest()[:7], 16)
-            if model.draw(sc, prompt(script, sc, i), str(paths[i]), seed):
-                group.append(i)
+            sc=scenes[i]
+            if not paths[i].exists():
+                seed=int(hashlib.sha256(sc['image_prompt'].encode()).hexdigest()[:7],16)
+                tmp=root/f'drawing{i}.jpg'
+                if not model.draw(sc,prompt(script,sc,i),str(tmp),seed+int(script['_art_pass'])*173):
+                    continue
+                tmp.replace(paths[i])
+            group.append(i)
         if not group:
             break
-        try:
-            approved = images.reviewed(script, group, paths, review=review_art)
-        except Exception as exc:
-            print('[edit] illustration review unavailable', type(exc).__name__)
-            break
+        approved=images.reviewed(script, group, paths, review=review_art)
         for i in group:
-            if i in approved:
-                model.remember(scenes[i], paths[i])
-                paths[i].replace(root/f'approved{i}.jpg')
-                accepted.append(i)
+            if i not in approved:
+                paths[i].unlink(missing_ok=True)
+                continue
+            model.remember(scenes[i],paths[i])
+            paths[i].replace(root/f'main{i}.jpg')
+            accepted.append(i)
+    if len(accepted)!=len(scenes):
+        return
+    # Complete the full story first. Spend only remaining artwork calls on
+    # secondary angles for the longest passages. Never replace an approval.
+    extras=[]
+    for i in sorted(accepted,key=lambda j:-timings[j]):
+        if timings[i]<7 or model.left<=0 or len(extras)>=2:
+            break
+        if (root/f'detail{i}.jpg').exists():
+            continue
+        sc=scenes[i]
+        alt=root/f'angle{i}.jpg'
+        view=('Alternate angle on the very same action and cast. Emphasize the decisive '
+              'gesture or reaction with the face and hands within frame. ')
+        if model.draw(sc,view+prompt(script,sc,i),str(alt),2713+i*67):
+            paths[i]=alt
+            extras.append(i)
+    if extras:
+        try:
+            for i in images.reviewed(script, extras, paths, review=review_art):
+                if paths[i].read_bytes()!=(root/f'main{i}.jpg').read_bytes():
+                    paths[i].replace(root/f'detail{i}.jpg')
+        except Exception as exc:
+            print('[edit] optional alternate review unavailable',type(exc).__name__)
     wan = True
     for i in accepted:
-        art = root/f'approved{i}.jpg'
+        if any((root/f'{k}{i}.mp4').exists() for k in ('wan','rig')):
+            continue
+        art=root/f'main{i}.jpg'
         work = root/f'take{i}.mp4'
         seconds = min(4, int(timings[i]))
         if seconds < 2:
@@ -164,125 +197,30 @@ def gather(root):
                     wan = False
 
 
-def read_frame(cap):
-    ok, frame = cap.read()
-    if not ok:
-        raise ValueError('short video')
-    return frame
-
-
-def insert(root, i, src, dst, count, total, start, duration):
-    """Keep the base action unless an independently verified take covers the beat."""
-    from cloud_animation import inspect
-    from studio_finish import finish
-    import skia as sk
-    art = cv.imread(str(root/f'approved{i}.jpg'))
-    if art is None:
-        raise ValueError('missing art')
-    kind = next((k for k in ('wan','rig') if (root/f'{k}{i}.mp4').exists()), 'detail')
-    base = cv.VideoCapture(str(src))
-    moving = None
-    length = min(round(count*.34), 54)
-    if kind != 'detail':
-        moving = cv.VideoCapture(str(root/f'{kind}{i}.mp4'))
-        frames = int(moving.get(cv.CAP_PROP_FRAME_COUNT))
-        fps = moving.get(cv.CAP_PROP_FPS)
-        if frames < 12 or fps < 1 or frames/fps > 6:
-            raise ValueError('invalid shot')
-        length = min(count, round(24*frames/fps))
-        if count-length < 24:
-            length = count
-    if length < 18:
-        raise ValueError('cut too brief')
-    begin = 0 if i % 2 == 0 else count-length
-    exe = shutil.which('ffmpeg')
-    if not exe:
-        import imageio_ffmpeg
-        exe = imageio_ffmpeg.get_ffmpeg_exe()
-    cmd = [exe,'-loglevel','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s','720x1280',
-           '-r','24','-i','-','-an','-c:v','libx264','-preset','veryfast','-crf','16',
-           '-pix_fmt','yuv420p',str(dst)]
-    art = cv.resize(art,(720,1280), interpolation=cv.INTER_LANCZOS4)
-    try:
-        with subprocess.Popen(cmd, stdin=subprocess.PIPE) as enc:
-            cursor = -1
-            for j in range(count):
-                frame = read_frame(base)
-                if begin <= j < begin+length:
-                    u = (j-begin)/(length-1)
-                    if moving is not None:
-                        position = u*(frames-1)
-                        while cursor < math.floor(position):
-                            first = second if cursor >= 0 else read_frame(moving)
-                            cursor += 1
-                            second = read_frame(moving) if cursor+1 < frames else first
-                        t = position-cursor
-                        frame = cv.addWeighted(first,1-t,second,t,0)
-                        h,w = frame.shape[:2]
-                        cw,ch = min(w,round(h*9/16)),min(h,round(w*16/9))
-                        frame = cv.resize(frame[(h-ch)//2:(h-ch)//2+ch,(w-cw)//2:(w-cw)//2+cw],
-                                          (720,1280),interpolation=cv.INTER_CUBIC)
-                    else:
-                        # Short detail insert only. The animated stage performs the action.
-                        scale = 1+.075*(u if i%2==0 else 1-u)
-                        mat = cv.getRotationMatrix2D((360,510), 0, scale)
-                        frame = cv.warpAffine(art, mat, (720,1280))
-                    im = sk.Image.fromarray(cv.cvtColor(frame,cv.COLOR_BGR2BGRA),colorType=sk.kBGRA_8888_ColorType)
-                    finished = finish(im, start+duration*j/count, total)
-                    frame = finished.toarray(colorType=sk.kBGRA_8888_ColorType)[:,:,:3]
-                enc.stdin.write(frame.tobytes())
-            enc.stdin.close()
-            if enc.wait():
-                raise RuntimeError('edit encode failed')
-    finally:
-        base.release()
-        if moving is not None:
-            moving.release()
-    inspect(dst, root/f'check{i}.jpg', count)
-    return kind
-
-
-def enhance(script, timings, folder, posters):
-    root = Path(folder)
+def collect(script, timings, folder):
+    import checkpoint
+    key = dict(style='painted-v1',title=script['topic_title'],characters=script.get('characters'),
+               scenes=[(s['narration'],s['image_prompt'],s.get('characters')) for s in script['scenes']])
+    tmp = checkpoint.art(key) or folder/'painted-inputs'
+    tmp.mkdir(exist_ok=True,parents=True)
     if not os.getenv('CF_ACCOUNT_ID') or not os.getenv('CF_API_TOKEN'):
-        return
-    with tempfile.TemporaryDirectory(dir=root) as d:
-        tmp = Path(d)
-        (tmp/'brief.json').write_text(json.dumps([script,timings]), encoding='utf8')
-        try:
-            # Keep channel and publishing credentials out of the artwork process.
-            env = {k:v for k,v in os.environ.items() if k in {
-                'PATH','HOME','USERPROFILE','SYSTEMROOT','TEMP','TMP','TMPDIR','PYTHONPATH',
-                'PYTHONUTF8','LANG','LANGUAGE','CF_ACCOUNT_ID','CF_API_TOKEN','GEMINI_API_KEY',
-                'GEMINI_API_KEY_2','GEMINI_API_KEY_3','AUTO_CHARACTER_MOTION','STAGE_RELEASE',
-                'SAVE_IMAGE_QUOTA','GITHUB_ACTIONS','RUNNER_ENVIRONMENT','XDG_CACHE_HOME'}}
-            subprocess.run([sys.executable, '-u', str(Path(__file__).resolve()), str(tmp)],
-                           timeout=390, check=True, env=env)
-        except (subprocess.SubprocessError, OSError) as exc:
-            print('[edit] using completed takes only',type(exc).__name__)
-        for i,scene in enumerate(script['scenes']):
-            art = tmp/f'approved{i}.jpg'
-            if not art.exists():
-                continue
-            path = root/f'source-{i}.mp4'
-            temp = tmp/f'edited{i}.mp4'
-            receipt = scene['clip_source']
-            try:
-                kind = insert(tmp, i, path, temp, receipt['frames'], sum(timings),
-                              sum(timings[:i]), timings[i])
-                digest = hashlib.sha256(temp.read_bytes()).hexdigest()
-                key = root/f'key-{i}.jpg'
-                art.replace(key)
-                temp.replace(path)
-            except Exception as exc:
-                print('[edit] kept stage',i,type(exc).__name__)
-                continue
-            receipt.update(sha256=digest, edit=kind, url='project:epic_edit.py')
-            scene['edit'] = kind
-            if kind == 'detail':
-                scene['edit'] = 'animated-stage-with-detail'
-            print('[edit] scene',i,kind)
-            posters[i] = str(key)
+        raise RuntimeError('Painted story needs Cloudflare artwork credentials')
+    state=tmp/'attempt.txt'
+    attempt=int(state.read_text())+1 if state.exists() else 0
+    state.write_text(str(attempt))
+    (tmp/'brief.json').write_text(json.dumps([dict(script,_art_pass=attempt),timings]),encoding='utf8')
+    try:
+        # Keep channel and publishing credentials out of the artwork process.
+        env = {k:v for k,v in os.environ.items() if k in {
+            'PATH','HOME','USERPROFILE','SYSTEMROOT','TEMP','TMP','TMPDIR','PYTHONPATH',
+            'PYTHONUTF8','LANG','LANGUAGE','CF_ACCOUNT_ID','CF_API_TOKEN','GEMINI_API_KEY',
+            'GEMINI_API_KEY_2','GEMINI_API_KEY_3','AUTO_CHARACTER_MOTION','STAGE_RELEASE',
+            'SAVE_IMAGE_QUOTA','GITHUB_ACTIONS','RUNNER_ENVIRONMENT','XDG_CACHE_HOME'}}
+        subprocess.run([sys.executable, '-u', str(Path(__file__).resolve()), str(tmp)],
+                       timeout=660, check=True, env=env)
+    except (subprocess.SubprocessError, OSError) as exc:
+        print('[edit] using completed takes only',type(exc).__name__)
+    return tmp
 
 
 if __name__ == '__main__':
