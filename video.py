@@ -406,7 +406,12 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     if os.getenv("REQUIRE_MOTION_CLIPS")=="1":
         import motion_clips
         script["visual_references"]=[]
-        imgs=motion_clips.prepare(script,[duration(a)+.05 for a in audios],WORK)
+        timings=[duration(a)+.05 for a in audios]
+        if reviewed_frames is not None and os.getenv("EPIC_CUT")=="1":
+            import painted
+            imgs=painted.render(script,timings,WORK,reviewed_frames=reviewed_frames)
+        else:
+            imgs=motion_clips.prepare(script,timings,WORK)
     elif imgs is None:
         imgs = kaliya_pipeline.artwork(script,WORK) or images.generate_all(script,seed,WORK)
     if os.getenv("EPIC_CUT") == "1":

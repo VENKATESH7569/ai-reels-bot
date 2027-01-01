@@ -151,14 +151,22 @@ def shot(root, i):
     return art,take,alt if alt.is_file() else None
 
 
-def render(script, timings, folder):
+def render(script, timings, folder, reviewed_frames=None):
     import cloud_animation
     import epic_edit
     root=Path(folder)
     scenes=script['scenes']
     if len(timings)!=len(scenes) or not timings or any(not .4<=t<=30 for t in timings):
         raise ValueError('Invalid painted timeline')
-    cache=epic_edit.collect(script,timings,root)
+    if reviewed_frames is None:
+        cache=epic_edit.collect(script,timings,root)
+    else:
+        if len(reviewed_frames)!=len(scenes):
+            raise ValueError("Missing reviewed scene")
+        cache=root/'reviewed'
+        cache.mkdir()
+        for i,src in enumerate(reviewed_frames):
+            shutil.copyfile(src,cache/f'main{i}.jpg')
     validate(cache,len(scenes))
     stage=Stage(root)
     posters=[]

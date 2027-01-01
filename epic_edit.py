@@ -124,27 +124,39 @@ def gather(root):
     for i in accepted:
         model.remember(scenes[i],root/f'main{i}.jpg')
     ranked = [i for i in ranked if i not in accepted]
-    for pos in range(0,len(ranked),2):
-        group=[]
-        for i in ranked[pos:pos+2]:
-            sc=scenes[i]
-            if not paths[i].exists():
-                seed=int(hashlib.sha256(sc['image_prompt'].encode()).hexdigest()[:7],16)
-                tmp=root/f'drawing{i}.jpg'
-                if not model.draw(sc,prompt(script,sc,i),str(tmp),seed+int(script['_art_pass'])*173):
-                    continue
-                tmp.replace(paths[i])
-            group.append(i)
-        if not group:
+    # Spend remaining calls on rejected story beats before optional angles.
+    for retry in range(3):
+        if not ranked or (retry and model.left<=0):
             break
-        approved=images.reviewed(script, group, paths, review=review_art)
-        for i in group:
-            if i not in approved:
-                paths[i].unlink(missing_ok=True)
+        for pos in range(0,len(ranked),2):
+            group=[]
+            for i in ranked[pos:pos+2]:
+                sc=scenes[i]
+                if not paths[i].exists():
+                    seed=int(hashlib.sha256(sc['image_prompt'].encode()).hexdigest()[:7],16)
+                    tmp=root/f'drawing{i}.jpg'
+                    brief=prompt(script,sc,i)
+                    if retry:
+                        # Keep cast descriptions but drop image conditioning on the last redraw.
+                        angle="Side view" if retry==1 else "Wide composition"
+                        brief=f"{angle}. Show this action clearly, hands and props visible. "+brief
+                    if not model.draw(sc if retry<2 else {},brief,str(tmp),seed+int(script['_art_pass'])*173+retry*47):
+                        continue
+                    tmp.replace(paths[i])
+                group.append(i)
+            if not group:
                 continue
-            model.remember(scenes[i],paths[i])
-            paths[i].replace(root/f'main{i}.jpg')
-            accepted.append(i)
+            approved=images.reviewed(script, group, paths, review=review_art)
+            for i in group:
+                if i not in approved:
+                    paths[i].unlink(missing_ok=True)
+                    continue
+                model.remember(scenes[i],paths[i])
+                paths[i].replace(root/f'main{i}.jpg')
+                accepted.append(i)
+        ranked=[i for i in ranked if i not in accepted]
+        if ranked:
+            print('[edit] pending scenes', [i+1 for i in ranked], 'after pass', retry+1)
     if len(accepted)!=len(scenes):
         return
     # Complete the full story first. Spend only remaining artwork calls on

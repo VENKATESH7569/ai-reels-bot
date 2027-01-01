@@ -12,7 +12,7 @@ def selected(names):
     for name in names:
         if re.fullmatch(r"[0-9]{2}-[0-2]", name):
             file = Path("options")/(name+".jpg")
-        elif re.fullmatch(r"[0-9]{1,2}",name):
+        elif re.fullmatch(r"(?:main)?[0-9]{1,2}",name):
             file, = Path("saved").glob("*/"+name+".jpg")
         else:
             raise ValueError("Invalid scene identifier")
@@ -25,7 +25,6 @@ def selected(names):
 
 
 if __name__=="__main__":
-    import video
     saved=json.loads(Path("saved/story.json").read_text(encoding="utf8"))
     script=saved["story"]
     script["display_title"]=script["title"]
@@ -33,6 +32,13 @@ if __name__=="__main__":
     picks=os.environ["PICKS"].split(",")
     script["review_frames"]=picks
     history=json.loads(Path("posted.json").read_text(encoding="utf8"))
+    if os.getenv("BENCHMARK")!="true" and any(p.startswith("main") for p in picks):
+        import discovery
+        _,language,episode=saved["identity"][:3]
+        os.environ.update(EPIC_CUT="1", REQUIRE_MOTION_CLIPS="1", SHADOW_THEATRE="0", LANGUAGE=language)
+        script.update(language=language,episode_id=episode["episode_id"],central_deity=episode["deity"])
+        script["display_title"]=discovery.title_for(script,language)
+    import video
     paths=selected(picks)
     if os.getenv("BENCHMARK")=="true":
         tag=script.pop("review_slot")
