@@ -1,52 +1,44 @@
-name: Generate replacement illustrations
+name: Project replacement paintings
 on:
   workflow_dispatch:
     inputs:
-      sample:
-        description: Test one portrait per worker
-        type: boolean
-        default: false
-      source:
-        description: Saved artwork inspection run
-        required: true
-permissions:
-  contents: read
-  actions: read
+      source: {required: true}
+      sample: {type: boolean, default: false}
+permissions: {contents: read, actions: read}
 jobs:
-  images:
+  recover:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0,1,2,3]
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/fix/nectar-preview'
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.source }}
-          github-token: ${{ github.token }}
-          name: progress
-          path: saved
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11", cache: pip }
-      - uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/huggingface
-          key: hf-lcm-dreamshaper-v1
+        with: {github-token: "${{ github.token }}", run-id: "${{ inputs.source }}", name: progress, path: saved}
+      - run: pip install requests pillow
       - run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
-      - run: python -u candidates.py ${{ matrix.part }}
+          python -u - <<'PY'
+          from portrait_model import PortraitModel
+          import os,json
+          from pathlib import Path
+          s=json.loads(Path("saved/story.json").read_text())['story']
+          model=PortraitModel(os.environ['CF_ACCOUNT_ID'],os.environ['CF_API_TOKEN'])
+          Path("options").mkdir(exist_ok=True)
+          for j,view in enumerate(["Cinematic composition.","Dramatic angle."]):
+              for i,description in {
+                2:"Three seated Indian gods in one row. Central sly black-haired dark bronze man with moustache and gold crown in purple slipping between Surya with a radiant sun halo and Chandra with silver crescent crown. Grand indigo celestial palace.",
+                4:"Tight profile of the cunning bronze Indian man Rahu with black moustache and crown in purple silk greedily drinking sparkling golden nectar from cupped hands at his lips. Indigo palace.",
+                5:"Suspicious Indian sun god Surya with fiery golden sun halo and his companion moon god Chandra wearing a silver crescent crown exchange urgent warning glances at the heavenly banquet. Golden goblets.",
+                6:"Blue skinned Lord Vishnu with golden crown, yellow silk, garland, hurling one spinning blazing golden serrated disc from outstretched index finger across a celestial hall. Dynamic action, glowing radial trails.",
+                7:"Only the huge disembodied floating face of celestial Rahu, bronze Indian king with black moustache, flowing black hair, fierce eyes and golden crown, surrounded by golden sparks, dissolving into a starry nebula. Spiritual, bloodless.",
+                8:"Two cosmic entities across a dark starfield: floating head of crowned Indian king Rahu with black moustache on top and a luminous coiled serpentine comet tail Ketu curving below among constellations. Mythic Indian astrology.",
+                9:"Total solar eclipse. One huge black circular moon covering golden sun, brilliant thin ring of fire and a diamond point of white light, corona against indigo stars above silhouette of ancient Indian temples. No people."
+              }.items():
+                  if j and i in (5,9): continue
+                  model.draw({},'Historical Indian action anime. Painterly shading, ornate ink details, realistic anatomy, warm highlights, indigo shadows. '+view+description+' Vertical, no text.',f'options/{i:02}-{j}.jpg',1337+i*71+j*79)
+          PY
         env:
-          CF_ACCOUNT_ID: ${{ github.ref == 'refs/heads/main' && secrets.CF_ACCOUNT_ID || '' }}
-          CF_API_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.CF_API_TOKEN || '' }}
-          SAMPLE: ${{ inputs.sample }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       - uses: actions/upload-artifact@v4
-        with:
-          name: options-${{ matrix.part }}
-          path: options/*.jpg
-          retention-days: 1
-          if-no-files-found: error
+        if: always()
+        with: {name: options-painted, path: options/, retention-days: 1}
