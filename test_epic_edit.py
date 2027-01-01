@@ -137,3 +137,23 @@ class DailyEditTests(unittest.TestCase):
         self.assertEqual(gen.call_count,2)
         self.assertEqual(len(list(root.glob('detail*.jpg'))),1)
         self.assertTrue(all(p.read_bytes()==b'approved' for p in root.glob('main*.jpg')))
+
+    def test_rejected_scene_retries_without_redrawing_approved_art(self):
+        import images,json
+        from portrait_model import PortraitModel
+        root=self.folder
+        self.script.update(_art_pass=0, scenes=[self.scene]*10)
+        (root/'brief.json').write_text(json.dumps([self.script,[1]*10]))
+        for i in range(10):
+            if i!=6:
+                (root/f'main{i}.jpg').write_bytes(b'approved')
+        def draw(sc,prompt,path,seed):
+            Path(path).write_bytes(str(seed).encode())
+            return True
+        with patch.dict(os.environ,CF_ACCOUNT_ID='test',CF_API_TOKEN='test'),patch.object(
+                PortraitModel,'remember'),patch.object(PortraitModel,'draw',side_effect=draw) as gen,patch.object(
+                images,'reviewed',side_effect=[[],[],[6]]):
+            edit.gather(root)
+        self.assertEqual(len({c.args[3] for c in gen.call_args_list}),3)
+        self.assertEqual(len(list(root.glob('main*.jpg'))),10)
+        self.assertEqual((root/'main5.jpg').read_bytes(),b'approved')

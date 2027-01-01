@@ -59,6 +59,9 @@ jobs:
           PICKS: ${{ inputs.picks }}
           BENCHMARK: ${{ inputs.benchmark }}
           AUTO_CHARACTER_MOTION: "1"
+          LANGUAGE: te
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
