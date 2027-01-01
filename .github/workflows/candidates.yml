@@ -1,52 +1,39 @@
-name: Generate replacement illustrations
+name: Project replacement paintings
 on:
   workflow_dispatch:
     inputs:
-      sample:
-        description: Test one portrait per worker
-        type: boolean
-        default: false
-      source:
-        description: Saved artwork inspection run
-        required: true
-permissions:
-  contents: read
-  actions: read
+      source: {required: true}
+      sample: {type: boolean, default: false}
+permissions: {contents: read, actions: read}
 jobs:
-  images:
+  recover:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0,1,2,3]
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/fix/recover-january'
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.source }}
-          github-token: ${{ github.token }}
-          name: progress
-          path: saved
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11", cache: pip }
-      - uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/huggingface
-          key: hf-lcm-dreamshaper-v1
+        with: {github-token: "${{ github.token }}", run-id: "${{ inputs.source }}", name: progress, path: saved}
+      - run: pip install requests pillow
       - run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
-      - run: python -u candidates.py ${{ matrix.part }}
+          python -u - <<'PY'
+          from portrait_model import PortraitModel
+          import os,json
+          from pathlib import Path
+          s=json.loads(Path("saved/story.json").read_text())['story']
+          model=PortraitModel(os.environ['CF_ACCOUNT_ID'],os.environ['CF_API_TOKEN'])
+          Path("options").mkdir(exist_ok=True)
+          for j,view in enumerate(["Side view.","Low perspective.","Wide composition."]):
+              for i,description in {
+                6:"Young Indian male prince Uttara in gold crown and yellow silk kneels beside a golden war chariot. He grasps long brown leather reins leading to two white horses, looking up at his mentor Arjuna, a tall adult warrior with black topknot and gold armor standing on the right. Blue forest, first sunlight.",
+                7:"Arjuna, muscular Indian warrior, black hair in topknot and ornate gold armor, is blowing a huge pearly white spiral conch shell held in both hands at his mouth. Eyes shut. Red flags in wind, storm clouds. Clear white seashell.",
+                9:"Two heroes Arjuna in golden armour with topknot and young crown prince Uttara yellow silk, leading a large herd of white cows to ancient Indian stone city gates at sunset. Focus on many white cows with horns."
+              }.items():
+                  model.draw({},'Historical Indian action anime. Painterly shading, ornate ink details, realistic anatomy, warm highlights, indigo shadows. '+view+description+' Vertical, no text.',f'options/{i:02}-{j}.jpg',1337+i*71+j*79)
+          PY
         env:
-          CF_ACCOUNT_ID: ${{ github.ref == 'refs/heads/main' && secrets.CF_ACCOUNT_ID || '' }}
-          CF_API_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.CF_API_TOKEN || '' }}
-          SAMPLE: ${{ inputs.sample }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       - uses: actions/upload-artifact@v4
-        with:
-          name: options-${{ matrix.part }}
-          path: options/*.jpg
-          retention-days: 1
-          if-no-files-found: error
+        if: always()
+        with: {name: options-painted, path: options/, retention-days: 1}
