@@ -1,4 +1,4 @@
-name: Generate replacement illustrations
+name: Compare cinematic lighting
 on:
   workflow_dispatch:
     inputs:
@@ -13,40 +13,41 @@ permissions:
   contents: read
   actions: read
 jobs:
-  images:
+  render:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/preview/epic-light'
     runs-on: ubuntu-latest
+    permissions: {contents: read, actions: read}
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0,1,2,3]
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
       - uses: actions/download-artifact@v4
         with:
-          run-id: ${{ inputs.source }}
           github-token: ${{ github.token }}
+          run-id: 53264760457
           name: progress
           path: saved
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11", cache: pip }
-      - uses: actions/cache/restore@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: ~/.cache/huggingface
-          key: hf-lcm-dreamshaper-v1
+          github-token: ${{ github.token }}
+          run-id: 53265125036
+          name: options-painted
+          path: options
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53265298715
+          name: reel
+          path: baseline
       - run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
-      - run: python -u candidates.py ${{ matrix.part }}
-        env:
-          CF_ACCOUNT_ID: ${{ github.ref == 'refs/heads/main' && secrets.CF_ACCOUNT_ID || '' }}
-          CF_API_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.CF_API_TOKEN || '' }}
-          SAMPLE: ${{ inputs.sample }}
+          bash .github/install-media.sh ffmpeg fonts-noto-core libraqm0 libfribidi0
+          pip install -r requirements.txt
+      - run: python -u light_preview.py
       - uses: actions/upload-artifact@v4
         with:
-          name: options-${{ matrix.part }}
-          path: options/*.jpg
-          retention-days: 1
+          name: light-preview
+          path: output/
+          retention-days: 2
           if-no-files-found: error

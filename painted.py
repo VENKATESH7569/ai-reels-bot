@@ -42,6 +42,10 @@ class Stage:
             raise ValueError('Invalid depth map')
         self.depth=cv.resize(np.uint8(np.clip((z-lo)/(hi-lo),0,1)*255),(720,1280))
 
+        if os.getenv("CINEMA_LIGHT")=="1":
+            from cinema_light import relight
+            self.image=relight(self.image,self.depth)
+
     def frame(self, i, u, t):
         # Project the original art into the moving depth mesh. No portrait-specific facial rig.
         direction = 1 if i%2==0 else -1
@@ -51,6 +55,14 @@ class Stage:
             zoom += .05
         args=np.array([t,0,0,0,0,direction*(.30*v-.15),.055*math.sin(t*1.65),
                        zoom,360+direction*(v-.5)*36,553+18*math.cos(t*.98),0],np.float32)
+        if os.getenv("CINEMA_LIGHT")=="1":
+            # Smooth arc, with a short acceleration on combat reveals.
+            arc=math.sin(math.pi*u)
+            args[5]=direction*(.36*v-.18)
+            args[6]=.045*arc
+            args[7]=1.068+.105*(v if direction>0 else 1-v)+.014*arc
+            args[8]=360+direction*(v-.5)*50
+            args[9]=551-16*arc
         out=np.empty_like(self.image)
         self.draw(self.image.ctypes.data,self.depth.ctypes.data,out.ctypes.data,
                   self.z.ctypes.data,5,args.ctypes.data)
