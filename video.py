@@ -417,6 +417,8 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     elif imgs is None:
         imgs = kaliya_pipeline.artwork(script,WORK) or images.generate_all(script,seed,WORK)
     if os.getenv("EPIC_CUT") == "1":
+        if script.get("treatment")!="cinema_light":
+            raise RuntimeError("Missing cinematic lighting")
         if script.get("animation_style") != "painted-epic" or any(
                 sc.get("edit") not in ("painted-wan","painted-rig","painted-depth") for sc in scenes):
             raise RuntimeError("Mixed render styles blocked")

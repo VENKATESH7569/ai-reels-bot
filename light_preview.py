@@ -1,9 +1,7 @@
 """Non-publishing A/B render using the saved film mix and the approved source art."""
-import os
 import json
 from pathlib import Path
 import cv2 as cv
-import numpy as np
 import painted, video, assemble, film_review
 
 def render():

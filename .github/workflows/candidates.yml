@@ -1,4 +1,4 @@
-name: Compare cinematic lighting
+name: Generate replacement illustrations
 on:
   workflow_dispatch:
     inputs:
@@ -13,72 +13,40 @@ permissions:
   contents: read
   actions: read
 jobs:
-  render:
-    if: github.actor == github.repository_owner && github.ref == 'refs/heads/preview/epic-light'
+  images:
     runs-on: ubuntu-latest
-    permissions: {contents: read, actions: read}
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3]
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.11", cache: pip}
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
+          run-id: ${{ inputs.source }}
           github-token: ${{ github.token }}
-          run-id: 53264760457
           name: progress
           path: saved
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/cache/restore@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: 53265125036
-          name: options-painted
-          path: options
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 53265298715
-          name: reel
-          path: baseline
+          path: ~/.cache/huggingface
+          key: hf-lcm-dreamshaper-v1
       - run: |
-          bash .github/install-media.sh ffmpeg fonts-noto-core libraqm0 libfribidi0
-          pip install -r requirements.txt -r requirements-motion.txt
-      - run: |
-          python -u - <<'PY'
-          from pathlib import Path
-          import json, shutil, assemble, video, film_review
-          from unittest.mock import patch
-          data=json.loads(Path('baseline/script.json').read_text())
-          script=json.loads(Path('saved/story.json').read_text())['story']
-          for key in ('language','episode_id','central_deity','display_title'):
-              script[key]=data[key]
-          cache=Path("fixture")
-          cache.mkdir()
-          for i,file in enumerate(assemble.selected(data['review_frames'])):
-              shutil.copyfile(file,cache/f"main{i}.jpg")
-          with patch("epic_edit.collect",return_value=cache) as art:
-              path=video.build_video(script)
-              art.assert_called_once()
-          assert script['treatment']=='cinema_light' and script['narrator']=='Achird'
-          script['benchmark_only']=True
-          Path('output/script.json').write_text(json.dumps(script,ensure_ascii=False))
-          print("Daily renderer",script['treatment'],script['narrator'],flush=True)
-          film_review.check(path,script)
-          PY
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
+      - run: python -u candidates.py ${{ matrix.part }}
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
-          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          REQUIRE_MOTION_CLIPS: "1"
-          EPIC_CUT: "1"
-          LANGUAGE: te
+          CF_ACCOUNT_ID: ${{ github.ref == 'refs/heads/main' && secrets.CF_ACCOUNT_ID || '' }}
+          CF_API_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.CF_API_TOKEN || '' }}
+          SAMPLE: ${{ inputs.sample }}
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: light-preview
-          path: output/
-          retention-days: 2
+          name: options-${{ matrix.part }}
+          path: options/*.jpg
+          retention-days: 1
           if-no-files-found: error
