@@ -215,11 +215,15 @@ def gather(root):
                     wan = False
 
 
-def collect(script, timings, folder):
+def review_cache(script):
     import checkpoint
     key = dict(style='painted-v1',title=script['topic_title'],characters=script.get('characters'),
                scenes=[(s['narration'],s['image_prompt'],s.get('characters')) for s in script['scenes']])
-    tmp = checkpoint.art(key) or folder/'painted-inputs'
+    return checkpoint.art(key)
+
+
+def collect(script, timings, folder):
+    tmp = review_cache(script) or folder/'painted-inputs'
     tmp.mkdir(exist_ok=True,parents=True)
     if not os.getenv('CF_ACCOUNT_ID') or not os.getenv('CF_API_TOKEN'):
         raise RuntimeError('Painted story needs Cloudflare artwork credentials')
