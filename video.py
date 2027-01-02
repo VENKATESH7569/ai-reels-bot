@@ -246,6 +246,8 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         scene["camera_renderer"]="depth" if depth else "standard"
         inp, n_pic = ["-i", moving if depth else portrait], 2
         base = grade(mood) if depth else camera(move,frames,mood)+","+grade(mood)
+    if script.get("treatment")=="cinema_light":
+        base+=",format=yuv420p,noise=alls=2:allf=t+u"
     for p, *_ in plan:
         inp += ["-i", p]
     chain = [f"[0:v]{base}[v0]"]
@@ -415,6 +417,8 @@ def build_video(script, out_path="output/reel.mp4", reviewed_frames=None):
     elif imgs is None:
         imgs = kaliya_pipeline.artwork(script,WORK) or images.generate_all(script,seed,WORK)
     if os.getenv("EPIC_CUT") == "1":
+        if script.get("treatment")!="cinema_light":
+            raise RuntimeError("Missing cinematic lighting")
         if script.get("animation_style") != "painted-epic" or any(
                 sc.get("edit") not in ("painted-wan","painted-rig","painted-depth") for sc in scenes):
             raise RuntimeError("Mixed render styles blocked")

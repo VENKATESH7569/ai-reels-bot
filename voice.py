@@ -45,9 +45,13 @@ def narration_text(scenes):
         parts.append(t)
     return "\n".join(parts)
 
+def requires_achird(mood):
+    return LANGUAGE=="te" and (mood=="devotional" or env("EPIC_CUT")=="1")
+
+
 def narrator(mood, gender):
     # Script generators can change gender between stories. Keep one channel voice.
-    if LANGUAGE == "te" and mood == "devotional":
+    if requires_achird(mood):
         return "Achird"
     return env("GEMINI_NARRATOR") or VOICES.get((mood, gender), "Charon")
 
@@ -173,7 +177,7 @@ def make_voice(script, outdir):
     gender = script.get("voice_gender") if script.get("voice_gender") in ("male", "female") else "male"
     def perform():
         whole=f"{outdir}/voice_full.wav"
-        target = 79 if mood=="devotional" and LANGUAGE=="te" and 10 <= len(scenes) <= 12 else None
+        target = 79 if requires_achird(mood) and 10 <= len(scenes) <= 12 else None
         ok = gemini_tts(narration_text(scenes),mood,gender,whole,REVEALS.get(script.get("topic_title")),target=target)
         if not ok and not target:
             return None
@@ -214,7 +218,7 @@ def make_voice(script, outdir):
             paths.append(out)
         script["narrator"]=narrator(mood, gender)
         return paths
-    if LANGUAGE=="te" and mood=="devotional":
+    if requires_achird(mood):
         raise RuntimeError("Natural Telugu narration unavailable or mistimed. Retry before publishing.")
     script["narrator"]=VOICE_OVERRIDE or L["voices"][gender]
     print("[tts] falling back to Edge voices")
