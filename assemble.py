@@ -48,6 +48,13 @@ if __name__=="__main__":
             raise ValueError("Benchmark needs the exact recorded story and artwork")
         history.remove(row)
         script["benchmark_only"]=True
+    if os.environ.get("REPLACE_ID"):
+        from replace_pending import pending
+        row=pending(history,script["review_slot"],os.environ["REPLACE_ID"])
+        if script["topic_title"]!=row["topic"] or publication.signature(script)!=row["narration_hashes"]:
+            raise ValueError("Replacement must preserve the scheduled story")
+        script["replace_only"]=row["youtube_video_id"]
+        history.remove(row)
     publication.check(script,history)
     if script["topic_title"]=="Vamana asks for three steps" and "colossal" in script["scenes"][5]["image_prompt"]:
         from devotional import REVEALS

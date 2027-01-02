@@ -124,6 +124,8 @@ def gather(root):
     for i in accepted:
         model.remember(scenes[i],root/f'main{i}.jpg')
     ranked = [i for i in ranked if i not in accepted]
+    notes=root/"redraw.json"
+    script["_redraw"]=json.loads(notes.read_text(encoding="utf8")) if notes.exists() else {}
     # Spend remaining calls on rejected story beats before optional angles.
     for retry in range(3):
         if not ranked or (retry and model.left<=0):
@@ -136,17 +138,21 @@ def gather(root):
                     seed=int(hashlib.sha256(sc['image_prompt'].encode()).hexdigest()[:7],16)
                     tmp=root/f'drawing{i}.jpg'
                     brief=prompt(script,sc,i)
-                    if retry:
+                    repair=script["_redraw"].get(str(i))
+                    if repair:
+                        brief="Historical Indian action anime, painterly light and ink details. "+repair+" Original action: "+sc["image_prompt"]+". Portrait, no text."
+                    elif retry:
                         # Keep cast descriptions but drop image conditioning on the last redraw.
                         angle="Side view" if retry==1 else "Wide composition"
                         brief=f"{angle}. Show this action clearly, hands and props visible. "+brief
-                    if not model.draw(sc if retry<2 else {},brief,str(tmp),seed+int(script['_art_pass'])*173+retry*47):
+                    if not model.draw(sc if retry<2 and not repair else {},brief,str(tmp),seed+int(script['_art_pass'])*173+retry*47):
                         continue
                     tmp.replace(paths[i])
                 group.append(i)
             if not group:
                 continue
             approved=images.reviewed(script, group, paths, review=review_art)
+            notes.write_text(json.dumps(script["_redraw"]),encoding="utf8")
             for i in group:
                 if i not in approved:
                     paths[i].unlink(missing_ok=True)

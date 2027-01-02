@@ -2,6 +2,9 @@ name: Render reviewed story preview
 on:
   workflow_dispatch:
     inputs:
+      replace_id:
+        description: Scheduled YouTube ID for a corrected preview of the same reservation only
+        required: false
       benchmark:
         type: boolean
         default: false
@@ -56,6 +59,7 @@ jobs:
           key: story-motion-v1
       - run: python -u assemble.py
         env:
+          REPLACE_ID: ${{ inputs.replace_id }}
           PICKS: ${{ inputs.picks }}
           BENCHMARK: ${{ inputs.benchmark }}
           AUTO_CHARACTER_MOTION: "1"
@@ -192,6 +196,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REQUIRE_MOTION_CLIPS: "1"
           PUBLISH_TAG: reels-slots/2026-12-18-evening
+          REVIEW_RUN: ${{ inputs.take_run }}
+          REVIEW_HASH: ${{ inputs.picks }}
+          PRIVATE_CONFIRMED: ${{ inputs.private_confirmed }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+  replace-pending:
+    if: inputs.story == 'replace-pending' && github.actor == github.repository_owner && github.ref == 'refs/heads/main' && inputs.candidates == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.take_run }}
+          github-token: ${{ github.token }}
+          name: reel
+          path: output
+      - run: |
+          bash .github/install-media.sh ffmpeg
+          pip install -r requirements.txt
+      - run: python -u replace_pending.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRE_MOTION_CLIPS: "1"
+          REPLACE_ID: ${{ inputs.replace_id }}
           REVIEW_RUN: ${{ inputs.take_run }}
           REVIEW_HASH: ${{ inputs.picks }}
           PRIVATE_CONFIRMED: ${{ inputs.private_confirmed }}
