@@ -1,52 +1,46 @@
-name: Generate replacement illustrations
+name: Project replacement paintings
 on:
   workflow_dispatch:
     inputs:
-      sample:
-        description: Test one portrait per worker
-        type: boolean
-        default: false
-      source:
-        description: Saved artwork inspection run
-        required: true
-permissions:
-  contents: read
-  actions: read
+      source: {required: true}
+      sample: {type: boolean, default: false}
+permissions: {contents: read, actions: read}
 jobs:
-  images:
+  recover:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0,1,2,3]
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/fix/jan2-reliability'
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ inputs.source }}
-          github-token: ${{ github.token }}
-          name: progress
-          path: saved
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11", cache: pip }
-      - uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/huggingface
-          key: hf-lcm-dreamshaper-v1
+        with: {github-token: "${{ github.token }}", run-id: "${{ inputs.source }}", name: progress, path: saved}
+      - run: pip install requests pillow
       - run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
-      - run: python -u candidates.py ${{ matrix.part }}
+          python -u - <<'PY'
+          from portrait_model import PortraitModel
+          import os,json
+          from pathlib import Path
+          s=json.loads(Path("saved/story.json").read_text())['story']
+          model=PortraitModel(os.environ['CF_ACCOUNT_ID'],os.environ['CF_API_TOKEN'])
+          Path("options").mkdir(exist_ok=True)
+          sets={
+            "Lakshmana faces Indrajit":{
+              5:"Two burning arrows meeting tip to tip in an explosion of gold and red sparks above the battlefield. On the left young Indian archer Lakshmana in yellow with black topknot, on right crowned Indian warrior Indrajit in dark armor red cape firing from golden chariot. Indigo storm clouds.",
+              6:"Crowned Indian warrior Indrajit in black and gold armor and flowing red cape jumps down from shattered golden chariot. Airborne, broken wheel and splintered gold wood behind him, riderless horses, battle dust.",
+              7:"Close profile of young Indian archer Lakshmana in yellow silk with topknot and gold armband, eyes calmly focused, arrow at cheek, taut bowstring and golden bow in foreground, dusty stormy battlefield.",
+              9:"A blazing golden lightning arrow flies diagonally into the dark breastplate of fierce Indian king Indrajit wearing gold crown and red cape who falls backward amid a burst of golden light, broken chariot on battlefield, bloodless."
+            },
+            "Bhima wrestles Jarasandha":{
+              4:"Blue skinned Krishna in yellow with golden crown and peacock feather in palace arena, tearing a single bright green blade of grass in two with both hands. Focus on torn green grass between fingers.",
+              6:"Victorious Indian wrestler Bhima in white dhoti and golden armbands stands next to blue Krishna in yellow and peacock crown. Defeated bearded king Jarasandha in black and gold robes lies on stone arena floor."
+            }}
+          for j,view in enumerate(["Cinematic composition.","Dramatic angle.","Wide shot."]):
+              for i,description in sets[s["topic_title"]].items():
+                  model.draw({},'Historical Indian action anime. Painterly shading, ornate ink details, realistic anatomy, warm highlights, indigo shadows. '+view+description+' Vertical, no text.',f'options/{i:02}-{j}.jpg',1337+i*71+j*79)
+          PY
         env:
-          CF_ACCOUNT_ID: ${{ github.ref == 'refs/heads/main' && secrets.CF_ACCOUNT_ID || '' }}
-          CF_API_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.CF_API_TOKEN || '' }}
-          SAMPLE: ${{ inputs.sample }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       - uses: actions/upload-artifact@v4
-        with:
-          name: options-${{ matrix.part }}
-          path: options/*.jpg
-          retention-days: 1
-          if-no-files-found: error
+        if: always()
+        with: {name: options-painted, path: options/, retention-days: 1}
