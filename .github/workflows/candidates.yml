@@ -1,52 +1,33 @@
-name: Generate replacement illustrations
+name: Final release rehearsal
 on:
   workflow_dispatch:
     inputs:
-      sample:
-        description: Test one portrait per worker
-        type: boolean
-        default: false
-      source:
-        description: Saved artwork inspection run
-        required: true
-permissions:
-  contents: read
-  actions: read
+      source: {required: true}
+      sample: {type: boolean, default: false}
+permissions: {contents: read, actions: read}
 jobs:
-  images:
+  inspect:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/fix/final-film-review'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0,1,2,3]
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
       - uses: actions/download-artifact@v4
         with:
           run-id: ${{ inputs.source }}
           github-token: ${{ github.token }}
-          name: progress
-          path: saved
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11", cache: pip }
-      - uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/huggingface
-          key: hf-lcm-dreamshaper-v1
+          name: reel
+          path: output
       - run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install requests Pillow diffusers transformers accelerate safetensors 'opencv-python-headless>=4.10,<5'
-      - run: python -u candidates.py ${{ matrix.part }}
+          bash .github/install-media.sh ffmpeg
+          pip install -r requirements.txt
+      - run: python -u film_review.py
         env:
-          CF_ACCOUNT_ID: ${{ github.ref == 'refs/heads/main' && secrets.CF_ACCOUNT_ID || '' }}
-          CF_API_TOKEN: ${{ github.ref == 'refs/heads/main' && secrets.CF_API_TOKEN || '' }}
-          SAMPLE: ${{ inputs.sample }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: options-${{ matrix.part }}
-          path: options/*.jpg
-          retention-days: 1
-          if-no-files-found: error
+          REQUIRE_MOTION_CLIPS: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
