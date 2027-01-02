@@ -5879,7 +5879,6 @@
   "youtube_publish_at": "2027-01-02T14:30:00Z",
   "instagram_provider": "windsor",
   "video_sha256": "ea997c53a1afc035cee51c50ac6958c003fcc4dbd9a493458f2528d275ab8dae",
-  "instagram_queued": true,
   "central_deity": "Bhima",
   "episode_id": "mb.jara",
   "source": "Mahabharata, Sabha Parva, Jarasandha-vadha",
@@ -6022,13 +6021,15 @@
   "kind": "standalone",
   "category": "mythology",
   "platforms": [
-   "youtube"
+   "youtube",
+   "instagram"
   ],
   "slot_tag": "reels-slots/2027-01-02-evening",
   "run_id": "53266110346",
   "time": 1798874358,
   "superseded_youtube_id": "EO116kzlcSI",
-  "release_run_id": "53264215579"
+  "release_run_id": "53264215579",
+  "instagram_media_id": "18138216925840130"
  },
  {
   "youtube_video_id": "77SKhbk1zaU",
