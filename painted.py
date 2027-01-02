@@ -31,38 +31,31 @@ class Stage:
         self.z = np.empty((1280,720),np.float32)
 
     def load(self, path):
+        from cinema_light import relight
+        image=cv.resize(cv.imread(str(path)),(720,1280),interpolation=cv.INTER_LANCZOS4)
+        self.depth=self.depth_map(image)
+        self.image=relight(image,self.depth)
+
+    @staticmethod
+    def depth_map(image):
         import depth_camera
         session=depth_camera.model()
-        self.image=cv.resize(cv.imread(str(path)),(720,1280),interpolation=cv.INTER_LANCZOS4)
-        q=cv.resize(self.image,(322,574),interpolation=cv.INTER_AREA)[:,:,::-1]/255
+        q=cv.resize(image,(322,574),interpolation=cv.INTER_AREA)[:,:,::-1]/255
         q=((q-[.485,.456,.406])/[.229,.224,.225]).transpose(2,0,1)[None].astype('float32')
         z=session.run(None,{session.get_inputs()[0].name:q})[0].squeeze()
         lo,hi=np.percentile(z,[.5,99.7])
         if not np.isfinite(z).all() or hi-lo<1e-5:
             raise ValueError('Invalid depth map')
-        self.depth=cv.resize(np.uint8(np.clip((z-lo)/(hi-lo),0,1)*255),(720,1280))
-
-        if os.getenv("CINEMA_LIGHT")=="1":
-            from cinema_light import relight
-            self.image=relight(self.image,self.depth)
+        return cv.resize(np.uint8(np.clip((z-lo)/(hi-lo),0,1)*255),(720,1280))
 
     def frame(self, i, u, t):
         # Project the original art into the moving depth mesh. No portrait-specific facial rig.
         direction = 1 if i%2==0 else -1
         v = u*u*(3-2*u)
-        zoom = 1.05+.105*(v if direction==1 else 1-v)
-        if i%3==2:
-            zoom += .05
-        args=np.array([t,0,0,0,0,direction*(.30*v-.15),.055*math.sin(t*1.65),
-                       zoom,360+direction*(v-.5)*36,553+18*math.cos(t*.98),0],np.float32)
-        if os.getenv("CINEMA_LIGHT")=="1":
-            # Smooth arc, with a short acceleration on combat reveals.
-            arc=math.sin(math.pi*u)
-            args[5]=direction*(.36*v-.18)
-            args[6]=.045*arc
-            args[7]=1.068+.105*(v if direction>0 else 1-v)+.014*arc
-            args[8]=360+direction*(v-.5)*50
-            args[9]=551-16*arc
+        arc=math.sin(math.pi*u)
+        zoom=1.068+.105*(v if direction>0 else 1-v)+.014*arc
+        args=np.array([t,0,0,0,0,direction*(.36*v-.18),.045*arc,
+                       zoom,360+direction*(v-.5)*50,551-16*arc,0],np.float32)
         out=np.empty_like(self.image)
         self.draw(self.image.ctypes.data,self.depth.ctypes.data,out.ctypes.data,
                   self.z.ctypes.data,5,args.ctypes.data)
@@ -70,6 +63,12 @@ class Stage:
         if mask.any():
             out[mask]=self.image[mask]
         return out
+
+
+def portrait(im):
+    h,w=im.shape[:2]
+    cw,ch=min(w,round(h*9/16)),min(h,round(w*16/9))
+    return cv.resize(im[(h-ch)//2:(h-ch)//2+ch,(w-cw)//2:(w-cw)//2+cw],(720,1280),interpolation=cv.INTER_CUBIC)
 
 
 def sequence(stage, art, seconds, i, start, take=None, alternate=None, fps=24):
@@ -96,6 +95,14 @@ def sequence(stage, art, seconds, i, start, take=None, alternate=None, fps=24):
     split=remaining//2 if use_alt else remaining
     if remaining:
         stage.load(art)
+    previous=None
+    if moving:
+        from cinema_light import relight
+        # Sample depth through the take, then interpolate between keyframes.
+        step=max(1,round(rate/3))
+        keys=sorted(set(range(0,len(video),step))|{len(video)-1})
+        maps={k:stage.depth_map(portrait(video[k])) for k in keys}
+        side=None
     for j in range(n):
         t=start+j/fps
         if j<moving:
@@ -103,9 +110,14 @@ def sequence(stage, art, seconds, i, start, take=None, alternate=None, fps=24):
             k=int(pos)
             b=min(len(video)-1,k+1)
             im=cv.addWeighted(video[k],1-(pos-k),video[b],pos-k,0)
-            h,w=im.shape[:2]
-            cw,ch=min(w,round(h*9/16)),min(h,round(w*16/9))
-            im=cv.resize(im[(h-ch)//2:(h-ch)//2+ch,(w-cw)//2:(w-cw)//2+cw],(720,1280),interpolation=cv.INTER_CUBIC)
+            lo=max(q for q in keys if q<=pos)
+            hi=min(q for q in keys if q>=pos)
+            mix=(pos-lo)/max(1,hi-lo)
+            depth=cv.addWeighted(maps[lo],1-mix,maps[hi],mix,0)
+            im=portrait(im)
+            if side is None:
+                side=1 if im[:426,:360].mean()>im[:426,360:].mean() else -1
+            im=relight(im,depth,side)
         else:
             at=j-moving
             if use_alt and at==split:
@@ -118,7 +130,10 @@ def sequence(stage, art, seconds, i, start, take=None, alternate=None, fps=24):
             y=int((k*517-t*(37+k%18))%1280)
             if x<130 or x>590 or y>890:
                 cv.circle(im,(x,y),1+(k%9==0),(103,190,246),-1,cv.LINE_AA)
-        yield cv.convertScaleAbs(im,alpha=1+.018*math.sin(t*3.2),beta=1)
+        im=cv.convertScaleAbs(im,alpha=1+.018*math.sin(t*3.2),beta=1)
+        cut=j==moving or (use_alt and j==moving+split)
+        yield im if previous is None or cut else cv.addWeighted(im,.84,previous,.16,0)
+        previous=im
 
 
 def encode(frames, dest, fps=24, extra=()):
@@ -187,16 +202,17 @@ def render(script, timings, folder, reviewed_frames=None):
         art,take,alt=shot(cache,i)
         path=root/f'source-{i}.mp4'
         poster=root/f'clipref-{i}.jpg'
-        n=round(seconds*24)
+        fps=30
+        n=round(seconds*fps)
         print('[painted]',i, 'motion' if take else 'depth',flush=True)
         try:
-            encode(sequence(stage,art,seconds,i,start,take,alt),path)
+            encode(sequence(stage,art,seconds,i,start,take,alt,fps),path,fps)
             cloud_animation.inspect(path,poster,n)
         except (ValueError,RuntimeError,cv.error):
             if not take:
                 raise
             take=None
-            encode(sequence(stage,art,seconds,i,start,None,alt),path)
+            encode(sequence(stage,art,seconds,i,start,None,alt,fps),path,fps)
             cloud_animation.inspect(path,poster,n)
         scene['edit']='painted-'+('wan' if take and take.name.startswith('wan') else 'rig' if take else 'depth')
         scene['clip_source']=dict(url='project:painted.py',license='original',
@@ -204,6 +220,7 @@ def render(script, timings, folder, reviewed_frames=None):
             frames=n,action=scene['image_prompt'],edit=scene['edit'])
         posters.append(str(poster))
         start+=seconds
+    script['treatment']='cinema_light'
     script['animation_style']='painted-epic'
     script['animation_engine']='project-painted'
     return posters

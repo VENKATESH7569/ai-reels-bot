@@ -7,7 +7,7 @@ import numpy as np
 import painted, video, assemble, film_review
 
 def render():
-    os.environ["CINEMA_LIGHT"]="1"
+
     cv.setNumThreads(2)
     src=Path("baseline")
     out=Path("output")
@@ -30,12 +30,8 @@ def render():
             if len(plan)!=len(cues):
                 raise RuntimeError("Caption layout changed")
             pages=[cv.imread(p[0],cv.IMREAD_UNCHANGED) for p in plan]
-            prev=None
             for j,img in enumerate(painted.sequence(stage,path,(end-start)/fps,i,start/fps,fps=fps)):
-                # Short shutter blend within this shot only. Keep text outside the effect.
-                frame=cv.addWeighted(img,.84,prev,.16,0) if prev is not None else img
-                prev=img
-                frame=cv.resize(frame,(1080,1920),interpolation=cv.INTER_CUBIC)
+                frame=cv.resize(img,(1080,1920),interpolation=cv.INTER_CUBIC)
                 for q,page in zip(cues,pages):
                     if q["startMs"]<=round((start+j)*1000/fps)<q["endMs"]:
                         h,w=page.shape[:2]

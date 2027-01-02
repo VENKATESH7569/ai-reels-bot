@@ -3,7 +3,7 @@ import cv2 as cv
 import numpy as np
 
 
-def relight(image, depth):
+def relight(image, depth, side=None):
     d = cv.GaussianBlur(depth.astype(np.float32)/255, (0,0), 2)
     h,w = d.shape
     y,x = np.mgrid[0:h,0:w].astype(np.float32)
@@ -19,7 +19,8 @@ def relight(image, depth):
     # Choose the brighter side of the upper sky as the key light.
     lum = cv.cvtColor(image,cv.COLOR_BGR2GRAY)/np.float32(255)
     sky = lum[:h//3]
-    side = 1 if sky[:,:w//2].mean()>sky[:,w//2:].mean() else -1
+    if side is None:
+        side = 1 if sky[:,:w//2].mean()>sky[:,w//2:].mean() else -1
     u = x if side==1 else 1-x
     # Blur only distant scenery. Retain ink edges on the heroes and their weapons.
     far = clip((.34-d)*3.6)*(1-.70*np.exp(-((x-.5)/.33)**2-((y-.39)/.32)**2))

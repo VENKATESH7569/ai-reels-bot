@@ -246,6 +246,8 @@ def make_clip(i, n_scenes, script, scene, img, audio):
         scene["camera_renderer"]="depth" if depth else "standard"
         inp, n_pic = ["-i", moving if depth else portrait], 2
         base = grade(mood) if depth else camera(move,frames,mood)+","+grade(mood)
+    if script.get("treatment")=="cinema_light":
+        base+=",format=yuv420p,noise=alls=2:allf=t+u"
     for p, *_ in plan:
         inp += ["-i", p]
     chain = [f"[0:v]{base}[v0]"]
