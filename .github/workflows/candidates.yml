@@ -21,8 +21,10 @@ jobs:
           name: reel
           path: output
       - run: |
-          bash .github/install-media.sh ffmpeg
-          pip install -r requirements.txt
+          pip install -r requirements.txt imageio-ffmpeg
+          mkdir -p "$RUNNER_TEMP/film-bin"
+          ln -s "$(python -c 'import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())')" "$RUNNER_TEMP/film-bin/ffmpeg"
+          echo "$RUNNER_TEMP/film-bin" >> "$GITHUB_PATH" 
       - run: python -u film_review.py
         env:
           REQUIRE_MOTION_CLIPS: "1"
