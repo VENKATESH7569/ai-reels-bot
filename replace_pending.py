@@ -58,6 +58,9 @@ def replace():
     tokens = publication.check(s,[r for r in rows if r is not row],rendered=True)
     if tokens!=row['narration_hashes'] or digest==row['video_sha256']:
         raise RuntimeError('Expected new illustrations of the same story')
+    import film_review
+    if film_review.check(path,s)!=digest:
+        raise RuntimeError("Changed replacement")
     publishing_state.save(checkpoint=True)
     if os.environ.get('PRIVATE_CONFIRMED') != OLD_ID:
         print('Preflight passed. No schedule changed.')
@@ -71,7 +74,7 @@ def replace():
     if status['privacyStatus'] != 'private' or status.get('publishAt') != TARGET:
         raise RuntimeError('Check Studio before attempting any recovery')
     row.update(superseded_youtube_id=OLD_ID, youtube_video_id=response['id'], run_id=run,
-               title=s['display_title'], video_sha256=digest, frame_hashes=s['frame_hashes'],
+               title=s['display_title'], video_sha256=digest, final_review_sha256=digest, frame_hashes=s['frame_hashes'],
                narration_hashes=tokens, release_run_id=row['run_id'])
     Path('posted.json').write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf8')
     publishing_state.save()

@@ -32,6 +32,10 @@ def main():
         if "cover_frame_ms" not in script:
             video.add_cover("recovery/reel.mp4", script)
             video.check_picture("recovery/reel.mp4")
+        import film_review
+        verified=film_review.check("recovery/reel.mp4",script)
+        if record.get("video_sha256") and record["video_sha256"]!=verified:
+            raise RuntimeError("Recovered video differs from original upload")
         if os.getenv("IG_PROVIDER")=="windsor":
             from windsor_publish import deliver
             record["instagram_media_id"]=deliver("recovery/reel.mp4",script,os.environ["PUBLISH_TAG"],posted,time.time())
@@ -115,6 +119,8 @@ def main():
         with open(os.path.join(os.path.dirname(path), "script.json"), "w", encoding="utf-8") as f:
             json.dump(script, f, ensure_ascii=False)
     narration_hashes = publication.check(script, posted, rendered=True)
+    import film_review
+    verified=film_review.check(path,script)
     print("[review] Title, narration, artwork, music and speech mix checks passed")
     if DRY_RUN:
         print("DRY_RUN=1: skipping upload and state update"); return
@@ -137,7 +143,7 @@ def main():
             print("Publishing slot already reserved; skipping duplicate.")
             return
     done = []
-    pending = {}
+    pending = {"final_review_sha256": verified, "video_sha256": verified}
     if YT_REFRESH_TOKEN:
         try:
             publish_at = when.strftime("%Y-%m-%dT%H:%M:%SZ") if early else None

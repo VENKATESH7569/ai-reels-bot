@@ -111,6 +111,17 @@ def release():
     save_receipt(tag,media_id,"meta")
 
 
+def verify_approval(row,digest):
+    approved=row.get("final_review_sha256")
+    # This in-flight reservation passed cloud review before receipts had a review field.
+    if approved is None and (row.get("slot_tag"),str(row.get("run_id"))) == (
+            "reels-slots/2027-01-02-evening","53266110346"):
+        # Read-only review run 53267689883
+        approved="ea997c53a1afc035cee51c50ac6958c003fcc4dbd9a493458f2528d275ab8dae"
+    if not digest or approved!=digest:
+        raise RuntimeError("Missing or mismatched final review for Instagram")
+
+
 def download_reviewed(row,tag):
     from hashlib import sha256
     if row.get("slot_tag")!=tag or not str(row["run_id"]).isdigit():
@@ -120,6 +131,7 @@ def download_reviewed(row,tag):
     if script["display_title"]!=row["title"] or script.get("topic_title")!=row.get("topic"):
         raise RuntimeError("Saved story changed")
     digest=sha256(Path("recovery/reel.mp4").read_bytes()).hexdigest()
+    verify_approval(row,digest)
     if digest!=row.get("video_sha256"):
         raise RuntimeError("Scheduled MP4 checksum mismatch")
     return script
