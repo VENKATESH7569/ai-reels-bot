@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 
@@ -90,26 +91,58 @@ def inspect(path,script,ffmpeg="ffmpeg"):
         cap.release()
 
 
+def skin_check(script,scene,pair,judge):
+    # Blind inspection avoids asking a vision model to affirm a supplied identity.
+    cast=script.get("characters",{})
+    names=scene.get("characters",[])
+    blue=[n for n in names if re.search(r"blue[- ](?:skin|complexion|hued)",cast.get(n,""),re.I)]
+    if not blue or len(blue)==len(names):
+        return
+    parts=[]
+    for frame in (pair[0],pair[1][len(pair[1])//2:]):
+        ok,buf=cv.imencode(".jpg",frame)
+        if not ok:
+            raise ValueError("Cannot inspect cast")
+        parts.append({"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(buf).decode()}})
+    prompt=("Image 1 is the entire illustration. Image 2 magnifies its bottom portion a moment later. "
+            "Inspect every figure including any lying down under subtitles. Describe actual visible colors, "
+            "not mythological names. Ignore clothing, shadows, background and lettering. "
+            "Look at each face and bare arms. Count each person only once across both images. "
+            "Return JSON with observations listing each figure by position and skin color, "
+            "blue_count (integer number of distinct people with bright blue skin), "
+            "blue_prone (boolean, is a person lying on the ground visibly blue skinned?).")
+    def valid(v):
+        return (isinstance(v,dict) and type(v.get("blue_count")) is int and v["blue_count"]>=0
+                and type(v.get("blue_prone")) is bool)
+    result=judge(prompt,valid,0,parts)
+    if not valid(result):
+        raise RuntimeError("Missing cast color verdict")
+    action=scene["image_prompt"]
+    prone_human=any(re.search(r"\b"+re.escape(n)+r" (?:lies|lying|fallen|is lying)\b",action,re.I)
+                     for n in names if n not in blue)
+    return result["blue_count"]>len(blue) or (prone_human and result["blue_prone"])
+
+
 def visual(script,shots,judge):
     scenes=script["scenes"]
     if len(shots)!=len(scenes) or not shots:
         raise ValueError("Incomplete scene review")
-    for start in range(len(shots)):
+    for i,pair in enumerate(shots):
+        if len(pair)!=2:
+            raise ValueError("Incomplete frame pair")
         parts=[]
         ids=[]
-        for i in [start]:
-            scene=scenes[i]
-            ids.append(i+1)
-            action=scene["image_prompt"]
-            import re
-            cast=script.get("characters",{})
-            for name,look in cast.items():
-                action=re.sub(r"\b"+re.escape(name)+r"\b",lambda m:f"{name} ({look})",action)
-            parts.append({"text":f"Scene {i+1}. Expected action: {action} Narration: {scene['narration']}"})
-            ok,data=cv.imencode(".jpg",np.hstack(shots[i]))
-            if not ok:
-                raise ValueError("Image encoding failed")
-            parts.append({"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(data).decode()}})
+        scene=scenes[i]
+        ids.append(i+1)
+        action=scene["image_prompt"]
+        cast=script.get("characters",{})
+        for name,look in cast.items():
+            action=re.sub(r"\b"+re.escape(name)+r"\b",lambda m:f"{name} ({look})",action)
+        parts.append({"text":f"Scene {i+1}. Expected action: {action} Narration: {scene['narration']}"})
+        ok,data=cv.imencode(".jpg",np.hstack(pair))
+        if not ok:
+            raise ValueError("Image encoding failed")
+        parts.append({"inlineData":{"mimeType":"image/jpeg","data":base64.b64encode(data).decode()}})
         prompt=("Review final devotional anime frames. Each image shows the SAME scene at two times side by side. "
                 "Check both samples. Accept only if the key story action, actor identities and setting are visually clear. "
                 "Reject swapped clothing or skin colors between actors, wrong deity, missing interaction, broken anatomy, "
@@ -120,12 +153,15 @@ def visual(script,shots,judge):
         def valid(x):
             return (isinstance(x,dict) and isinstance(x.get("approved"),list)
                     and all(type(v) is int and v in ids for v in x["approved"]))
-        reply=judge(prompt,valid,0,parts)
+        if skin_check(script,scene,pair,judge):
+            reply={"approved":[],"reason":"Skin color assigned to the wrong character"}
+        else:
+            reply=judge(prompt,valid,0,parts)
         if not valid(reply) or sorted(reply["approved"])!=ids:
-            if valid(reply):
+            if valid(reply) and not script.get("review_slot"):
                 import epic_edit
                 cache=epic_edit.review_cache(script)
-                if cache and not script.get("review_slot"):
+                if cache:
                     for rejected in set(ids)-set(reply["approved"]):
                         for base,ext in (("main","jpg"),("detail","jpg"),("rig","mp4"),("wan","mp4")):
                             (cache/f"{base}{rejected-1}.{ext}").unlink(missing_ok=True)
