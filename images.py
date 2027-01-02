@@ -313,11 +313,21 @@ def reviewed(script, indexes, paths, *, review=None):
                   "For full-body walking and dancing shots verify both feet remain inside the frame, "
                   "the weight-bearing foot meets the stated surface and the pose shows the requested action. "
                   "Trace each arm from shoulder through elbow to hand. Reject floating hands, disconnected limbs and extra people. Verify physical contact and exact positions. Reject a missing interaction even if the art is beautiful. Return JSON with approved as a list of accepted scene numbers.")
-        prompt += ' Return exactly one JSON object like {"approved":[]} with only the accepted integer IDs. No explanation.'
+        prompt += (' Reject swapped identities, including Krishna blue skin transferred to a defeated opponent. '
+                   'Return JSON {"approved":[],"repairs":{}}. Use only accepted integer IDs in approved. '
+                   'For each rejected ID supply a short corrected English drawing instruction in repairs keyed by its '
+                   'scene number. Focus on one decisive action, exact cast, clothing and props, with clear left/right positions.')
+
         res = (review or gemini_json)(prompt, lambda r: isinstance(r.get("approved"), list) and
                           all(type(n) is int and n in [i+1 for i in group] for n in r["approved"]),
                           temperature=0, image_parts=parts)
         approved.update(n-1 for n in res["approved"])
+        hints=res.get("repairs")
+        if isinstance(hints,dict) and isinstance(script.get("_redraw"),dict):
+            for i in group:
+                hint=hints.get(str(i+1))
+                if i not in approved and isinstance(hint,str) and 10<=len(hint.strip())<=650:
+                    script["_redraw"][str(i)]=hint.strip()
     return approved
 
 

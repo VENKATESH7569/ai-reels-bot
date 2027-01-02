@@ -150,10 +150,15 @@ class DailyEditTests(unittest.TestCase):
         def draw(sc,prompt,path,seed):
             Path(path).write_bytes(str(seed).encode())
             return True
+        def review(script,group,paths,review):
+            script['_redraw']['6']='Show only the two arrows colliding'
+            return [6] if gen.call_count==3 else []
         with patch.dict(os.environ,CF_ACCOUNT_ID='test',CF_API_TOKEN='test'),patch.object(
                 PortraitModel,'remember'),patch.object(PortraitModel,'draw',side_effect=draw) as gen,patch.object(
-                images,'reviewed',side_effect=[[],[],[6]]):
+                images,'reviewed',side_effect=review):
             edit.gather(root)
+        self.assertIn('two arrows colliding',gen.call_args_list[1].args[1])
+        self.assertEqual(gen.call_args_list[1].args[0],{})
         self.assertEqual(len({c.args[3] for c in gen.call_args_list}),3)
         self.assertEqual(len(list(root.glob('main*.jpg'))),10)
         self.assertEqual((root/'main5.jpg').read_bytes(),b'approved')

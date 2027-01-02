@@ -144,6 +144,38 @@ def save_receipt(tag,media_id,provider):
         subprocess.run(["git","restore","--","posted.json","series.json"],check=True)
 
 
+def recoverable(rows, run, now):
+    # Never target another slot, a manual cancellation, or an uncertain request.
+    matches=[r for r in rows if str(r.get("release_run_id") or r.get("run_id"))==str(run)]
+    if not str(run).isdigit() or len(matches)!=1:
+        return None
+    r=matches[0]
+    tag=r.get("slot_tag","")
+    if (not tag.endswith(("-morning","-evening")) or not r.get("instagram_queued")
+        or r.get("instagram_provider")!="windsor" or r.get("platforms")!=["youtube"]
+        or not r.get("youtube_video_id") or r.get("instagram_media_id") or not r.get("video_sha256")
+        or sum(x.get("slot_tag")==tag for x in rows)!=1):
+        return None
+    local=now.astimezone(IST)
+    if target(tag).astimezone(IST).date()!=local.date() or (target(tag)-now).total_seconds()>5*3600:
+        return None
+    from publishing_slot import guard_request
+    guard_request(tag,now)
+    return None if released(tag) else tag
+
+
+def rescue():
+    import publishing_state
+    publishing_state.load()
+    rows=json.loads(Path("posted.json").read_text(encoding="utf8"))
+    tag=recoverable(rows,os.environ["FAILED_RUN"],datetime.now(IST))
+    if tag:
+        os.environ["PUBLISH_TAG"]=tag
+        release()
+    else:
+        print("No eligible unsent reservation.")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["queue"]:
         queue()
